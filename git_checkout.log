@@ -1,0 +1,52 @@
+zsfelber@zsfelber-OptiPlex-3070:~/dev$ gh repo clone zsfelber/ta-lib
+Cloning into 'ta-lib'...
+remote: Enumerating objects: 187006, done.
+remote: Counting objects: 100% (2529/2529), done.
+remote: Compressing objects: 100% (734/734), done.
+remote: Total 187006 (delta 2393), reused 1798 (delta 1795), pack-reused 184477 (from 3)
+Receiving objects: 100% (187006/187006), 693.01 MiB | 4.52 MiB/s, done.
+Resolving deltas: 100% (151635/151635), done.
+remote: Enumerating objects: 4, done.
+remote: Counting objects: 100% (4/4), done.
+remote: Compressing objects: 100% (4/4), done.
+remote: Total 4 (delta 0), reused 4 (delta 0), pack-reused 0 (from 0)
+Unpacking objects: 100% (4/4), 1.06 KiB | 1.06 MiB/s, done.
+From https://github.com/TA-Lib/ta-lib
+ * [new branch]          main                             -> upstream/main
+ * [new tag]             ci-build-pool                    -> ci-build-pool
+ * [new tag]             csharp-v0.8.3                    -> csharp-v0.8.3
+ * [new tag]             csharp-v0.8.4                    -> csharp-v0.8.4
+ * [new tag]             java-v0.8.1                      -> java-v0.8.1
+ * [new tag]             java-v0.8.3                      -> java-v0.8.3
+ * [new tag]             java-v0.8.4                      -> java-v0.8.4
+ * [new tag]             reference-pre-cutover            -> reference-pre-cutover
+ * [new tag]             rust-v0.8.3                      -> rust-v0.8.3
+ * [new tag]             rust-v0.8.4                      -> rust-v0.8.4
+ * [new tag]             ta_codegen/output/go/v0.8.4      -> ta_codegen/output/go/v0.8.4
+ * [new tag]             ta_codegen/output/go/v0.8.4-rc.1 -> ta_codegen/output/go/v0.8.4-rc.1
+ * [new tag]             ta_codegen/output/go/v0.8.4-rc.2 -> ta_codegen/output/go/v0.8.4-rc.2
+ * [new tag]             ta_codegen/output/go/v0.8.4-rc.3 -> ta_codegen/output/go/v0.8.4-rc.3
+ * [new tag]             ts-v0.8.4                        -> ts-v0.8.4
+ * [new tag]             v0.4.0                           -> v0.4.0
+ * [new tag]             v0.5.0                           -> v0.5.0
+ * [new tag]             v0.6.0                           -> v0.6.0
+ * [new tag]             v0.6.0-rc.1                      -> v0.6.0-rc.1
+ * [new tag]             v0.6.1                           -> v0.6.1
+ * [new tag]             v0.6.2                           -> v0.6.2
+ * [new tag]             v0.6.3                           -> v0.6.3
+ * [new tag]             v0.6.4                           -> v0.6.4
+ * [new tag]             v0.7.1                           -> v0.7.1
+ * [new tag]             v0.8.1                           -> v0.8.1
+ * [new tag]             v0.8.3                           -> v0.8.3
+ * [new tag]             v0.8.4                           -> v0.8.4
+! Repository TA-Lib/ta-lib set as the default repository. To learn more about the default repository, run: gh repo set-default --help
+zsfelber@zsfelber-OptiPlex-3070:~/dev$ 
+
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib$ git checkout -b feat/stepwise-api v0.8.4
+Switched to a new branch 'feat/stepwise-api'
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib$ git remote -v
+origin	https://github.com/zsfelber/ta-lib.git (fetch)
+origin	https://github.com/zsfelber/ta-lib.git (push)
+upstream	https://github.com/TA-Lib/ta-lib.git (fetch)
+upstream	https://github.com/TA-Lib/ta-lib.git (push)
