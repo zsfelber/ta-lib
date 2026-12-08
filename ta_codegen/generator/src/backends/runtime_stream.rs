@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt::Write;
 use crate::ir::{FuncDef, OptInput, Output, ParamType};
 
@@ -21,13 +22,17 @@ pub fn generate_runtime_stream_c<'a>(funcs: &'a [FuncDef]) -> String {
     writeln!(out, "}}\n").unwrap();
 
     let mut entries: Vec<(&'a FuncDef, String)> = Vec::new();
+    let mut seen_names: HashSet<String> = HashSet::new();
 
     for func in funcs {
+        let upper = func.name.to_uppercase();
+        if !seen_names.insert(upper.clone()) {
+            continue;
+        }
         if !is_runtime_stream_supported(func) {
             continue;
         }
 
-        let upper = func.name.to_uppercase();
         let lower = func.name.to_lowercase();
         let sym_prefix = format!("rt_stream_{lower}");
 
@@ -151,7 +156,7 @@ pub fn generate_runtime_stream_c<'a>(funcs: &'a [FuncDef]) -> String {
 }
 
 fn is_runtime_stream_supported(func: &FuncDef) -> bool {
-    !func.outputs.is_empty()
+    !func.outputs.is_empty() && func.streaming
 }
 
 fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
@@ -205,7 +210,7 @@ fn emit_open_args(out: &mut String, func: &FuncDef) {
             }
         }
     }
-    write!(out, ", start_idx, end_idx").unwrap();
+    write!(out, ", (end_idx - start_idx + 1)").unwrap();
     for (oi, _) in func.optional_inputs.iter().enumerate() {
         write!(out, ", opt_{oi}").unwrap();
     }

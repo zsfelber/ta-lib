@@ -117,3 +117,18 @@ your host platform, and ```scripts/test-dist.py``` verifies them from a TA-Lib
 user's perspective: each is installed, then a C program is built against it.
 Avoid pushing generated packages, but do not worry if you do — the "nightly dev"
 CI overwrites them.
+
+
+
+# My runtime_stream addon
+sources:
+ta_codegen/generator/src/backends/runtime_stream.rs
+ta_codegen/generator/templates/c/tools/ta_runtime_stream.c
+include/ta_runtime_stream.h
+changed:
+ta_codegen/generator/src/main.rs
+ta_codegen/generator/src/backends/mod.rs
+
+
+compile:
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate
