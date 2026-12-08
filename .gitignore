@@ -128,3 +128,4 @@ dist/*.msi
 dist/*.zip
 dist/*.tar.gz
 dist/*.intoto.jsonl
+CMakeLists.txt.user
