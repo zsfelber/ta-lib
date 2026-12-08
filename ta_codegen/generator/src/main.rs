@@ -747,6 +747,13 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
 
         backends::meta_frame::generate(all_funcs, &root);
 
+        // EXPOSE stream api to abstract api
+        let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(all_funcs);
+        let rt_stream_path = c_dir.join("ta_runtime_stream.c");
+        write_if_changed(&rt_stream_path, &rt_stream_c)
+            .expect("failed to write ta_runtime_stream.c");
+        println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
+
         backends::runtime_info::generate_regtest_header(&root);
 
         // Take over gen_code's two remaining C-side scalar generators:

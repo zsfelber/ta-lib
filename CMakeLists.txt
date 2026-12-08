@@ -217,8 +217,9 @@ set(COMMON_SOURCES
 # such as the "group" it belongs to) using an "interface definition language"
 # written in C.
 set(IDL_SOURCES
-	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_abstract.c"
-	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_def_ui.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_abstract.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_def_ui.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ta_codegen/output/c/tools/ta_runtime_stream.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/tables/table_a.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/tables/table_b.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/tables/table_c.c"
@@ -264,6 +265,7 @@ include_directories(
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/frames"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_common"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func"
+        "${CMAKE_CURRENT_SOURCE_DIR}/ta_codegen/output/c/tools"
 )
 
 # [ta_codegen begin LIB_SOURCES]
@@ -572,9 +574,7 @@ set(TA_ABI_FILE_VERSION "${TA_SOVERSION}.${TA_ABI_AGE}.${TA_ABI_REVISION}")
 math(EXPR TA_MACHO_COMPAT "${TA_ABI_CURRENT} + 1")
 
 if(BUILD_SHARED_LIBS)
-        add_library(ta-lib SHARED ${LIB_SOURCES}
-            include/ta_stepwise.h
-            src/ta_func/ta_stepwise.c)
+        add_library(ta-lib SHARED ${LIB_SOURCES})
 	set_target_properties(ta-lib PROPERTIES
 		VERSION ${TA_ABI_FILE_VERSION}
 		SOVERSION ${TA_SOVERSION}

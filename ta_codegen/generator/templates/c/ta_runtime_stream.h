@@ -1,0 +1,51 @@
+#pragma once
+
+#include <stddef.h>
+#include <ta-lib/ta_defs.h>
+#include <ta-lib/ta_abstract.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct TA_RuntimeStream TA_RuntimeStream;
+
+typedef struct TA_StreamBarInput {
+    double open;
+    double high;
+    double low;
+    double close;
+    double volume;
+    int    int_volume;
+} TA_StreamBarInput;
+
+typedef struct TA_RuntimeStreamEntry {
+    const char *func_name;
+    unsigned int nb_outputs;
+
+    TA_RetCode (*open_and_fill)(
+        TA_ParamHolder *holder,
+        int start_idx,
+        int end_idx,
+        int *out_beg_idx,
+        int *out_nb_element,
+        void * const *out_real_or_int_ptrs,
+        TA_RuntimeStream **out_stream
+    );
+
+    TA_RetCode (*update)(
+        TA_RuntimeStream *stream,
+        const TA_StreamBarInput *bar,
+        double *out_values
+    );
+
+    void (*close)(TA_RuntimeStream *stream);
+} TA_RuntimeStreamEntry;
+
+const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name);
+size_t TA_RuntimeStreamEntryCount(void);
+const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index);
+
+#ifdef __cplusplus
+}
+#endif

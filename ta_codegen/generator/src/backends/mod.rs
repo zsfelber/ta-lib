@@ -86,6 +86,7 @@ pub mod ts_stream;
 pub mod meta_frame;
 pub mod variant_frame;
 pub mod wasm;
+pub mod runtime_stream;
 
 use crate::helper_registry::HelperRegistry;
 use crate::ir::{EnumDef, FuncDef};
