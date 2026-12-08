@@ -572,7 +572,9 @@ set(TA_ABI_FILE_VERSION "${TA_SOVERSION}.${TA_ABI_AGE}.${TA_ABI_REVISION}")
 math(EXPR TA_MACHO_COMPAT "${TA_ABI_CURRENT} + 1")
 
 if(BUILD_SHARED_LIBS)
-	add_library(ta-lib SHARED ${LIB_SOURCES})
+        add_library(ta-lib SHARED ${LIB_SOURCES}
+            include/ta_stepwise.h
+            src/ta_func/ta_stepwise.c)
 	set_target_properties(ta-lib PROPERTIES
 		VERSION ${TA_ABI_FILE_VERSION}
 		SOVERSION ${TA_SOVERSION}

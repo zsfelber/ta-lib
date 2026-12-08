@@ -1,0 +1,1103 @@
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ac/ac.yaml
+  4,1: flags: [stream]
+  34,5:     flags: [histogram, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/accbands/accbands.yaml
+  4,1: flags: [overlap, stream]
+  9,5:     flags: [positive, zero]
+  21,5:     flags: [upper_limit]
+  24,5:     flags: [line]
+  27,5:     flags: [lower_limit]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/acos/acos.yaml
+  4,1: flags: [stream, nan_inf_output, uses_transcendental]
+  13,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ad/ad.yaml
+  4,1: flags: [stream, path_dependent]
+  12,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/add/add.yaml
+  4,1: flags: [stream]
+  17,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/adosc/adosc.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/adr/adr.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/adx/adx.yaml
+  4,1: flags: [unstable_period, stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/adxr/adxr.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/alligator/alligator.yaml
+  4,1: flags: [overlap, stream]
+  55,5:     flags: [line, display_shift]
+  58,5:     flags: [line, display_shift]
+  61,5:     flags: [line, display_shift]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/alma/alma.yaml
+  4,1: flags: [overlap, stream, period1_identity, uses_transcendental]
+  35,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ao/ao.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [histogram, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/apo/apo.yaml
+  4,1: flags: [stream]
+  31,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/aroon/aroon.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [dash_line, zero, positive]
+  23,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/aroonosc/aroonosc.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/asi/asi.yaml
+  4,1: flags: [stream, path_dependent]
+  21,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/asin/asin.yaml
+  4,1: flags: [stream, nan_inf_output, uses_transcendental]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/atan/atan.yaml
+  4,1: flags: [stream, uses_transcendental]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/atr/atr.yaml
+  4,1: flags: [unstable_period, stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/avgdev/avgdev.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/avgprice/avgprice.yaml
+  4,1: flags: [overlap, stream]
+  12,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/bbands/bbands.yaml
+  4,1: flags: [overlap, stream]
+  40,5:     flags: [upper_limit]
+  43,5:     flags: [line]
+  46,5:     flags: [lower_limit]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/bbw/bbw.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  41,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/beta/beta.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  11,5:     flags: [positive]
+  23,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/bop/bop.yaml
+  4,1: flags: [stream]
+  12,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cci/cci.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdl2crows/cdl2crows.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdl3blackcrows/cdl3blackcrows.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdl3inside/cdl3inside.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdl3linestrike/cdl3linestrike.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdl3outside/cdl3outside.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdl3starsinsouth/cdl3starsinsouth.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdl3whitesoldiers/cdl3whitesoldiers.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlabandonedbaby/cdlabandonedbaby.yaml
+  4,1: flags: [candlestick, stream]
+  20,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdladvanceblock/cdladvanceblock.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlbelthold/cdlbelthold.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlbreakaway/cdlbreakaway.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlclosingmarubozu/cdlclosingmarubozu.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlconcealbabyswall/cdlconcealbabyswall.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlcounterattack/cdlcounterattack.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdldarkcloudcover/cdldarkcloudcover.yaml
+  4,1: flags: [candlestick, stream]
+  20,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdldoji/cdldoji.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bool, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdldojistar/cdldojistar.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdldragonflydoji/cdldragonflydoji.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bool, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlengulfing/cdlengulfing.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative, pattern_weak]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdleveningdojistar/cdleveningdojistar.yaml
+  4,1: flags: [candlestick, stream]
+  20,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdleveningstar/cdleveningstar.yaml
+  4,1: flags: [candlestick, stream]
+  20,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlgapsidesidewhite/cdlgapsidesidewhite.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlgravestonedoji/cdlgravestonedoji.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bool, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlhammer/cdlhammer.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlhangingman/cdlhangingman.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlharami/cdlharami.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative, pattern_weak]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlharamicross/cdlharamicross.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative, pattern_weak]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlhighwave/cdlhighwave.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_color, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlhikkake/cdlhikkake.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative, pattern_confirm]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlhikkakemod/cdlhikkakemod.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative, pattern_confirm]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlhomingpigeon/cdlhomingpigeon.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlidentical3crows/cdlidentical3crows.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlinneck/cdlinneck.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlinvertedhammer/cdlinvertedhammer.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlkicking/cdlkicking.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlkickingbylength/cdlkickingbylength.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlladderbottom/cdlladderbottom.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdllongleggeddoji/cdllongleggeddoji.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bool, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdllongline/cdllongline.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlmarubozu/cdlmarubozu.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlmatchinglow/cdlmatchinglow.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlmathold/cdlmathold.yaml
+  4,1: flags: [candlestick, stream]
+  20,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlmorningdojistar/cdlmorningdojistar.yaml
+  4,1: flags: [candlestick, stream]
+  20,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlmorningstar/cdlmorningstar.yaml
+  4,1: flags: [candlestick, stream]
+  20,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlonneck/cdlonneck.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlpiercing/cdlpiercing.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlrickshawman/cdlrickshawman.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bool, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlrisefall3methods/cdlrisefall3methods.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlseparatinglines/cdlseparatinglines.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlshootingstar/cdlshootingstar.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlshortline/cdlshortline.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_color, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlspinningtop/cdlspinningtop.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_color, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlstalledpattern/cdlstalledpattern.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlsticksandwich/cdlsticksandwich.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdltakuri/cdltakuri.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bool, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdltasukigap/cdltasukigap.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlthrusting/cdlthrusting.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdltristar/cdltristar.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlunique3river/cdlunique3river.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlupsidegap2crows/cdlupsidegap2crows.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cdlxsidegap3methods/cdlxsidegap3methods.yaml
+  4,1: flags: [candlestick, stream]
+  12,5:     flags: [pattern_bull_bear, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ce/ce.yaml
+  4,1: flags: [overlap, stream]
+  28,5:     flags: [lower_limit]
+  31,5:     flags: [upper_limit]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ceil/ceil.yaml
+  4,1: flags: [stream]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cg/cg.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/chop/chop.yaml
+  4,1: flags: [stream, uses_transcendental]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/choptr/choptr.yaml
+  4,1: flags: [stream, uses_transcendental]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cksp/cksp.yaml
+  4,1: flags: [overlap, stream]
+  35,5:     flags: [line]
+  38,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cmf/cmf.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cmo/cmo.yaml
+  4,1: flags: [unstable_period, stream]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cmou/cmou.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/coppock/coppock.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  34,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/correl/correl.yaml
+  4,1: flags: [stream]
+  21,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cos/cos.yaml
+  4,1: flags: [stream, uses_transcendental]
+  13,5:     flags: [line, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cosh/cosh.yaml
+  4,1: flags: [stream, nan_inf_output, uses_transcendental]
+  13,5:     flags: [line, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cpr/cpr.yaml
+  4,1: flags: [overlap, stream]
+  12,5:     flags: [upper_limit]
+  15,5:     flags: [line]
+  18,5:     flags: [lower_limit]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/crsi/crsi.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  34,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cti/cti.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cumsum/cumsum.yaml
+  4,1: flags: [stream, path_dependent]
+  11,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/cvi/cvi.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/dema/dema.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/div/div.yaml
+  4,1: flags: [stream, nan_inf_output]
+  14,5:     flags: [positive, negative]
+  18,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/donchian/donchian.yaml
+  4,1: flags: [overlap, stream]
+  20,5:     flags: [upper_limit]
+  23,5:     flags: [line]
+  26,5:     flags: [lower_limit]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/dosc/dosc.yaml
+  4,1: flags: [stream]
+  40,5:     flags: [histogram, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/dpo/dpo.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, display_shift, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/dx/dx.yaml
+  4,1: flags: [unstable_period, stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/efi/efi.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ema/ema.yaml
+  4,1: flags: [overlap, unstable_period, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/emv/emv.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/er/er.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/eri/eri.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive, negative]
+  23,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/exp/exp.yaml
+  4,1: flags: [stream, nan_inf_output, uses_transcendental]
+  13,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/fisher/fisher.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  20,5:     flags: [line, zero, positive, negative]
+  23,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/floor/floor.yaml
+  4,1: flags: [stream]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/fosc/fosc.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/fractal/fractal.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [display_shift, pattern_bool, zero, positive]
+  30,5:     flags: [display_shift, pattern_bool, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/frama/frama.yaml
+  4,1: flags: [overlap, unstable_period, stream, uses_transcendental]
+  20,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/gator/gator.yaml
+  4,1: flags: [stream]
+  55,5:     flags: [histogram, display_shift, zero, positive]
+  58,5:     flags: [histogram, display_shift, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ha/ha.yaml
+  4,1: flags: [overlap, unstable_period, stream]
+  12,5:     flags: [line]
+  15,5:     flags: [line, upper_limit]
+  18,5:     flags: [line, lower_limit]
+  21,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/hma/hma.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ht_dcperiod/ht_dcperiod.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  11,5:     flags: [line, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ht_dcphase/ht_dcphase.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  11,5:     flags: [line, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ht_phasor/ht_phasor.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  11,5:     flags: [line, zero, positive, negative]
+  14,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ht_sine/ht_sine.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  11,5:     flags: [line, positive, negative]
+  14,5:     flags: [dash_line, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ht_trendline/ht_trendline.yaml
+  4,1: flags: [unstable_period, overlap, stream, uses_transcendental]
+  11,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ht_trendmode/ht_trendmode.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  11,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ibs/ibs.yaml
+  4,1: flags: [stream]
+  12,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ichimoku/ichimoku.yaml
+  4,1: flags: [overlap, stream]
+  34,5:     flags: [line]
+  37,5:     flags: [line]
+  40,5:     flags: [line, display_shift]
+  43,5:     flags: [line, display_shift]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/imi/imi.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/kama/kama.yaml
+  4,1: flags: [overlap, unstable_period, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/kc/kc.yaml
+  4,1: flags: [overlap, stream]
+  35,5:     flags: [upper_limit]
+  38,5:     flags: [line]
+  41,5:     flags: [lower_limit]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/kdj/kdj.yaml
+  4,1: flags: [stream]
+  44,5:     flags: [line, zero, positive, negative]
+  48,5:     flags: [dash_line, zero, positive, negative]
+  51,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/kst/kst.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  76,5:     flags: [line, zero, positive, negative]
+  79,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/kstext/kstext.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  86,5:     flags: [line, zero, positive, negative]
+  89,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/kurtosis/kurtosis.yaml
+  4,1: flags: [stream, nan_inf_output]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/kvo/kvo.yaml
+  4,1: flags: [stream]
+  34,5:     flags: [line, zero, positive, negative]
+  37,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/linearreg/linearreg.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/linearreg_angle/linearreg_angle.yaml
+  4,1: flags: [stream, uses_transcendental]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/linearreg_intercept/linearreg_intercept.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/linearreg_slope/linearreg_slope.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ln/ln.yaml
+  4,1: flags: [stream, nan_inf_output, uses_transcendental]
+  10,5:     flags: [positive]
+  14,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/log10/log10.yaml
+  4,1: flags: [stream, nan_inf_output, uses_transcendental]
+  10,5:     flags: [positive]
+  14,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ma/ma.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  24,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/macd/macd.yaml
+  4,1: flags: [stream]
+  33,5:     flags: [line, zero, positive, negative]
+  36,5:     flags: [dash_line, zero, positive, negative]
+  39,5:     flags: [histogram, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/macdext/macdext.yaml
+  4,1: flags: [stream]
+  48,5:     flags: [line, zero, positive, negative]
+  51,5:     flags: [dash_line, zero, positive, negative]
+  54,5:     flags: [histogram, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/macdfix/macdfix.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive, negative]
+  22,5:     flags: [dash_line, zero, positive, negative]
+  25,5:     flags: [histogram, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/macdv/macdv.yaml
+  4,1: flags: [stream]
+  34,5:     flags: [line, zero, positive, negative]
+  38,5:     flags: [dash_line, zero, positive, negative]
+  41,5:     flags: [histogram, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/maenv/maenv.yaml
+  4,1: flags: [overlap, stream]
+  23,5:     flags: [percent]
+  32,5:     flags: [percent]
+  42,5:     flags: [upper_limit]
+  45,5:     flags: [line]
+  48,5:     flags: [lower_limit]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/mama/mama.yaml
+  4,1: flags: [unstable_period, overlap, stream, uses_transcendental]
+  28,5:     flags: [line]
+  31,5:     flags: [dash_line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/marketfi/marketfi.yaml
+  4,1: flags: [stream]
+  12,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/massi/massi.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [line, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/mavp/mavp.yaml
+  4,1: flags: [overlap, stream]
+  33,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/max/max.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/maxindex/maxindex.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, bar_index]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/mcgd/mcgd.yaml
+  4,1: flags: [overlap, unstable_period, stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/median/median.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/medprice/medprice.yaml
+  4,1: flags: [overlap, stream]
+  12,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/mfi/mfi.yaml
+  4,1: flags: [stream]
+  9,5:     flags: [positive, zero]
+  21,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/midpoint/midpoint.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/midprice/midprice.yaml
+  4,1: flags: [overlap, stream]
+  20,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/min/min.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/minindex/minindex.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, bar_index]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/minmax/minmax.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+  22,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/minmaxindex/minmaxindex.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, bar_index]
+  22,5:     flags: [line, bar_index]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/minus_di/minus_di.yaml
+  4,1: flags: [unstable_period, stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/minus_dm/minus_dm.yaml
+  4,1: flags: [unstable_period, stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/mom/mom.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/mult/mult.yaml
+  4,1: flags: [stream]
+  17,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/natr/natr.yaml
+  4,1: flags: [unstable_period, stream]
+  9,5:     flags: [positive]
+  21,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/nvi/nvi.yaml
+  4,1: flags: [stream, path_dependent]
+  9,5:     flags: [positive]
+  13,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/obv/obv.yaml
+  4,1: flags: [stream, path_dependent]
+  14,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/percentb/percentb.yaml
+  4,1: flags: [stream]
+  40,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/percentile/percentile.yaml
+  4,1: flags: [overlap, stream]
+  23,5:     flags: [percent]
+  28,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/percentrank/percentrank.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/plus_di/plus_di.yaml
+  4,1: flags: [unstable_period, stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/plus_dm/plus_dm.yaml
+  4,1: flags: [unstable_period, stream]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ppo/ppo.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  32,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/pso/pso.yaml
+  4,1: flags: [stream, uses_transcendental]
+  27,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/psy/psy.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/pvi/pvi.yaml
+  4,1: flags: [stream, path_dependent]
+  9,5:     flags: [positive]
+  13,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/pvo/pvo.yaml
+  4,1: flags: [stream]
+  32,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/pvt/pvt.yaml
+  4,1: flags: [stream, path_dependent]
+  9,5:     flags: [positive]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/qstick/qstick.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rma/rma.yaml
+  4,1: flags: [overlap, unstable_period, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/roc/roc.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rocp/rocp.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rocr/rocr.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rocr100/rocr100.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rogerssatchell/rogerssatchell.yaml
+  4,1: flags: [stream, uses_transcendental]
+  9,5:     flags: [positive]
+  29,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rsi/rsi.yaml
+  4,1: flags: [unstable_period, stream]
+  19,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rvi/rvi.yaml
+  4,1: flags: [unstable_period, stream]
+  26,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rvir/rvir.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/rvol/rvol.yaml
+  4,1: flags: [stream, nan_inf_output]
+  20,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sar/sar.yaml
+  4,1: flags: [overlap, stream, path_dependent]
+  29,5:     flags: [dot]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sarext/sarext.yaml
+  4,1: flags: [overlap, stream, path_dependent]
+  77,5:     flags: [dot]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sharpe/sharpe.yaml
+  4,1: flags: [stream, nan_inf_output]
+  8,5:     flags: [positive]
+  36,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/si/si.yaml
+  4,1: flags: [stream]
+  21,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sin/sin.yaml
+  4,1: flags: [stream, uses_transcendental]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sinh/sinh.yaml
+  4,1: flags: [stream, nan_inf_output, uses_transcendental]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/skew/skew.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sma/sma.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/smi/smi.yaml
+  4,1: flags: [stream]
+  41,5:     flags: [line, zero, positive, negative]
+  45,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sortino/sortino.yaml
+  4,1: flags: [stream, nan_inf_output]
+  8,5:     flags: [positive]
+  36,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sqrt/sqrt.yaml
+  4,1: flags: [stream, nan_inf_output]
+  10,5:     flags: [positive, zero]
+  14,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sqzmom/sqzmom.yaml
+  4,1: flags: [stream]
+  59,5:     flags: [histogram, zero, positive, negative]
+  62,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ssf/ssf.yaml
+  4,1: flags: [overlap, unstable_period, stream, period1_identity, uses_transcendental]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/stc/stc.yaml
+  4,1: flags: [unstable_period, stream]
+  33,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/stddev/stddev.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/stoch/stoch.yaml
+  4,1: flags: [stream]
+  44,5:     flags: [line, zero, positive, negative]
+  48,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/stochf/stochf.yaml
+  4,1: flags: [stream]
+  32,5:     flags: [line, zero, positive]
+  36,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/stochrsi/stochrsi.yaml
+  4,1: flags: [stream]
+  38,5:     flags: [line, zero, positive]
+  42,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sub/sub.yaml
+  4,1: flags: [stream]
+  17,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/sum/sum.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/supertrend/supertrend.yaml
+  4,1: flags: [overlap, stream, path_dependent]
+  28,5:     flags: [line, segmented]
+  31,5:     flags: [line, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/swak_2php/swak_2php.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/swak_bp/swak_bp.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  27,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/swak_butter/swak_butter.yaml
+  4,1: flags: [overlap, unstable_period, stream, uses_transcendental]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/swak_gauss/swak_gauss.yaml
+  4,1: flags: [overlap, unstable_period, stream, uses_transcendental]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/swak_hp/swak_hp.yaml
+  4,1: flags: [unstable_period, stream, uses_transcendental]
+  19,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/t3/t3.yaml
+  4,1: flags: [overlap, unstable_period, stream, period1_identity]
+  27,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/tan/tan.yaml
+  4,1: flags: [stream, uses_transcendental]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/tanh/tanh.yaml
+  4,1: flags: [stream, uses_transcendental]
+  13,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/tema/tema.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/trange/trange.yaml
+  4,1: flags: [stream]
+  12,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/trima/trima.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/trix/trix.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/tsf/tsf.yaml
+  4,1: flags: [overlap, stream]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/tsi/tsi.yaml
+  4,1: flags: [stream]
+  26,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/typprice/typprice.yaml
+  4,1: flags: [overlap, stream]
+  12,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ulcer/ulcer.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ulcer_roll/ulcer_roll.yaml
+  4,1: flags: [stream]
+  8,5:     flags: [positive]
+  20,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/ultosc/ultosc.yaml
+  4,1: flags: [stream]
+  34,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/var/var.yaml
+  4,1: flags: [stream]
+  27,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/vhf/vhf.yaml
+  4,1: flags: [stream]
+  19,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/vidya/vidya.yaml
+  4,1: flags: [overlap, unstable_period, stream, period1_identity]
+  26,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/vortex/vortex.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, positive]
+  23,5:     flags: [line, zero, positive]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/vwap/vwap.yaml
+  4,1: flags: [overlap, stream, path_dependent]
+  12,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/vwma/vwma.yaml
+  4,1: flags: [overlap, stream, nan_inf_output, period1_identity]
+  22,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/wad/wad.yaml
+  4,1: flags: [stream, path_dependent]
+  12,5:     flags: [line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/wavetrend/wavetrend.yaml
+  4,1: flags: [stream]
+  34,5:     flags: [line, zero, positive, negative]
+  38,5:     flags: [dash_line, zero, positive, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/wclprice/wclprice.yaml
+  4,1: flags: [overlap, stream]
+  12,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/willr/willr.yaml
+  4,1: flags: [stream]
+  20,5:     flags: [line, zero, negative]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/wma/wma.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  19,5:     flags: [line]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/zigzag/zigzag.yaml
+  4,1: flags: [overlap, stream, path_dependent]
+  9,5:     flags: [positive]
+  18,5:     flags: [percent]
+  30,5:     flags: [line]
+  33,5:     flags: [line, positive, negative]
+  36,5:     flags: [line, bar_index]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/input/zlema/zlema.yaml
+  4,1: flags: [overlap, stream, period1_identity]
+  19,5:     flags: [line]
+
+
+
+
+
+# here's all of ta-lib source yaml-s. The first one can define stream for each indicator. Do we have any without stream ?
+# 
+# AI response:
+# No—every indicator listed in all_codegen-yaml.txt (all 158 entries from ac through zlema, including sma, ema, atr, rsi, macd, bbands, sar, vwap, and all cdl* candlestick patterns) has stream in its top-level flags: [...] list.   
+# all_codegen-yaml.txt
+# 
+# That means you do not need to hand-transpile or gut TA-Lib's C indicator code from scratch—your checkout's code generator already supports streaming across every single indicator in that list.   
+# all_codegen-yaml.txt
