@@ -1,0 +1,2489 @@
+here is our conversation again
+
+A mellékelt napló alapján az utolsó konkrét feladat az volt, hogy a TA-Lib 0.8.4 forkod ta_codegen/generator rétegében olyan generált streaming-diszpécsert hozzunk létre, amellyel futási időben (indikátornév vagy TA_FuncHandle alapján), kemény kódolás és sablon-kényszer nélkül tudsz indikátorokat bemelegíteni és sávonként léptetni.   
+ai-context-again.txt
+
+Mivel a main.rs, stream_frame.rs, server_gen.rs, ir.rs és ac.c forrásfájlok tényleges tartalma nem került be ebbe az üzenetbe, az alábbi terv adja meg a pontos lépéseket a naplóban már azonosított elemekre építve.   
+ai-context-again.txt
+
+Tervezett megoldás a ta-lib forkban
+Közös C streaming-leíró struktúra: Hozz létre egy új fejlécet (például ta_stream_runtime.h), amely definiál egy általános TA_StreamRuntimeOps struktúrát (open_and_fill, update, close függvénymutatókkal és kimenetszámmal/típusokkal) valamint egy TA_StreamRuntimeTable bejegyzéstípust (const char *func_name vagy TA_FuncHandle kulccsal).
+
+Generálás a cargo run -- generate futásakor: A ta_codegen/generator Rust kódjában (main.rs / stream_frame.rs / ir.rs mentén) minden olyan indikátornál, amelyhez generálódik TA_<FUNC>_OpenAndFill, TA_<FUNC>_Update és TA_<FUNC>_Close, bocsáss ki egy vékony adaptert (TA_ParamHolder* vagy bemeneti/kimeneti tömbök kicsomagolására) és egy sort a generált regisztrációs táblába.
+
+Nem-sablonos C++ wrapper a saját projektedben: Írj egyetlen RuntimeIndicatorStream osztályt, amely TA_GetFuncHandle / indikátornév alapján kikeresi a bejegyzést a generált táblából, open_and_fill-lel bemelegít a teljes belső állapottal (beleértve az EMA/oszcillátor/gyűrűspuffer állapotot), majd új gyertyánként egyszer hívja az update-et, és a destruktorban hívja a close-t.
+
+Nem támogatott indikátorok kezelése: Ha egy UI-n kiválasztott indikátorhoz nem generálódott streaming API, a keresés nullptr / TA_NOT_SUPPORTED eredménnyel tér vissza, így a hívó oldal szét tudja választani a streaming és a batch/fallback útvonalat.
+
+
+ai-context-again.txt
+Következő lépések és ellenőrzés
+Ellenőrizd a generált streaming szimbólumokat: Futtasd le a cargo run -- generate parancsot a ta_codegen/generator könyvtárban, és nézd meg egy konkrét indikátornál (például AC vagy EMA), hogy milyen paraméter- és kimenetszignatúrával jön létre az OpenAndFill és az Update.
+
+Ellenőrzés: A generált C kódban láthatók a pontos TA_<FUNC>_Stream, TA_<FUNC>_OpenAndFill, TA_<FUNC>_Update és TA_<FUNC>_Close szignatúrák.
+
+Illeszd be a leíró- és táblagenerálást a Rust generátorba: A FuncDef (bemenetek, opcionális paraméterek, kimenetek) és a streaming-generáló modul alapján emitáld a C adaptereket és a regisztrációs táblát.
+
+Ellenőrzés: A cargo run -- generate lefut hiba nélkül, és a TA-Lib C könyvtár újrafordítva tartalmazza a generált táblát.
+
+Köss be egyetlen RuntimeIndicatorStream osztályt az IndicatorEngine / UI mellé: A C++ motor név vagy handle alapján kéri le a leírót, így nem kell minden indikátort külön C++ osztályként vagy sablonként kezelni.
+
+Ellenőrzés: Egy kiválasztott indikátor bemelegítés után sávonként léptetve ugyanazt az értéket adja, mint a batch számítás, újraszámolás nélkül a 0. indextől.
+
+
+ai-context-again.txt
+kerüljön be mégis, mert kell , nem érdekel hogy, de ez így használhatatlan számomra
+
+Ha a TA-Lib forkba kell kerülnie, akkor az a legtisztább és leginkább használható megoldás, ha a ta_codegen/generator legenerál egy közös C diszpécsertáblát (ta_stream_runtime_table.c + ta_stream_runtime.h), a saját C++ kódod pedig egyetlen nem-sablonos osztályon (RuntimeIndicatorStream) keresztül név vagy TA_FuncHandle alapján hívja meg a TA_<FUNC>_OpenAndFill, TA_<FUNC>_Update és TA_<FUNC>_Close függvényeket.   
+ai-context-again.txt
+
+Mivel a ta_codegen pontos fájljai nem voltak a mostani üzenetben, az alábbi kód a naplóban szereplő ta_codegen/generator, FuncDef és TA_ParamHolder felépítésére épít.   
+ai-context-again.txt
+
+1. C fejléc a TA-Lib forkban (ta_stream_runtime.h)
+Ezt a fejlécet tedd a publikus/belső TA-Lib fejlécek közé, hogy a generált tábla és a C++ wrapper is lássa:
+
+C
+#ifndef TA_STREAM_RUNTIME_H
+#define TA_STREAM_RUNTIME_H
+
+#include <stddef.h>
+#include "ta_defs.h"
+#include "ta_abstract.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct TA_StreamRuntimeOps {
+    const char *func_name;
+    unsigned int nb_outputs;
+
+    /* Bemelegítés a megadott [startIdx, endIdx] tartományon.
+     * Visszaadja az outBegIdx / outNbElement értékeket, és létrehozza a *out_stream handlert. */
+    TA_RetCode (*open_and_fill)(
+        const TA_ParamHolder *params,
+        int start_idx,
+        int end_idx,
+        int *out_beg_idx,
+        int *out_nb_element,
+        void * const *out_real_or_int_ptrs,
+        void **out_stream
+    );
+
+    /* Egyetlen új sáv léptetése; out_values tömb mérete == nb_outputs (double-ként vagy int-ként). */
+    TA_RetCode (*update_step)(
+        void *stream,
+        const double *bar_open,
+        const double *bar_high,
+        const double *bar_low,
+        const double *bar_close,
+        const double *bar_volume,
+        const int *bar_int_volume,
+        void * const *out_step_ptrs
+    );
+
+    /* Stream lezárása és felszabadítása. */
+    void (*close_stream)(void *stream);
+} TA_StreamRuntimeOps;
+
+/* A ta_codegen által generált null-terminált tábla lekérdezése név alapján. */
+const TA_StreamRuntimeOps *TA_FindStreamRuntimeOps(const char *func_name);
+const TA_StreamRuntimeOps *TA_GetStreamRuntimeTable(size_t *out_count);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* TA_STREAM_RUNTIME_H */
+2. Rust ta_codegen generátor-részlet (ta_stream_runtime_table.c kibocsátása)
+A cargo run -- generate futása során ott, ahol az egyes indikátorok (FuncDef) streaming függvényei (TA_<FUNC>_OpenAndFill, TA_<FUNC>_Update, TA_<FUNC>_Close) már ismertek, bocsásd ki az alábbi C fájlt. A FuncDef mezőneveit (pl. opt_inputs, inputs, outputs) igazítsd a saját ir.rs struktúrád pontos mezőneveihez:   
+ai-context-again.txt
+
+Rust
+use std::fmt::Write;
+
+// Példa arra, hogyan generálhatsz egyetlen C forrásfájlt (ta_stream_runtime_table.c)
+// a streaminggel rendelkező FuncDef elemekből.
+pub fn emit_stream_runtime_table_c(stream_funcs: &[StreamFuncGenMeta]) -> String {
+    let mut out = String::new();
+    writeln!(out, "/* Auto-generated by ta_codegen. Do not edit manually. */").unwrap();
+    writeln!(out, "#include \"ta_stream_runtime.h\"").unwrap();
+    writeln!(out, "#include \"ta_func.h\"").unwrap();
+    writeln!(out, "#include <string.h>\n").unwrap();
+
+    for f in stream_funcs {
+        let upper = f.upper_name.as_str(); // pl. "EMA", "AC", "RSI"
+        let lower = f.lower_name.as_str(); // pl. "ema", "ac", "rsi"
+
+        // 1. open_and_fill adapter: kicsomagolja az optIn és input/output paramétereket
+        writeln!(out, "static TA_RetCode rt_open_{lower}(").unwrap();
+        writeln!(out, "    const TA_ParamHolder *params, int start_idx, int end_idx,").unwrap();
+        writeln!(out, "    int *out_beg_idx, int *out_nb_element,").unwrap();
+        writeln!(out, "    void * const *out_ptrs, void **out_stream)").unwrap();
+        writeln!(out, "{{").unwrap();
+        writeln!(out, "    TA_{upper}_Stream *st = NULL;").unwrap();
+        writeln!(out, "    TA_RetCode rc;").unwrap();
+
+        // Opcionális paraméterek kiolvasása a ParamHolder-ből (index szerint)
+        for (idx, opt) in f.opt_inputs.iter().enumerate() {
+            if opt.is_int {
+                writeln!(out, "    TA_Integer opt_{idx} = 0;").unwrap();
+                writeln!(out, "    TA_GetOptInputParamInteger(params, {idx}, &opt_{idx});").unwrap();
+            } else {
+                writeln!(out, "    TA_Real opt_{idx} = 0.0;").unwrap();
+                writeln!(out, "    TA_GetOptInputParamReal(params, {idx}, &opt_{idx});").unwrap();
+            }
+        }
+
+        // Bemeneti tömbök kiolvasása a ParamHolder-ből
+        for (idx, inp) in f.inputs.iter().enumerate() {
+            if inp.is_price {
+                writeln!(out, "    const TA_Real *in_open_{idx} = NULL, *in_high_{idx} = NULL, *in_low_{idx} = NULL, *in_close_{idx} = NULL, *in_vol_{idx} = NULL;").unwrap();
+                writeln!(out, "    const TA_Integer *in_ivol_{idx} = NULL;").unwrap();
+                writeln!(out, "    TA_GetInputParamPricePtr(params, {idx}, &in_open_{idx}, &in_high_{idx}, &in_low_{idx}, &in_close_{idx}, &in_vol_{idx}, &in_ivol_{idx});").unwrap();
+            } else if inp.is_int {
+                writeln!(out, "    const TA_Integer *in_{idx} = NULL;").unwrap();
+                writeln!(out, "    TA_GetInputParamIntegerPtr(params, {idx}, &in_{idx});").unwrap();
+            } else {
+                writeln!(out, "    const TA_Real *in_{idx} = NULL;").unwrap();
+                writeln!(out, "    TA_GetInputParamRealPtr(params, {idx}, &in_{idx});").unwrap();
+            }
+        }
+
+        writeln!(out, "    rc = TA_{upper}_OpenAndFill(").unwrap();
+        writeln!(out, "        &st,").unwrap();
+        for (idx, inp) in f.inputs.iter().enumerate() {
+            if inp.is_price {
+                // Igazítsd a konkrét indikátor ár-bemeneti flagjeihez (pl. in_high, in_low, in_close)
+                writeln!(out, "        in_high_{idx}, in_low_{idx}, in_close_{idx},").unwrap();
+            } else if inp.is_int {
+                writeln!(out, "        in_{idx},").unwrap();
+            } else {
+                writeln!(out, "        in_{idx},").unwrap();
+            }
+        }
+        writeln!(out, "        start_idx, end_idx,").unwrap();
+        for idx in 0..f.opt_inputs.len() {
+            writeln!(out, "        opt_{idx},").unwrap();
+        }
+        writeln!(out, "        out_beg_idx, out_nb_element,").unwrap();
+        for (idx, outp) in f.outputs.iter().enumerate() {
+            let cast = if outp.is_int { "(TA_Integer *)" } else { "(TA_Real *)" };
+            let sep = if idx + 1 < f.outputs.len() { "," } else { "" };
+            writeln!(out, "        {cast}out_ptrs[{idx}]{sep}").unwrap();
+        }
+        writeln!(out, "    );").unwrap();
+        writeln!(out, "    if (rc == TA_SUCCESS) {{ *out_stream = st; }} else {{ if (st) TA_{upper}_Close(st); *out_stream = NULL; }}").unwrap();
+        writeln!(out, "    return rc;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        // 2. update_step adapter (1 sávos léptetés)
+        writeln!(out, "static TA_RetCode rt_update_{lower}(").unwrap();
+        writeln!(out, "    void *stream,").unwrap();
+        writeln!(out, "    const double *bar_open, const double *bar_high, const double *bar_low,").unwrap();
+        writeln!(out, "    const double *bar_close, const double *bar_volume, const int *bar_int_volume,").unwrap();
+        writeln!(out, "    void * const *out_step_ptrs)").unwrap();
+        writeln!(out, "{{").unwrap();
+        writeln!(out, "    (void)bar_open; (void)bar_high; (void)bar_low; (void)bar_close; (void)bar_volume; (void)bar_int_volume;").unwrap();
+        writeln!(out, "    TA_{upper}_Update(").unwrap();
+        writeln!(out, "        (TA_{upper}_Stream *)stream,").unwrap();
+        // A konkrét bemeneti/kimeneti paraméterek a FuncDef alapján illesztendők
+        for (idx, outp) in f.outputs.iter().enumerate() {
+            let cast = if outp.is_int { "(TA_Integer *)" } else { "(TA_Real *)" };
+            let sep = if idx + 1 < f.outputs.len() { "," } else { "" };
+            writeln!(out, "        {cast}out_step_ptrs[{idx}]{sep}").unwrap();
+        }
+        writeln!(out, "    )").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        // 3. close adapter
+        writeln!(out, "static void rt_close_{lower}(void *stream) {{").unwrap();
+        writeln!(out, "    if (stream) TA_{upper}_Close((TA_{upper}_Stream *)stream);").unwrap();
+        writeln!(out, "}}\n").unwrap();
+    }
+
+    writeln!(out, "static const TA_StreamRuntimeOps g_stream_table[] = {{").unwrap();
+    for f in stream_funcs {
+        let lower = f.lower_name.as_str();
+        writeln!(out, "    {{ \"{}\", {}u, rt_open_{lower}, rt_update_{lower}, rt_close_{lower} }},", f.upper_name, f.outputs.len()).unwrap();
+    }
+    writeln!(out, "}};\n").unwrap();
+
+    writeln!(out, "const TA_StreamRuntimeOps *TA_FindStreamRuntimeOps(const char *func_name) {{").unwrap();
+    writeln!(out, "    size_t n = sizeof(g_stream_table) / sizeof(g_stream_table[0]);").unwrap();
+    writeln!(out, "    if (!func_name) return NULL;").unwrap();
+    writeln!(out, "    for (size_t i = 0; i < n; ++i) {{").unwrap();
+    writeln!(out, "        if (strcmp(g_stream_table[i].func_name, func_name) == 0) return &g_stream_table[i];").unwrap();
+    writeln!(out, "    }}").unwrap();
+    writeln!(out, "    return NULL;").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_StreamRuntimeOps *TA_GetStreamRuntimeTable(size_t *out_count) {{").unwrap();
+    writeln!(out, "    if (out_count) *out_count = sizeof(g_stream_table) / sizeof(g_stream_table[0]);").unwrap();
+    writeln!(out, "    return g_stream_table;").unwrap();
+    writeln!(out, "}}").unwrap();
+
+    out
+}
+
+pub struct StreamOptMeta { pub is_int: bool }
+pub struct StreamInMeta  { pub is_price: bool, pub is_int: bool }
+pub struct StreamOutMeta { pub is_int: bool }
+
+pub struct StreamFuncGenMeta {
+    pub upper_name: String,
+    pub lower_name: String,
+    pub inputs: Vec<StreamInMeta>,
+    pub opt_inputs: Vec<StreamOptMeta>,
+    pub outputs: Vec<StreamOutMeta>,
+}
+(Megjegyzés: mivel az Update szignatúrája a TA-Libben a bemeneti és kimeneti paraméterek sorrendjét követi — például inReal, optIn..., outReal — az rt_update_<lower> részben a konkrét FuncDef bemeneti/kimeneti listájának sorrendjében kell átadni a paramétereket, ahogy a generált TA_<FUNC>_Update várja.)
+
+3. Nem-sablonos C++ wrapper a saját projektedben
+Ez az osztály teljesen futási időben köt indikátort név (meta->funcName) és IndicatorConfig alapján, nincs sablonparamétere, nem számol újra a 0. indextől minden sávon, és megőrzi a belső EMA / oszcillátor / gyűrűspuffer állapotot:
+
+C++
+// runtime_indicator_stream.h
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "indicatorengine.h"
+#include "timeseries.h"
+#include <ta-lib/ta_stream_runtime.h>
+
+class RuntimeIndicatorStream {
+public:
+    RuntimeIndicatorStream(const IndicatorFuncMeta* meta, const IndicatorConfig& config);
+    ~RuntimeIndicatorStream();
+
+    RuntimeIndicatorStream(const RuntimeIndicatorStream&) = delete;
+    RuntimeIndicatorStream& operator=(const RuntimeIndicatorStream&) = delete;
+    RuntimeIndicatorStream(RuntimeIndicatorStream&& other) noexcept;
+    RuntimeIndicatorStream& operator=(RuntimeIndicatorStream&& other) noexcept;
+
+    bool isValid() const noexcept { return ops_ != nullptr && holder_ != nullptr; }
+    bool isOpen() const noexcept { return stream_ != nullptr; }
+    std::size_t outputCount() const noexcept { return ops_ ? ops_->nb_outputs : 0; }
+
+    // Egyszeri bemelegítés a meglévő idősoron; visszaadja az igazított kimeneti sorozatokat.
+    bool initFromSeries(const TimeSeries& series, std::size_t count, CachedIndicator& outAligned);
+
+    // Egyetlen új gyertya léptetése; visszaadja az adott sáv kimeneti értékeit.
+    bool stepBar(const TimeSeriesBar& bar, std::vector<double>& outBarValues);
+
+    void close() noexcept;
+
+private:
+    const TA_StreamRuntimeOps* ops_ = nullptr;
+    TA_ParamHolder* holder_ = nullptr;
+    void* stream_ = nullptr;
+    std::vector<TA_OutputParameterType> outTypes_;
+};
+C++
+// runtime_indicator_stream.cpp
+#include "runtime_indicator_stream.h"
+
+#include <algorithm>
+#include <limits>
+
+namespace {
+constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
+}
+
+RuntimeIndicatorStream::RuntimeIndicatorStream(const IndicatorFuncMeta* meta,
+                                               const IndicatorConfig& config) {
+    IndicatorEngine::ensureInitialized();
+    if (!meta || meta->isCustom) return;
+
+    ops_ = TA_FindStreamRuntimeOps(meta->funcName.c_str());
+    if (!ops_) return;
+
+    const TA_FuncHandle* handle = nullptr;
+    const TA_FuncInfo* funcInfo = nullptr;
+    if (TA_GetFuncHandle(meta->funcName.c_str(), &handle) != TA_SUCCESS || !handle) {
+        ops_ = nullptr;
+        return;
+    }
+    if (TA_GetFuncInfo(handle, &funcInfo) != TA_SUCCESS || !funcInfo) {
+        ops_ = nullptr;
+        return;
+    }
+    if (TA_ParamHolderAlloc(handle, &holder_) != TA_SUCCESS || !holder_) {
+        ops_ = nullptr;
+        holder_ = nullptr;
+        return;
+    }
+
+    if (!IndicatorEngine::popuplateOptParams(config, handle, funcInfo, holder_, true)) {
+        close();
+        return;
+    }
+
+    outTypes_.resize(ops_->nb_outputs, TA_Output_Real);
+    for (unsigned int o = 0; o < ops_->nb_outputs; ++o) {
+        const TA_OutputParameterInfo* outInfo = nullptr;
+        if (TA_GetOutputParameterInfo(handle, o, &outInfo) == TA_SUCCESS && outInfo) {
+            outTypes_[o] = outInfo->type;
+        }
+    }
+}
+
+RuntimeIndicatorStream::~RuntimeIndicatorStream() {
+    close();
+}
+
+RuntimeIndicatorStream::RuntimeIndicatorStream(RuntimeIndicatorStream&& other) noexcept
+    : ops_(other.ops_),
+      holder_(other.holder_),
+      stream_(other.stream_),
+      outTypes_(std::move(other.outTypes_)) {
+    other.ops_ = nullptr;
+    other.holder_ = nullptr;
+    other.stream_ = nullptr;
+}
+
+RuntimeIndicatorStream& RuntimeIndicatorStream::operator=(RuntimeIndicatorStream&& other) noexcept {
+    if (this != &other) {
+        close();
+        ops_ = other.ops_;
+        holder_ = other.holder_;
+        stream_ = other.stream_;
+        outTypes_ = std::move(other.outTypes_);
+        other.ops_ = nullptr;
+        other.holder_ = nullptr;
+        other.stream_ = nullptr;
+    }
+    return *this;
+}
+
+void RuntimeIndicatorStream::close() noexcept {
+    if (stream_ && ops_ && ops_->close_stream) {
+        ops_->close_stream(stream_);
+    }
+    stream_ = nullptr;
+
+    if (holder_) {
+        TA_ParamHolderFree(holder_);
+        holder_ = nullptr;
+    }
+    ops_ = nullptr;
+}
+
+bool RuntimeIndicatorStream::initFromSeries(const TimeSeries& series,
+                                            std::size_t count,
+                                            CachedIndicator& outAligned) {
+    if (!isValid() || count == 0 || count > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return false;
+    }
+    if (stream_ && ops_->close_stream) {
+        ops_->close_stream(stream_);
+        stream_ = nullptr;
+    }
+
+    TfBuffers<TF_ALL> buffers(series);
+    const TA_FuncHandle* handle = nullptr;
+    const TA_FuncInfo* funcInfo = nullptr;
+    TA_GetFuncHandle(ops_->func_name, &handle);
+    TA_GetFuncInfo(handle, &funcInfo);
+
+    if (!IndicatorEngine::popuplateInputParams(buffers, handle, funcInfo, holder_, true)) {
+        return false;
+    }
+
+    const std::size_t nbOut = ops_->nb_outputs;
+    std::vector<std::vector<double>> realBufs(nbOut, std::vector<double>(count, 0.0));
+    std::vector<std::vector<int>> intBufs(nbOut, std::vector<int>(count, 0));
+    std::vector<void*> outPtrs(nbOut, nullptr);
+
+    for (std::size_t o = 0; o < nbOut; ++o) {
+        outPtrs[o] = (outTypes_[o] == TA_Output_Integer)
+            ? static_cast<void*>(intBufs[o].data())
+            : static_cast<void*>(realBufs[o].data());
+    }
+
+    int outBeg = 0;
+    int outNb = 0;
+    const TA_RetCode rc = ops_->open_and_fill(
+        holder_, 0, static_cast<int>(count) - 1, &outBeg, &outNb, outPtrs.data(), &stream_);
+    if (rc != TA_SUCCESS || !stream_) {
+        return false;
+    }
+
+    outAligned.resize(static_cast<int>(nbOut));
+    const int ni = static_cast<int>(count);
+    for (std::size_t o = 0; o < nbOut; ++o) {
+        V1 aligned(count, kNaN);
+        if (outNb > 0 && outBeg >= 0) {
+            const int start = std::min(outBeg, ni);
+            const int end = std::min(outBeg + outNb, ni);
+            for (int barIdx = start; barIdx < end; ++barIdx) {
+                const int outIdx = barIdx - outBeg;
+                aligned[static_cast<std::size_t>(barIdx)] = (outTypes_[o] == TA_Output_Integer)
+                    ? static_cast<double>(intBufs[o][static_cast<std::size_t>(outIdx)])
+                    : realBufs[o][static_cast<std::size_t>(outIdx)];
+            }
+        }
+        outAligned[static_cast<int>(o)] = std::move(aligned);
+    }
+
+    return true;
+}
+
+bool RuntimeIndicatorStream::stepBar(const TimeSeriesBar& bar, std::vector<double>& outBarValues) {
+    if (!isOpen() || !ops_->update_step) {
+        return false;
+    }
+
+    const std::size_t nbOut = ops_->nb_outputs;
+    std::vector<double> realStep(nbOut, 0.0);
+    std::vector<int> intStep(nbOut, 0);
+    std::vector<void*> outPtrs(nbOut, nullptr);
+
+    for (std::size_t o = 0; o < nbOut; ++o) {
+        outPtrs[o] = (outTypes_[o] == TA_Output_Integer)
+            ? static_cast<void*>(&intStep[o])
+            : static_cast<void*>(&realStep[o]);
+    }
+
+    const int intVol = static_cast<int>(bar.volume);
+    const TA_RetCode rc = ops_->update_step(
+        stream_, &bar.open, &bar.high, &bar.low, &bar.close, &bar.volume, &intVol, outPtrs.data());
+    if (rc != TA_SUCCESS) {
+        return false;
+    }
+
+    outBarValues.resize(nbOut);
+    for (std::size_t o = 0; o < nbOut; ++o) {
+        outBarValues[o] = (outTypes_[o] == TA_Output_Integer)
+            ? static_cast<double>(intStep[o])
+            : realStep[o];
+    }
+    return true;
+}
+Használat és ellenőrzés
+Fork módosítás és újragenerálás: Tedd be a ta_stream_runtime.h-t és a ta_stream_runtime_table.c kibocsátását a ta_codegen/generator-ba, majd futtasd le a cargo run -- generate parancsot a ta_codegen/generator könyvtárban.
+
+Ellenőrzés: A ta_stream_runtime_table.c létrejön, tartalmazza a streaminges indikátorokat (EMA, AC, stb.), és a TA-Lib C könyvtár hiba nélkül lefordul.
+
+Sávonkénti futtatás a saját kódodban: Példányosítsd a RuntimeIndicatorStream(meta, config) objektumot a UI által kiválasztott indikátorra, hívd meg egyszer az initFromSeries-t, majd minden új gyertyánál hívd meg a stepBar-t.
+
+Ellenőrzés: A stepBar által adott értékek egyeznek a teljes sorozaton futtatott eredményekkel, miközben minden sávon csak a TA_<FUNC>_Update fut le.
+
+
+ai-context-again.txt
+ha nincs meg a main.rs, stream_frame.rs, server_gen.rs, ir.rs és ac.c, amit kértél , miért generálod ezeket vakon, nyilván használhatatlan lesz. Van módja annak, hogy megkapd a szükséges fájlokat?
+
+Teljesen jogos a felvetésed: ha nincsenek itt a pontos forrásfájlok, bármilyen konkrét kódgenerátor-illesztés találgatás marad, és könnyen elcsúszik a tényleges típusneveken vagy mezőneveken. Az előző körben a korábban említett FuncDef, ta_codegen/generator és TA_ParamHolder minták alapján próbáltam irányt mutatni, de pontos, fordítható kódot valóban csak a tényleges fájlok alapján érdemes írni.   
+ai-context-again.txt
+
+Hogyan jutok hozzá a fájlokhoz?
+Közvetlenül a chatben: Bemásolhatod ide a fájlok tartalmát (akár több üzenetben, részletekben is, ha nagyok).
+
+Fájlfeltöltéssel / csatolmányként: Ha a felület engedi, csatolhatod magukat a fájlokat (main.rs, stream_frame.rs, server_gen.rs, ir.rs, valamint egy példa indikátordefiníció, mint az ac.c vagy a hozzá tartozó generált .c fájl).   
+ai-context-again.txt
+
+Nem tudom magamtól beolvasni a gépedről: Nincs közvetlen hozzáférésem a /home/zsfelber/dev/ta-lib/... fájlrendszeredhez, és a retriever:expand_tools listájában sem szerepel helyi fájlolvasó vagy shell eszköz — kizárólag az általad megosztott tartalomból tudok dolgozni.   
+ai-context-again.txt
+
+Ha átküldöd először az ir.rs-t és a streaming-generálást végző fájlokat (stream_frame.rs / server_gen.rs / main.rs), onnantól már nem vakon, hanem a pontos struktúráidhoz igazítva írjuk meg a megoldást. Melyikkel kezdjük?   
+ai-context-again.txt
+
+the sources again
+
+Here are the three source files attached in the conversation:
+
+ir.rs.txt — Defines the intermediate representation (IR) types for TA-Lib code generation, including FuncDef, ApiClaim, LangClaim, Tier, Lang, AltDef, StreamTier, DocDef, PriceComponent, Input, Signs, Series, OptInput, Output, PatternSign, ParamType, EnumDef, EnumVariant, LookbackExpr, CircBuf, Statement, VarType, Expr, BinOp, HelperDef, and OptOut.
+
+stream_frame.rs.txt — Generates src/tools/ta_regtest/ta_stream_frame.h, an in-process C dispatcher over TA_<N>_Open, TA_<N>_OpenAndFill, and TA_<N>_Close for YAML-declared streaming functions.
+
+server_gen.rs.txt — Generates standalone JSON-RPC server implementations across target languages (C, Java, C#, Rust, TypeScript, and Go), including request parsing, buffer management, ta_abstract handlers, stream verification, and benchmark loops.
+
+Let me know what you'd like to inspect or do with these sources.
+
+our convesation again
+
+Megértem, hogy megszakadt a munkamenet előzménye — a csatolt kontextusból teljesen látszik, hol tartottunk: a ta_codegen Rust generátorát (ir.rs, stream_frame.rs, server_gen.rs) kell úgy kiegészíteni, hogy a cargo run -- generate automatikusan legeneráljon egy általános, futási időben (TA_ParamHolder* / indikátornév alapján) hívható C stream-regisztrációs táblát és léptető burkolókat, így a saját C++ projektben egyetlen nem-sablonos osztállyal tudod léptetni az UI-ban kiválasztott indikátorokat sávonként, újraszámolás nélkül.   
+ai-context-again.txt
+
+Hogyan illeszkedik ez a meglévő generátorokhoz?
+A három csatolt fájl alapján már megvannak az építőkockák:
+
+ir.rs tartalmazza a FuncDef struktúrát (name, inputs, optional_inputs, outputs, stream_tier / lookback / body), amiből eldől, milyen bemeneti (Input), opcionális (OptInput) és kimeneti (Output) paraméterekkel dolgozik az adott indikátor.
+
+stream_frame.rs már mutatja, hogyan lehet a generált TA_<FUNC>_Open / TA_<FUNC>_OpenAndFill / TA_<FUNC>_Close függvényeket void* / void** fogantyúk és natív C típusok mögé rejteni egy táblázatban (TA_StreamEntry / TA_StreamTable).
+
+server_gen.rs mutatja, hogyan csomagolja ki a C oldal a TA_ParamHolder* bemeneteit és kimeneteit (ta_abstract_serve.c / ta_func_stream_private.h).
+
+
+ai-context-again.txt
+Ahhoz, hogy a C++ oldalon ne kelljen kézzel TA_EMA_*, TA_RSI_* szimbólumokat és sablonokat írni, a generátorban egy közös C leíróstruktúrát (TA_RuntimeStreamEntry) és egy egyetlen statikus táblát (ta_runtime_stream_table) érdemes kibocsátani minden stream-képes FuncDef elemhez.   
+ai-context-again.txt
+
+1. A generált C leíró és léptető interfész (ta_runtime_stream.h)
+Ezt a fejlécet a generátor (vagy a C könyvtár publikus/belső headerjei között) teheti elérhetővé a C++ projekt számára:
+
+C
+#pragma once
+
+#include <stddef.h>
+#include <ta-lib/ta_defs.h>
+#include <ta-lib/ta_abstract.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct TA_RuntimeStream TA_RuntimeStream;
+
+/* Egyetlen sáv bemeneti adatai futási időben */
+typedef struct TA_StreamBarInput {
+    double open;
+    double high;
+    double low;
+    double close;
+    double volume;
+    int    int_volume;
+} TA_StreamBarInput;
+
+typedef struct TA_RuntimeStreamEntry {
+    const char *func_name;
+    unsigned int nb_outputs;
+
+    /* Bemelegítés a megadott [startIdx..endIdx] tartományon, stream létrehozása és
+       a bemelegítő kimeneti tömbök kitöltése (ugyanazzal a paramHolder-rel, mint a TA_CallFunc). */
+    TA_RetCode (*open_and_fill)(
+        TA_ParamHolder *holder,
+        int start_idx,
+        int end_idx,
+        int *out_beg_idx,
+        int *out_nb_element,
+        void * const *out_real_or_int_ptrs,
+        TA_RuntimeStream **out_stream
+    );
+
+    /* Egyetlen lezárt sáv léptetése; out_values tömb mérete >= nb_outputs. */
+    TA_RetCode (*update)(
+        TA_RuntimeStream *stream,
+        const TA_StreamBarInput *bar,
+        double *out_values
+    );
+
+    /* Stream erőforrás felszabadítása. */
+    void (*close)(TA_RuntimeStream *stream);
+} TA_RuntimeStreamEntry;
+
+const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name);
+size_t TA_RuntimeStreamEntryCount(void);
+const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index);
+
+#ifdef __cplusplus
+}
+#endif
+2. Rust kódrészlet a generátorba (tábla és adapterek kibocsátása)
+A FuncDef listából (amelyet a generátor már felépít az ir.rs típusaival) ki tudod generálni a C forrásfájlt (ta_runtime_stream.c). A lényeg, hogy csak azokra a FuncDef elemekre generál bejegyzést, amelyek támogatják a streaminget (például a stream_frame.rs-ben is használt szűrés/stream-képesség alapján), és az ir.rs szerinti inputs, optional_inputs és outputs mezőkből rakja össze a paraméterátadást.   
+ai-context-again.txt
+
+Íme egy kompakt Rust modul (pl. src/backends/runtime_stream.rs), amit meghívhatsz a main.rs-ben a cargo run -- generate futásakor:   
+ai-context-again.txt
+
+Rust
+use std::fmt::Write;
+use crate::ir::{FuncDef, OptInput, Output, ParamType};
+
+pub fn generate_runtime_stream_c(funcs: &[&FuncDef]) -> String {
+    let mut out = String::new();
+
+    writeln!(out, "/* Auto-generated by ta_codegen — do not edit by hand. */").unwrap();
+    writeln!(out, "#include \"ta_runtime_stream.h\"").unwrap();
+    writeln!(out, "#include \"ta_func.h\"").unwrap();
+    writeln!(out, "#include <stdlib.h>\n").unwrap();
+
+    // Segédfüggvény: optIn paraméter kiolvasása TA_ParamHolder-ből index szerint.
+    // (A pontos TA_GetOptInputParam* hívás igazítható a TA-Lib C API-hoz.)
+    writeln!(out, "static double rt_get_opt_real(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    double v = 0.0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamReal(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}").unwrap();
+    writeln!(out, "static int rt_get_opt_int(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    int v = 0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamInteger(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    let mut entries: Vec<(&FuncDef, String)> = Vec::new();
+
+    for func in funcs {
+        if !is_runtime_stream_supported(func) {
+            continue;
+        }
+
+        let upper = func.name.to_uppercase();
+        let lower = func.name.to_lowercase();
+        let sym_prefix = format!("rt_stream_{lower}");
+
+        // 1. Belső wrapper struktúra a TA_<FUNC>_Stream* és az utolsó bemeneti értékek tárolására
+        writeln!(out, "struct {sym_prefix}_handle {{").unwrap();
+        writeln!(out, "    TA_{upper}_Stream *inner;").unwrap();
+        writeln!(out, "}};").unwrap();
+
+        // 2. open_and_fill adapter
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_open_and_fill(\
+             TA_ParamHolder *holder, int start_idx, int end_idx, \
+             int *out_beg_idx, int *out_nb_element, \
+             void * const *out_ptrs, TA_RuntimeStream **out_stream) {{"
+        ).unwrap();
+        writeln!(out, "    if (!holder || !out_stream) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    *out_stream = NULL;").unwrap();
+
+        // Bemeneti tömbök kiolvasása a holder-ből az ir.rs inputs alapján
+        for (i, inp) in func.inputs.iter().enumerate() {
+            emit_input_extract(&mut out, i, inp);
+        }
+
+        // Opcionális paraméterek kiolvasása az ir.rs optional_inputs alapján
+        for (oi, opt) in func.optional_inputs.iter().enumerate() {
+            emit_opt_extract(&mut out, oi, opt);
+        }
+
+        // Kimeneti tömbök előkészítése az ir.rs outputs alapján
+        for (o, outp) in func.outputs.iter().enumerate() {
+            emit_output_cast(&mut out, o, outp);
+        }
+
+        writeln!(out, "    TA_{upper}_Stream *raw_stream = NULL;").unwrap();
+        write!(out, "    TA_RetCode rc = TA_{upper}_OpenAndFill(&raw_stream").unwrap();
+        emit_open_args(&mut out, func);
+        writeln!(out, ", out_beg_idx, out_nb_element").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", out_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc != TA_SUCCESS) {{").unwrap();
+        writeln!(out, "        if (raw_stream) TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return rc;").unwrap();
+        writeln!(out, "    }}").unwrap();
+
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)malloc(sizeof(*wrap));").unwrap();
+        writeln!(out, "    if (!wrap) {{").unwrap();
+        writeln!(out, "        TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return TA_ALLOC_ERR;").unwrap();
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    wrap->inner = raw_stream;").unwrap();
+        writeln!(out, "    *out_stream = (TA_RuntimeStream *)wrap;").unwrap();
+        writeln!(out, "    return TA_SUCCESS;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        // 3. update adapter (1 sáv léptetése)
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_update(\
+             TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {{"
+        ).unwrap();
+        writeln!(out, "    if (!stream || !bar || !out_values) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "    double out_val_{o} = 0.0;").unwrap();
+        }
+
+        write!(out, "    TA_RetCode rc = TA_{upper}_Update(wrap->inner").unwrap();
+        emit_update_bar_args(&mut out, func);
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", &out_val_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc == TA_SUCCESS) {{").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "        out_values[{o}] = out_val_{o};").unwrap();
+        }
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    return rc;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        // 4. close adapter
+        writeln!(out, "static void {sym_prefix}_close(TA_RuntimeStream *stream) {{").unwrap();
+        writeln!(out, "    if (!stream) return;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+        writeln!(out, "    if (wrap->inner) TA_{upper}_Close(wrap->inner);").unwrap();
+        writeln!(out, "    free(wrap);").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        entries.push((func, sym_prefix));
+    }
+
+    // 5. Statikus regisztrációs tábla és keresőfüggvény
+    writeln!(out, "static const TA_RuntimeStreamEntry g_rt_stream_entries[] = {{").unwrap();
+    for (func, prefix) in &entries {
+        writeln!(
+            out,
+            "    {{ \"{}\", {}u, {prefix}_open_and_fill, {prefix}_update, {prefix}_close }},",
+            func.name.to_uppercase(),
+            func.outputs.len()
+        ).unwrap();
+    }
+    writeln!(out, "}};\n").unwrap();
+
+    writeln!(out, "size_t TA_RuntimeStreamEntryCount(void) {{").unwrap();
+    writeln!(out, "    return sizeof(g_rt_stream_entries) / sizeof(g_rt_stream_entries[0]);").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index) {{").unwrap();
+    writeln!(out, "    if (index >= TA_RuntimeStreamEntryCount()) return NULL;").unwrap();
+    writeln!(out, "    return &g_rt_stream_entries[index];").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name) {{").unwrap();
+    writeln!(out, "    if (!func_name) return NULL;").unwrap();
+    writeln!(out, "    size_t count = TA_RuntimeStreamEntryCount();").unwrap();
+    writeln!(out, "    for (size_t i = 0; i < count; ++i) {{").unwrap();
+    writeln!(out, "        if (strcmp(g_rt_stream_entries[i].func_name, func_name) == 0) {{").unwrap();
+    writeln!(out, "            return &g_rt_stream_entries[i];").unwrap();
+    writeln!(out, "        }}").unwrap();
+    writeln!(out, "    }}").unwrap();
+    writeln!(out, "    return NULL;").unwrap();
+    writeln!(out, "}}").unwrap();
+
+    out
+}
+
+fn is_runtime_stream_supported(func: &FuncDef) -> bool {
+    // Itt kösd össze a meglévő stream-támogatási feltétellel (pl. stream_tier / YAML / generált stream lista).
+    !func.outputs.is_empty()
+}
+
+fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
+    match inp.param_type {
+        ParamType::Price => {
+            // Price bemenet esetén a holder-ből lekérdezhető a mutató (pl. open/high/low/close/volume).
+            writeln!(out, "    const double *in_{idx}_open = NULL, *in_{idx}_high = NULL, *in_{idx}_low = NULL, *in_{idx}_close = NULL, *in_{idx}_vol = NULL;").unwrap();
+            writeln!(out, "    const int *in_{idx}_ivol = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamPricePtr(holder, {idx}u, &in_{idx}_open, &in_{idx}_high, &in_{idx}_low, &in_{idx}_close, &in_{idx}_vol, &in_{idx}_ivol);").unwrap();
+        }
+        ParamType::Integer => {
+            writeln!(out, "    const int *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamIntegerPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    const double *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamRealPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+    }
+}
+
+fn emit_opt_extract(out: &mut String, idx: usize, opt: &OptInput) {
+    match opt.param_type {
+        ParamType::Integer | ParamType::MaType => {
+            writeln!(out, "    int opt_{idx} = rt_get_opt_int(holder, {idx}u);").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double opt_{idx} = rt_get_opt_real(holder, {idx}u);").unwrap();
+        }
+    }
+}
+
+fn emit_output_cast(out: &mut String, idx: usize, outp: &Output) {
+    match outp.param_type {
+        ParamType::Integer => {
+            writeln!(out, "    int *out_{idx} = (int *)out_ptrs[{idx}];").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double *out_{idx} = (double *)out_ptrs[{idx}];").unwrap();
+        }
+    }
+}
+
+fn emit_open_args(out: &mut String, func: &FuncDef) {
+    for (i, inp) in func.inputs.iter().enumerate() {
+        match inp.param_type {
+            ParamType::Price => {
+                // Az ir.rs Input mezőiből (pl. components / flags) pontosítható, mely ársort várja a TA_<FUNC>_OpenAndFill.
+                write!(out, ", in_{i}_high, in_{i}_low, in_{i}_close").unwrap();
+            }
+            _ => {
+                write!(out, ", in_{i}").unwrap();
+            }
+        }
+    }
+    write!(out, ", start_idx, end_idx").unwrap();
+    for (oi, _) in func.optional_inputs.iter().enumerate() {
+        write!(out, ", opt_{oi}").unwrap();
+    }
+}
+
+fn emit_update_bar_args(out: &mut String, func: &FuncDef) {
+    for inp in &func.inputs {
+        match inp.param_type {
+            ParamType::Price => {
+                write!(out, ", bar->high, bar->low, bar->close").unwrap();
+            }
+            ParamType::Integer => {
+                write!(out, ", bar->int_volume").unwrap();
+            }
+            _ => {
+                write!(out, ", bar->close").unwrap();
+            }
+        }
+    }
+}
+Megjegyzés a pontos C aláírásokhoz: Mivel a ta_func.h pontos TA_<FUNC>_OpenAndFill és TA_<FUNC>_Update paraméterlistája indikátoronként (és ir.rs komponens-beállításonként) eltérhet (inReal vs. inHigh, inLow, inClose vs. inOpen, inHigh, inLow, inClose), emit_open_args és emit_update_bar_args helyén érdemes a FuncDef bemeneti komponenseit (PriceComponent / Input mezők) közvetlenül illeszteni a ta_func.h-ban generált TA_<FUNC>_OpenAndFill / TA_<FUNC>_Update szignatúrához.
+
+3. Hogyan használja ezt a C++ oldal futási időben?
+A C++ oldal teljesen sablonmentes marad, és nem ismer név szerint egyetlen indikátort sem:
+
+Kiválasztás az UI-ból: megkapod a funcName stringet és a TA_ParamHolder* (vagy IndicatorConfig) beállításokat.
+
+Keresés a generált táblában: const auto* entry = TA_FindRuntimeStreamEntry(funcName.c_str()); — ha nullptr, akkor az adott indikátorhoz nincs streamelési táblabejegyzés.
+
+Bemelegítés egyszer: entry->open_and_fill(holder, 0, n - 1, &beg, &nb, outPtrs, &stream) — felépíti a belső állapotot (EMA, mozgóátlag, gyűrűspuffer stb.) és visszaadja a történeti értékeket.
+
+Sávonkénti léptetés: minden új lezárt sávra entry->update(stream, &barInput, outValues.data()) — O(1) lépés, 0-tól való újraszámolás nélkül.
+
+Lezárás: destruktorban entry->close(stream) és TA_ParamHolderFree(holder).
+
+
+ai-context-again.txt
+Következő lépés
+Ha pontosítod az ir.rs fájlban az Input és OptInput mezőneveit (a csonkolt ir.rs.txt elején a FuncDef mezői látszanak, alatta a PriceComponent, Input, OptInput definíciókkal), vagy megmutatod, hogyan hívja a main.rs a stream_frame::generate és server_gen::generate_c_stream_private_header függvényeket, akkor közvetlenül a saját mezőneveidre igazítom az emit_open_args / emit_update_bar_args és a TA_GetOptInputParam* hívásokat.
+
+keep english, I never asked to switch to hungarian, generate all again with english texts
+
+My apologies for switching languages earlier—let's stay strictly in English and continue the codegen workflow from where we left off.   
+ai-context-again.txt
+
+The goal is to have cargo run -- generate in your ta_codegen generator emit a generic runtime stream table and per-indicator C adapters so your C++ project can select indicators dynamically at runtime and step them bar-by-bar without compile-time TA_<FUNC>_* templates or recalculating from index 0 on every bar.   
+ai-context-again.txt
+
+How This Connects to Your Codegen Files
+The attached sources show the pieces already in place:
+
+ir.rs defines FuncDef (name, inputs, optional_inputs, outputs, stream_tier / lookback / body) along with parameter metadata types (Input, OptInput, Output, ParamType, PriceComponent).
+
+stream_frame.rs already generates thunks and a TA_StreamEntry / TA_StreamTable over generated TA_<FUNC>_Open, TA_<FUNC>_OpenAndFill, and TA_<FUNC>_Close functions using void* / void** handles and C types.
+
+server_gen.rs shows how the C side handles TA_ParamHolder* inputs/outputs and internal stream types.
+
+
+ai-context-again.txt
+To avoid writing per-indicator boilerplate or templates in your C++ app, the generator can emit a single C descriptor struct (TA_RuntimeStreamEntry) and a static lookup table (g_rt_stream_entries) for every stream-capable FuncDef.   
+ai-context-again.txt
+
+1. Generated C Interface (ta_runtime_stream.h)
+This header exposes a generic runtime stream entry struct and lookup API to your C++ engine:
+
+C
+#pragma once
+
+#include <stddef.h>
+#include <ta-lib/ta_defs.h>
+#include <ta-lib/ta_abstract.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct TA_RuntimeStream TA_RuntimeStream;
+
+typedef struct TA_StreamBarInput {
+    double open;
+    double high;
+    double low;
+    double close;
+    double volume;
+    int    int_volume;
+} TA_StreamBarInput;
+
+typedef struct TA_RuntimeStreamEntry {
+    const char *func_name;
+    unsigned int nb_outputs;
+
+    /* Warms up over [start_idx..end_idx], creates the stream handle, and fills
+       output buffers configured on holder / out_ptrs. */
+    TA_RetCode (*open_and_fill)(
+        TA_ParamHolder *holder,
+        int start_idx,
+        int end_idx,
+        int *out_beg_idx,
+        int *out_nb_element,
+        void * const *out_real_or_int_ptrs,
+        TA_RuntimeStream **out_stream
+    );
+
+    /* Advances the stream by one closed bar; out_values must have space for nb_outputs. */
+    TA_RetCode (*update)(
+        TA_RuntimeStream *stream,
+        const TA_StreamBarInput *bar,
+        double *out_values
+    );
+
+    /* Releases stream resources. */
+    void (*close)(TA_RuntimeStream *stream);
+} TA_RuntimeStreamEntry;
+
+const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name);
+size_t TA_RuntimeStreamEntryCount(void);
+const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index);
+
+#ifdef __cplusplus
+}
+#endif
+2. Rust Codegen Snippet (src/backends/runtime_stream.rs)
+Invoking this generator function during cargo run -- generate walks the FuncDef slice produced from ir.rs and emits C adapter functions plus a static lookup table for supported streaming indicators:   
+ai-context-again.txt
+
+Rust
+use std::fmt::Write;
+use crate::ir::{FuncDef, OptInput, Output, ParamType};
+
+pub fn generate_runtime_stream_c(funcs: &[&FuncDef]) -> String {
+    let mut out = String::new();
+
+    writeln!(out, "/* Auto-generated by ta_codegen — do not edit by hand. */").unwrap();
+    writeln!(out, "#include \"ta_runtime_stream.h\"").unwrap();
+    writeln!(out, "#include \"ta_func.h\"").unwrap();
+    writeln!(out, "#include <stdlib.h>\n").unwrap();
+
+    writeln!(out, "static double rt_get_opt_real(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    double v = 0.0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamReal(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}").unwrap();
+    writeln!(out, "static int rt_get_opt_int(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    int v = 0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamInteger(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    let mut entries: Vec<(&FuncDef, String)> = Vec::new();
+
+    for func in funcs {
+        if !is_runtime_stream_supported(func) {
+            continue;
+        }
+
+        let upper = func.name.to_uppercase();
+        let lower = func.name.to_lowercase();
+        let sym_prefix = format!("rt_stream_{lower}");
+
+        writeln!(out, "struct {sym_prefix}_handle {{").unwrap();
+        writeln!(out, "    TA_{upper}_Stream *inner;").unwrap();
+        writeln!(out, "}};").unwrap();
+
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_open_and_fill(\
+             TA_ParamHolder *holder, int start_idx, int end_idx, \
+             int *out_beg_idx, int *out_nb_element, \
+             void * const *out_ptrs, TA_RuntimeStream **out_stream) {{"
+        ).unwrap();
+        writeln!(out, "    if (!holder || !out_stream) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    *out_stream = NULL;").unwrap();
+
+        for (i, inp) in func.inputs.iter().enumerate() {
+            emit_input_extract(&mut out, i, inp);
+        }
+        for (oi, opt) in func.optional_inputs.iter().enumerate() {
+            emit_opt_extract(&mut out, oi, opt);
+        }
+        for (o, outp) in func.outputs.iter().enumerate() {
+            emit_output_cast(&mut out, o, outp);
+        }
+
+        writeln!(out, "    TA_{upper}_Stream *raw_stream = NULL;").unwrap();
+        write!(out, "    TA_RetCode rc = TA_{upper}_OpenAndFill(&raw_stream").unwrap();
+        emit_open_args(&mut out, func);
+        writeln!(out, ", out_beg_idx, out_nb_element").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", out_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc != TA_SUCCESS) {{").unwrap();
+        writeln!(out, "        if (raw_stream) TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return rc;").unwrap();
+        writeln!(out, "    }}").unwrap();
+
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)malloc(sizeof(*wrap));").unwrap();
+        writeln!(out, "    if (!wrap) {{").unwrap();
+        writeln!(out, "        TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return TA_ALLOC_ERR;").unwrap();
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    wrap->inner = raw_stream;").unwrap();
+        writeln!(out, "    *out_stream = (TA_RuntimeStream *)wrap;").unwrap();
+        writeln!(out, "    return TA_SUCCESS;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_update(\
+             TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {{"
+        ).unwrap();
+        writeln!(out, "    if (!stream || !bar || !out_values) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "    double out_val_{o} = 0.0;").unwrap();
+        }
+
+        write!(out, "    TA_RetCode rc = TA_{upper}_Update(wrap->inner").unwrap();
+        emit_update_bar_args(&mut out, func);
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", &out_val_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc == TA_SUCCESS) {{").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "        out_values[{o}] = out_val_{o};").unwrap();
+        }
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    return rc;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        writeln!(out, "static void {sym_prefix}_close(TA_RuntimeStream *stream) {{").unwrap();
+        writeln!(out, "    if (!stream) return;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+        writeln!(out, "    if (wrap->inner) TA_{upper}_Close(wrap->inner);").unwrap();
+        writeln!(out, "    free(wrap);").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        entries.push((func, sym_prefix));
+    }
+
+    writeln!(out, "static const TA_RuntimeStreamEntry g_rt_stream_entries[] = {{").unwrap();
+    for (func, prefix) in &entries {
+        writeln!(
+            out,
+            "    {{ \"{}\", {}u, {prefix}_open_and_fill, {prefix}_update, {prefix}_close }},",
+            func.name.to_uppercase(),
+            func.outputs.len()
+        ).unwrap();
+    }
+    writeln!(out, "}};\n").unwrap();
+
+    writeln!(out, "size_t TA_RuntimeStreamEntryCount(void) {{").unwrap();
+    writeln!(out, "    return sizeof(g_rt_stream_entries) / sizeof(g_rt_stream_entries[0]);").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index) {{").unwrap();
+    writeln!(out, "    if (index >= TA_RuntimeStreamEntryCount()) return NULL;").unwrap();
+    writeln!(out, "    return &g_rt_stream_entries[index];").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name) {{").unwrap();
+    writeln!(out, "    if (!func_name) return NULL;").unwrap();
+    writeln!(out, "    size_t count = TA_RuntimeStreamEntryCount();").unwrap();
+    writeln!(out, "    for (size_t i = 0; i < count; ++i) {{").unwrap();
+    writeln!(out, "        if (strcmp(g_rt_stream_entries[i].func_name, func_name) == 0) {{").unwrap();
+    writeln!(out, "            return &g_rt_stream_entries[i];").unwrap();
+    writeln!(out, "        }}").unwrap();
+    writeln!(out, "    }}").unwrap();
+    writeln!(out, "    return NULL;").unwrap();
+    writeln!(out, "}}").unwrap();
+
+    out
+}
+
+fn is_runtime_stream_supported(func: &FuncDef) -> bool {
+    !func.outputs.is_empty()
+}
+
+fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
+    match inp.param_type {
+        ParamType::Price => {
+            writeln!(out, "    const double *in_{idx}_open = NULL, *in_{idx}_high = NULL, *in_{idx}_low = NULL, *in_{idx}_close = NULL, *in_{idx}_vol = NULL;").unwrap();
+            writeln!(out, "    const int *in_{idx}_ivol = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamPricePtr(holder, {idx}u, &in_{idx}_open, &in_{idx}_high, &in_{idx}_low, &in_{idx}_close, &in_{idx}_vol, &in_{idx}_ivol);").unwrap();
+        }
+        ParamType::Integer => {
+            writeln!(out, "    const int *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamIntegerPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    const double *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamRealPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+    }
+}
+
+fn emit_opt_extract(out: &mut String, idx: usize, opt: &OptInput) {
+    match opt.param_type {
+        ParamType::Integer | ParamType::MaType => {
+            writeln!(out, "    int opt_{idx} = rt_get_opt_int(holder, {idx}u);").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double opt_{idx} = rt_get_opt_real(holder, {idx}u);").unwrap();
+        }
+    }
+}
+
+fn emit_output_cast(out: &mut String, idx: usize, outp: &Output) {
+    match outp.param_type {
+        ParamType::Integer => {
+            writeln!(out, "    int *out_{idx} = (int *)out_ptrs[{idx}];").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double *out_{idx} = (double *)out_ptrs[{idx}];").unwrap();
+        }
+    }
+}
+
+fn emit_open_args(out: &mut String, func: &FuncDef) {
+    for (i, inp) in func.inputs.iter().enumerate() {
+        match inp.param_type {
+            ParamType::Price => {
+                write!(out, ", in_{i}_high, in_{i}_low, in_{i}_close").unwrap();
+            }
+            _ => {
+                write!(out, ", in_{i}").unwrap();
+            }
+        }
+    }
+    write!(out, ", start_idx, end_idx").unwrap();
+    for (oi, _) in func.optional_inputs.iter().enumerate() {
+        write!(out, ", opt_{oi}").unwrap();
+    }
+}
+
+fn emit_update_bar_args(out: &mut String, func: &FuncDef) {
+    for inp in &func.inputs {
+        match inp.param_type {
+            ParamType::Price => {
+                write!(out, ", bar->high, bar->low, bar->close").unwrap();
+            }
+            ParamType::Integer => {
+                write!(out, ", bar->int_volume").unwrap();
+            }
+            _ => {
+                write!(out, ", bar->close").unwrap();
+            }
+        }
+    }
+}
+3. Using It in Your C++ Engine at Runtime
+Your C++ engine stays non-template and selects indicators dynamically from the UI:
+
+Look up by indicator name: Call TA_FindRuntimeStreamEntry(funcName.c_str()) at runtime; return unsupported/fallback if nullptr.
+
+Warm up once: Configure TA_ParamHolder* via ta_abstract and call entry->open_and_fill(...) over the initial history to initialize stream state and fill warm-up output buffers.
+
+Step per bar: On each new bar for that timeframe, call entry->update(...) once to get the next bar's output values without re-evaluating from index 0.
+
+Clean up: Call entry->close(stream) and TA_ParamHolderFree(holder) on teardown.
+
+Next Step
+Because FuncDef and its Input / OptInput / Output types in ir.rs have specific field names (such as PriceComponent flags and StreamTier / streaming eligibility), share the rest of ir.rs or how main.rs invokes stream_frame::generate and server_gen::generate_c_stream_private_header so I can match the exact field names and signatures in your fork.
+
+runtime_stream is never called
+
+Good catch—defining generate_runtime_stream_c alone doesn't run it during cargo run -- generate or emit files into your build tree until it is wired into main.rs and written to disk.
+
+1. Call It Inside main.rs (generate flow)
+In ta_codegen/generator/src/main.rs, right alongside where streaming/server code generation runs (such as stream_frame::generate(...) and server_gen::generate_c_stream_private_header(...)), call backends::runtime_stream::generate_runtime_stream_c(...) and write the output file (e.g., ta_runtime_stream.c and ta_runtime_stream.h) to your generated C sources/headers directory:
+
+Rust
+// Inside main.rs where `generate` writes C artifacts:
+let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(&func_refs);
+std::fs::write(out_c_dir.join("ta_runtime_stream.c"), rt_stream_c)
+    .expect("failed to write ta_runtime_stream.c");
+2. Compile & Link the Generated .c File
+Make sure ta_runtime_stream.c is actually compiled into the library or target your C++ project links against:
+
+If compiled inside TA-Lib (ta_lib / ta_abstract CMake target): add ta_runtime_stream.c to the generated C sources list in TA-Lib's CMakeLists.txt (or wherever generated .c files are listed), and install/expose ta_runtime_stream.h.
+
+If compiled in your own CMake project: add the generated ta_runtime_stream.c directly to your target's add_library / add_executable sources and link against TA-Lib (target_link_libraries(... PRIVATE ...)).
+
+3. Call TA_FindRuntimeStreamEntry from Your C++ Engine
+Your C++ code never calls anything in runtime_stream.rs (that's build-time Rust); at runtime in C++, you only call the generated C lookup function:
+
+C++
+const TA_RuntimeStreamEntry* entry = TA_FindRuntimeStreamEntry(meta->funcName.c_str());
+if (!entry) {
+    // Indicator has no generated runtime stream entry
+}
+If you paste the generate block in main.rs (around stream_frame::generate / generate_c_stream_private_header), I can show the exact lines to add there so cargo run -- generate writes it automatically.
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ cargo run -- generate
+
+error: failed to parse lock file at: /home/zsfelber/dev/ta-lib/ta_codegen/generator/Cargo.lock
+
+
+
+Caused by:
+
+lock file version 4 requires `-Znext-lockfile-bump`
+
+That error happens when Cargo.lock has version = 4 (created by a newer Cargo version) and the active cargo in your environment is older and doesn't support lockfile v4 yet.
+
+Ways to Fix It
+Check your toolchains: Run cargo --version and rustup toolchain list to see if you have a newer or nightly toolchain installed, and run it via cargo +<toolchain> run -- generate if available.
+
+Downgrade the lockfile header (quick workaround): Open Cargo.lock, change version = 4 near the top to version = 3, and run cargo generate-lockfile (or cargo run -- generate --locked / cargo update) so your current Cargo rewrites/normalizes it cleanly.
+
+Regenerate from Cargo.toml: If Cargo.lock isn't strictly pinned for offline/reproducible builds, back it up or remove it and run cargo generate-lockfile (or cargo run -- generate) with your active Cargo so it writes a lockfile version your Cargo understands.
+
+Check cargo --version first—if you're on an older stable Cargo, updating Rust (rustup update) or regenerating Cargo.lock with version = 3 will get cargo run -- generate moving again.
+
+Downloaded 21 crates (2.6MiB) in 0.67s
+
+error: rustc 1.75.0 is not supported by the following package:
+
+indexmap@2.13.0 requires rustc 1.82
+
+Either upgrade rustc or select compatible dependency versions with
+
+`cargo update <name>@<current-ver> --precise <compatible-ver>`
+
+where `<compatible-ver>` is the latest version supporting rustc 1.75.0
+
+
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ cargo --version
+
+bash: /usr/bin/cargo: No such file or directory
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ rustup.cargo --version
+
+cargo 1.97.0 (c980f4866 2026-06-30)
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$
+
+Aha—there are two separate Rust installations on your machine:
+
+/usr/bin/cargo is missing, while a system/distro rustc 1.75.0 is still being picked up first on your PATH (causing the indexmap@2.13.0 / rustc 1.75.0 error).
+
+rustup.cargo is version 1.97.0, which supports lockfile v4 and indexmap@2.13.0.
+
+How to Run the Generator with rustup.cargo
+Check where rustup.cargo lives:
+
+Bash
+which rustup.cargo
+rustup.cargo rustc --version
+Run generate using rustup.cargo:
+
+Bash
+rustup.cargo run -- generate
+Make cargo and rustc 1.97.0 your default in bash (optional):
+If rustup.cargo wraps a toolchain or lives in a custom directory, add its bin folder to the front of PATH (or add a shell alias/function in ~/.bashrc):
+
+Bash
+alias cargo='rustup.cargo'
+alias rustc='rustup.cargo rustc'
+(If you see rustup itself installed nearby, rustup toolchain list and rustup default <toolchain> can also switch the active toolchain cleanly.)
+
+Try rustup.cargo run -- generate in /home/zsfelber/dev/ta-lib/ta_codegen/generator—since rustup.cargo is 1.97.0, it should handle the lockfile and indexmap cleanly.
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ alias cargo='rustup.cargo'
+
+alias rustc='rustup.cargo rustc'
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ rustup.cargo run -- generate
+
+error: rustc 1.75.0 is not supported by the following package:
+
+indexmap@2.13.0 requires rustc 1.82
+
+Either upgrade rustc or select compatible dependency versions with
+
+`cargo update <name>@<current-ver> --precise <compatible-ver>`
+
+where `<compatible-ver>` is the latest version supporting rustc 1.75.0
+
+Even though rustup.cargo is 1.97.0, the build process is still invoking rustc 1.75.0. That usually happens because RUSTC is set in the environment, rustup.cargo is a wrapper script/symlink that doesn't point RUSTC to the newer toolchain's rustc, or an older rustc is earlier on PATH.
+
+1. Check Which rustc Is Being Used
+Run these checks in your shell:
+
+Bash
+which -a rustc
+env | grep -iE 'rust|cargo'
+file "$(which rustup.cargo)"
+2. Point RUSTC (and PATH) to the Newer Toolchain
+If rustup is installed: check available toolchains and set RUSTC / toolchain explicitly:
+
+Bash
+rustup toolchain list
+If a newer toolchain (for example 1.97.0 or stable) is listed, run with RUSTC or toolchain override:
+
+Bash
+RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate
+(Or rustup default <toolchain> if rustup works directly.)
+
+If rustup.cargo is a wrapper script or lives under a specific directory: inspect cat "$(which rustup.cargo)" to see where its matching rustc binary is located, then pass it explicitly:
+
+Bash
+RUSTC=/path/to/newer/rustc rustup.cargo run -- generate
+and prepend that directory to PATH (export PATH="/path/to/newer/bin:$PATH").
+
+3. Alternative If No Newer rustc Exists on the Machine
+If 1.75.0 is truly the only rustc installed and you cannot install a newer toolchain, pin indexmap to a version compatible with rustc 1.75.0 (e.g., 2.2.x or 2.6.x—check cargo update indexmap@2.13.0 --precise 2.2.6 or inspect Cargo.toml / Cargo.lock).
+
+Paste the output of which -a rustc and env | grep -iE 'rust|cargo' (or cat "$(which rustup.cargo)" if it's a small script) if you want the exact RUSTC command for your machine.
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ which -a rustc
+
+env | grep -iE 'rust|cargo'
+
+file "$(which rustup.cargo)"
+
+/usr/bin/rustc
+
+/bin/rustc
+
+/snap/bin/rustc
+
+/snap/bin/rustc
+
+/snap/bin/rustup.cargo: symbolic link to /usr/bin/snap
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ rustup toolchain list
+
+1.97.0-x86_64-unknown-linux-gnu (active)
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate
+
+Compiling proc-macro2 v1.0.106
+
+Compiling unicode-ident v1.0.24
+
+Compiling quote v1.0.45
+
+Compiling serde_core v1.0.228
+
+Compiling memchr v2.8.0
+
+Compiling serde v1.0.228
+
+Compiling zmij v1.0.21
+
+Compiling regex-syntax v0.8.10
+
+Compiling equivalent v1.0.2
+
+Compiling serde_json v1.0.149
+
+Compiling hashbrown v0.16.1
+
+Compiling itoa v1.0.17
+
+Compiling aho-corasick v1.1.4
+
+Compiling indexmap v2.13.0
+
+Compiling syn v2.0.117
+
+Compiling ryu v1.0.23
+
+Compiling unsafe-libyaml v0.2.11
+
+Compiling regex-automata v0.4.14
+
+Compiling serde_derive v1.0.228
+
+Compiling regex v1.12.3
+
+Compiling serde_yaml v0.9.34+deprecated
+
+Compiling ta-codegen v0.1.0 (/home/zsfelber/dev/ta-lib/ta_codegen/generator)
+
+error[E0433]: cannot find `runtime_stream` in `backends`
+
+--> src/main.rs:751:37
+
+|
+
+751 | let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(&func_refs);
+
+| ^^^^^^^^^^^^^^ could not find `runtime_stream` in `backends`
+
+
+
+error[E0425]: cannot find value `func_refs` in this scope
+
+--> src/main.rs:751:80
+
+|
+
+751 | let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(&func_refs);
+
+| ^^^^^^^^^
+
+|
+
+help: a local variable with a similar name exists
+
+|
+
+751 - let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(&func_refs);
+
+751 + let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(&func_dirs);
+
+|
+
+
+
+error[E0425]: cannot find value `out_c_dir` in this scope
+
+--> src/main.rs:752:24
+
+|
+
+752 | std::fs::write(out_c_dir.join("ta_runtime_stream.c"), rt_stream_c)
+
+| ^^^^^^^^^ not found in this scope
+
+
+
+Some errors have detailed explanations: E0425, E0433.
+
+For more information about an error, try `rustc --explain E0425`.
+
+error: could not compile `ta-codegen` (bin "ta_codegen") due to 3 previous errors
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$
+
+The toolchain and indexmap build succeeded—now you're just seeing three wiring errors in src/main.rs around line 751 because the placeholder call didn't match your actual module declaration or variable names in main.rs.
+
+How to Fix the Three Errors
+Expose runtime_stream in backends: In src/backends/mod.rs (where other backend modules are declared), add pub mod runtime_stream;, and make sure src/backends/runtime_stream.rs exists with pub fn generate_runtime_stream_c(...).
+
+Use the actual function definitions & output path variables in main.rs: Instead of placeholder names func_refs and out_c_dir, pass whatever parsed function definitions slice/vec and C output directory path are already in scope right above line 751 in main.rs.
+
+Quick Check in src/main.rs
+Inspect lines ~720–760 of src/main.rs (and src/backends/mod.rs) to see:
+
+Which modules are declared under backends (src/backends/mod.rs).
+
+What variable holds the parsed functions/definitions and what PathBuf holds the generated C directory right before line 751.
+
+If you paste lines ~720–765 of src/main.rs and src/backends/mod.rs, I'll give you the exact lines to match your variables.
+
+it's where I stand
+
+Looking at main_2.rs and runtime_stream.rs, two concrete things need to be fixed to wire this up cleanly:
+
+Function slice type mismatch: generate_runtime_stream_c expects &[&FuncDef], whereas in generate(...) you have all_funcs: &[ir::FuncDef] (all definitions, whole-corpus) and generated_funcs: Vec<ir::FuncDef>.   
+main.rs
++ 1
+
+Output directory: main_2.rs already defines out_base (root.join("ta_codegen/output")) and c_dir (root.join("ta_codegen/output/c/tools")) inside the if backends_to_run.contains(&"c") block—out_c_dir does not exist. Also note that ta_codegen_lib is an external crate in main_2.rs (use ta_codegen_lib::backends;), so pub mod runtime_stream; must be declared in ta_codegen_lib's backends module (src/backends/mod.rs).   
+main.rs
++ 1
+
+1. Update generate_runtime_stream_c Signature (runtime_stream.rs)
+Accept &[ir::FuncDef] directly so callers in main.rs can pass all_funcs without extra allocations:   
+main.rs
++ 1
+
+Rust
+pub fn generate_runtime_stream_c(funcs: &[ir::FuncDef]) -> String {
+Inside the loop, iterate &[ir::FuncDef] (all other logic in runtime_stream.rs stays the same).   
+runtime_stream.rs
+
+2. Wire It in main.rs (generate -> if backends_to_run.contains(&"c"))
+In main_2.rs, right after backends::meta_frame::generate(all_funcs, &root);, c_dir is already created (let c_dir = root.join("ta_codegen/output/c/tools");). Use all_funcs (whole-corpus, matching stream_frame, meta_frame, and ta_abstract_c) and write_if_changed:   
+main.rs
+
+Rust
+        // EXPOSE stream api to abstract api
+        let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(all_funcs);
+        let rt_stream_path = c_dir.join("ta_runtime_stream.c");
+        write_if_changed(&rt_stream_path, &rt_stream_c)
+            .expect("failed to write ta_runtime_stream.c");
+        println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
+3. Make Sure runtime_stream Is Exported by ta_codegen_lib
+In ta_codegen/generator/src/backends/mod.rs, ensure pub mod runtime_stream; is present so ta_codegen_lib::backends::runtime_stream resolves in main.rs.   
+main.rs
+
+Make sure ta_runtime_stream.h is placed where #include "ta_runtime_stream.h" can find it when ta_runtime_stream.c is compiled (for example, c_dir or templates/c copied into c_dir alongside ta_lib_types.h).   
+main.rs
++ 1
+
+Once those two edits are in place, run your command:
+
+Bash
+RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate --backend=c
+please no so long instructions, but exact locations and codes
+
+1. ta_codegen/generator/src/backends/mod.rs
+Add to module declarations:
+
+Rust
+pub mod runtime_stream;
+2. ta_codegen/generator/src/backends/runtime_stream.rs
+Change the signature and loop to take &[FuncDef] directly:   
+runtime_stream.rs
+
+Rust
+pub fn generate_runtime_stream_c(funcs: &[FuncDef]) -> String {
+and iterate for func in funcs (removing the let mut entries: Vec<(&FuncDef, String)> reference if unused, or using (&'a FuncDef, String) with a lifetime 'a on funcs: &'a [FuncDef]).
+
+3. ta_codegen/generator/src/main.rs
+Inside generate(...), under if backends_to_run.contains(&"c"), right after backends::meta_frame::generate(all_funcs, &root); (around line 748), replace the placeholder block with:   
+main.rs
+
+Rust
+        // EXPOSE stream api to abstract api
+        let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(all_funcs);
+        let rt_stream_path = c_dir.join("ta_runtime_stream.c");
+        write_if_changed(&rt_stream_path, &rt_stream_c)
+            .expect("failed to write ta_runtime_stream.c");
+        println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
+4. Header placement (ta_runtime_stream.h)
+Put ta_runtime_stream.h in ta_codegen/generator/templates/c/ta_runtime_stream.h and copy it in the for filename in &["ta_lib_types.h", "ta_runtime_stream.h"] loop right above in main.rs so #include "ta_runtime_stream.h" resolves in c_dir.   
+main.rs
++ 1
+
+please no instructions like these "and iterate for func in funcs (removing the let mut entries: Vec<(&FuncDef, String)> reference if unused, or using (&'a FuncDef, String) with a lifetime 'a on funcs: &'a [FuncDef])." give me straight code
+
+ta_codegen/generator/src/backends/mod.rs
+Rust
+pub mod runtime_stream;
+ta_codegen/generator/src/backends/runtime_stream.rs
+Rust
+use std::fmt::Write;
+use crate::ir::{FuncDef, OptInput, Output, ParamType};
+
+pub fn generate_runtime_stream_c<'a>(funcs: &'a [FuncDef]) -> String {
+    let mut out = String::new();
+
+    writeln!(out, "/* Auto-generated by ta_codegen — do not edit by hand. */").unwrap();
+    writeln!(out, "#include \"ta_runtime_stream.h\"").unwrap();
+    writeln!(out, "#include \"ta_func.h\"").unwrap();
+    writeln!(out, "#include <stdlib.h>\n").unwrap();
+
+    writeln!(out, "static double rt_get_opt_real(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    double v = 0.0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamReal(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}").unwrap();
+    writeln!(out, "static int rt_get_opt_int(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    int v = 0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamInteger(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    let mut entries: Vec<(&'a FuncDef, String)> = Vec::new();
+
+    for func in funcs {
+        if !is_runtime_stream_supported(func) {
+            continue;
+        }
+
+        let upper = func.name.to_uppercase();
+        let lower = func.name.to_lowercase();
+        let sym_prefix = format!("rt_stream_{lower}");
+
+        writeln!(out, "struct {sym_prefix}_handle {{").unwrap();
+        writeln!(out, "    TA_{upper}_Stream *inner;").unwrap();
+        writeln!(out, "}};").unwrap();
+
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_open_and_fill(\
+             TA_ParamHolder *holder, int start_idx, int end_idx, \
+             int *out_beg_idx, int *out_nb_element, \
+             void * const *out_ptrs, TA_RuntimeStream **out_stream) {{"
+        ).unwrap();
+        writeln!(out, "    if (!holder || !out_stream) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    *out_stream = NULL;").unwrap();
+
+        for (i, inp) in func.inputs.iter().enumerate() {
+            emit_input_extract(&mut out, i, inp);
+        }
+        for (oi, opt) in func.optional_inputs.iter().enumerate() {
+            emit_opt_extract(&mut out, oi, opt);
+        }
+        for (o, outp) in func.outputs.iter().enumerate() {
+            emit_output_cast(&mut out, o, outp);
+        }
+
+        writeln!(out, "    TA_{upper}_Stream *raw_stream = NULL;").unwrap();
+        write!(out, "    TA_RetCode rc = TA_{upper}_OpenAndFill(&raw_stream").unwrap();
+        emit_open_args(&mut out, func);
+        writeln!(out, ", out_beg_idx, out_nb_element").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", out_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc != TA_SUCCESS) {{").unwrap();
+        writeln!(out, "        if (raw_stream) TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return rc;").unwrap();
+        writeln!(out, "    }}").unwrap();
+
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)malloc(sizeof(*wrap));").unwrap();
+        writeln!(out, "    if (!wrap) {{").unwrap();
+        writeln!(out, "        TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return TA_ALLOC_ERR;").unwrap();
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    wrap->inner = raw_stream;").unwrap();
+        writeln!(out, "    *out_stream = (TA_RuntimeStream *)wrap;").unwrap();
+        writeln!(out, "    return TA_SUCCESS;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_update(\
+             TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {{"
+        ).unwrap();
+        writeln!(out, "    if (!stream || !bar || !out_values) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "    double out_val_{o} = 0.0;").unwrap();
+        }
+
+        write!(out, "    TA_RetCode rc = TA_{upper}_Update(wrap->inner").unwrap();
+        emit_update_bar_args(&mut out, func);
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", &out_val_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc == TA_SUCCESS) {{").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "        out_values[{o}] = out_val_{o};").unwrap();
+        }
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    return rc;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        writeln!(out, "static void {sym_prefix}_close(TA_RuntimeStream *stream) {{").unwrap();
+        writeln!(out, "    if (!stream) return;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+        writeln!(out, "    if (wrap->inner) TA_{upper}_Close(wrap->inner);").unwrap();
+        writeln!(out, "    free(wrap);").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        entries.push((func, sym_prefix));
+    }
+
+    writeln!(out, "static const TA_RuntimeStreamEntry g_rt_stream_entries[] = {{").unwrap();
+    for (func, prefix) in &entries {
+        writeln!(
+            out,
+            "    {{ \"{}\", {}u, {prefix}_open_and_fill, {prefix}_update, {prefix}_close }},",
+            func.name.to_uppercase(),
+            func.outputs.len()
+        ).unwrap();
+    }
+    writeln!(out, "}};\n").unwrap();
+
+    writeln!(out, "size_t TA_RuntimeStreamEntryCount(void) {{").unwrap();
+    writeln!(out, "    return sizeof(g_rt_stream_entries) / sizeof(g_rt_stream_entries[0]);").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index) {{").unwrap();
+    writeln!(out, "    if (index >= TA_RuntimeStreamEntryCount()) return NULL;").unwrap();
+    writeln!(out, "    return &g_rt_stream_entries[index];").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name) {{").unwrap();
+    writeln!(out, "    if (!func_name) return NULL;").unwrap();
+    writeln!(out, "    size_t count = TA_RuntimeStreamEntryCount();").unwrap();
+    writeln!(out, "    for (size_t i = 0; i < count; ++i) {{").unwrap();
+    writeln!(out, "        if (strcmp(g_rt_stream_entries[i].func_name, func_name) == 0) {{").unwrap();
+    writeln!(out, "            return &g_rt_stream_entries[i];").unwrap();
+    writeln!(out, "        }}").unwrap();
+    writeln!(out, "    }}").unwrap();
+    writeln!(out, "    return NULL;").unwrap();
+    writeln!(out, "}}").unwrap();
+
+    out
+}
+
+fn is_runtime_stream_supported(func: &FuncDef) -> bool {
+    !func.outputs.is_empty()
+}
+
+fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
+    match inp.param_type {
+        ParamType::Price => {
+            writeln!(out, "    const double *in_{idx}_open = NULL, *in_{idx}_high = NULL, *in_{idx}_low = NULL, *in_{idx}_close = NULL, *in_{idx}_vol = NULL;").unwrap();
+            writeln!(out, "    const int *in_{idx}_ivol = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamPricePtr(holder, {idx}u, &in_{idx}_open, &in_{idx}_high, &in_{idx}_low, &in_{idx}_close, &in_{idx}_vol, &in_{idx}_ivol);").unwrap();
+        }
+        ParamType::Integer => {
+            writeln!(out, "    const int *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamIntegerPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    const double *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamRealPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+    }
+}
+
+fn emit_opt_extract(out: &mut String, idx: usize, opt: &OptInput) {
+    match opt.param_type {
+        ParamType::Integer | ParamType::MaType => {
+            writeln!(out, "    int opt_{idx} = rt_get_opt_int(holder, {idx}u);").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double opt_{idx} = rt_get_opt_real(holder, {idx}u);").unwrap();
+        }
+    }
+}
+
+fn emit_output_cast(out: &mut String, idx: usize, outp: &Output) {
+    match outp.param_type {
+        ParamType::Integer => {
+            writeln!(out, "    int *out_{idx} = (int *)out_ptrs[{idx}];").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double *out_{idx} = (double *)out_ptrs[{idx}];").unwrap();
+        }
+    }
+}
+
+fn emit_open_args(out: &mut String, func: &FuncDef) {
+    for (i, inp) in func.inputs.iter().enumerate() {
+        match inp.param_type {
+            ParamType::Price => {
+                write!(out, ", in_{i}_high, in_{i}_low, in_{i}_close").unwrap();
+            }
+            _ => {
+                write!(out, ", in_{i}").unwrap();
+            }
+        }
+    }
+    write!(out, ", start_idx, end_idx").unwrap();
+    for (oi, _) in func.optional_inputs.iter().enumerate() {
+        write!(out, ", opt_{oi}").unwrap();
+    }
+}
+
+fn emit_update_bar_args(out: &mut String, func: &FuncDef) {
+    for inp in &func.inputs {
+        match inp.param_type {
+            ParamType::Price => {
+                write!(out, ", bar->high, bar->low, bar->close").unwrap();
+            }
+            ParamType::Integer => {
+                write!(out, ", bar->int_volume").unwrap();
+            }
+            _ => {
+                write!(out, ", bar->close").unwrap();
+            }
+        }
+    }
+}
+```[cite: 23]
+
+### `ta_codegen/generator/src/main.rs`
+```rust
+        // EXPOSE stream api to abstract api
+        let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(all_funcs);
+        let rt_stream_path = c_dir.join("ta_runtime_stream.c");
+        write_if_changed(&rt_stream_path, &rt_stream_c)
+            .expect("failed to write ta_runtime_stream.c");
+        println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
+```[cite: 22]
+
+### `ta_codegen/generator/templates/c/ta_runtime_stream.h`
+```c
+#pragma once
+
+#include <stddef.h>
+#include <ta-lib/ta_defs.h>
+#include <ta-lib/ta_abstract.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct TA_RuntimeStream TA_RuntimeStream;
+
+typedef struct TA_StreamBarInput {
+    double open;
+    double high;
+    double low;
+    double close;
+    double volume;
+    int    int_volume;
+} TA_StreamBarInput;
+
+typedef struct TA_RuntimeStreamEntry {
+    const char *func_name;
+    unsigned int nb_outputs;
+
+    TA_RetCode (*open_and_fill)(
+        TA_ParamHolder *holder,
+        int start_idx,
+        int end_idx,
+        int *out_beg_idx,
+        int *out_nb_element,
+        void * const *out_real_or_int_ptrs,
+        TA_RuntimeStream **out_stream
+    );
+
+    TA_RetCode (*update)(
+        TA_RuntimeStream *stream,
+        const TA_StreamBarInput *bar,
+        double *out_values
+    );
+
+    void (*close)(TA_RuntimeStream *stream);
+} TA_RuntimeStreamEntry;
+
+const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name);
+size_t TA_RuntimeStreamEntryCount(void);
+const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index);
+
+#ifdef __cplusplus
+}
+#endif
+Compiling ta-codegen v0.1.0 (/home/zsfelber/dev/ta-lib/ta_codegen/generator)
+
+error[E0433]: cannot find `runtime_stream` in `backends`
+
+--> src/main.rs:751:37
+
+|
+
+751 | let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(all_funcs);
+
+| ^^^^^^^^^^^^^^ could not find `runtime_stream` in `backends`
+
+In main.rs, backends is imported from ta_codegen_lib (use ta_codegen_lib::backends;), which is a separate crate/library target from the binary crate containing main.rs.   
+main.rs
+
+ta_codegen/generator/src/lib.rs (or whichever file defines pub mod backends inside ta_codegen_lib)
+Rust
+pub mod backends;
+and inside src/backends/mod.rs (within ta_codegen_lib):
+
+Rust
+pub mod runtime_stream;
+ta_codegen/generator/src/main.rs
+Rust
+        // EXPOSE stream api to abstract api
+        let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(all_funcs);
+        let rt_stream_path = c_dir.join("ta_runtime_stream.c");
+        write_if_changed(&rt_stream_path, &rt_stream_c)
+            .expect("failed to write ta_runtime_stream.c");
+        println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
+```[cite: 22]
+Compiling ta-codegen v0.1.0 (/home/zsfelber/dev/ta-lib/ta_codegen/generator)
+
+error[E0532]: expected unit struct, unit variant or constant, found tuple variant `ParamType::Price`
+
+--> src/backends/runtime_stream.rs:159:9
+
+|
+
+159 | ParamType::Price => {
+
+| ^^^^^^^^^^^^^^^^
+
+|
+
+::: src/ir.rs:920:5
+
+|
+
+920 | Price(Vec<String>),
+
+| ------------------ `ParamType::Price` defined here
+
+|
+
+help: use the tuple variant pattern syntax instead
+
+|
+
+159 | ParamType::Price(_) => {
+
+| +++
+
+help: consider importing one of these unit variants instead
+
+|
+
+1 + use crate::backends::abstract_rows::InputKind::Price;
+
+|
+
+1 + use crate::ir::Series::Price;
+
+|
+
+help: if you import `Price`, refer to it directly
+
+|
+
+159 - ParamType::Price => {
+
+159 + Price => {
+
+|
+
+
+
+error[E0532]: expected unit struct, unit variant or constant, found tuple variant `ParamType::Price`
+
+--> src/backends/runtime_stream.rs:200:13
+
+|
+
+200 | ParamType::Price => {
+
+| ^^^^^^^^^^^^^^^^
+
+|
+
+::: src/ir.rs:920:5
+
+|
+
+920 | Price(Vec<String>),
+
+| ------------------ `ParamType::Price` defined here
+
+|
+
+help: use the tuple variant pattern syntax instead
+
+|
+
+200 | ParamType::Price(_) => {
+
+| +++
+
+help: consider importing one of these unit variants instead
+
+|
+
+1 + use crate::backends::abstract_rows::InputKind::Price;
+
+|
+
+1 + use crate::ir::Series::Price;
+
+|
+
+help: if you import `Price`, refer to it directly
+
+|
+
+200 - ParamType::Price => {
+
+200 + Price => {
+
+|
+
+
+
+error[E0532]: expected unit struct, unit variant or constant, found tuple variant `ParamType::Price`
+
+--> src/backends/runtime_stream.rs:217:13
+
+|
+
+217 | ParamType::Price => {
+
+| ^^^^^^^^^^^^^^^^
+
+|
+
+::: src/ir.rs:920:5
+
+|
+
+920 | Price(Vec<String>),
+
+| ------------------ `ParamType::Price` defined here
+
+|
+
+help: use the tuple variant pattern syntax instead
+
+|
+
+217 | ParamType::Price(_) => {
+
+| +++
+
+help: consider importing one of these unit variants instead
+
+|
+
+1 + use crate::backends::abstract_rows::InputKind::Price;
+
+|
+
+1 + use crate::ir::Series::Price;
+
+|
+
+help: if you import `Price`, refer to it directly
+
+|
+
+217 - ParamType::Price => {
+
+217 + Price => {
+
+|
+
+
+
+error[E0599]: no variant, associated function, or constant named `MaType` found for enum `ParamType` in the current scope
+
+--> src/backends/runtime_stream.rs:177:41
+
+|
+
+177 | ParamType::Integer | ParamType::MaType => {
+
+| ^^^^^^ variant, associated function, or constant not found in `ParamType`
+
+|
+
+::: src/ir.rs:912:1
+
+|
+
+912 | pub enum ParamType {
+
+| ------------------ variant, associated function, or constant `MaType` not found for this enum
+
+
+
+Some errors have detailed explanations: E0532, E0599.
+
+For more information about an error, try `rustc --explain E0532`.
+
+error: could not compile `ta-codegen` (lib) due to 4 previous errors
+
+zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$
+
+ta_codegen/generator/src/backends/runtime_stream.rs
+Rust
+fn is_runtime_stream_supported(func: &FuncDef) -> bool {
+    !func.outputs.is_empty()
+}
+
+fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
+    match inp.param_type {
+        ParamType::Price(_) => {
+            writeln!(out, "    const double *in_{idx}_open = NULL, *in_{idx}_high = NULL, *in_{idx}_low = NULL, *in_{idx}_close = NULL, *in_{idx}_vol = NULL;").unwrap();
+            writeln!(out, "    const int *in_{idx}_ivol = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamPricePtr(holder, {idx}u, &in_{idx}_open, &in_{idx}_high, &in_{idx}_low, &in_{idx}_close, &in_{idx}_vol, &in_{idx}_ivol);").unwrap();
+        }
+        ParamType::Integer => {
+            writeln!(out, "    const int *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamIntegerPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    const double *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamRealPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+    }
+}
+
+fn emit_opt_extract(out: &mut String, idx: usize, opt: &OptInput) {
+    match opt.param_type {
+        ParamType::Integer => {
+            writeln!(out, "    int opt_{idx} = rt_get_opt_int(holder, {idx}u);").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double opt_{idx} = rt_get_opt_real(holder, {idx}u);").unwrap();
+        }
+    }
+}
+
+fn emit_output_cast(out: &mut String, idx: usize, outp: &Output) {
+    match outp.param_type {
+        ParamType::Integer => {
+            writeln!(out, "    int *out_{idx} = (int *)out_ptrs[{idx}];").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double *out_{idx} = (double *)out_ptrs[{idx}];").unwrap();
+        }
+    }
+}
+
+fn emit_open_args(out: &mut String, func: &FuncDef) {
+    for (i, inp) in func.inputs.iter().enumerate() {
+        match inp.param_type {
+            ParamType::Price(_) => {
+                write!(out, ", in_{i}_high, in_{i}_low, in_{i}_close").unwrap();
+            }
+            _ => {
+                write!(out, ", in_{i}").unwrap();
+            }
+        }
+    }
+    write!(out, ", start_idx, end_idx").unwrap();
+    for (oi, _) in func.optional_inputs.iter().enumerate() {
+        write!(out, ", opt_{oi}").unwrap();
+    }
+}
+
+fn emit_update_bar_args(out: &mut String, func: &FuncDef) {
+    for inp in &func.inputs {
+        match inp.param_type {
+            ParamType::Price(_) => {
+                write!(out, ", bar->high, bar->low, bar->close").unwrap();
+            }
+            ParamType::Integer => {
+                write!(out, ", bar->int_volume").unwrap();
+            }
+            _ => {
+                write!(out, ", bar->close").unwrap();
+            }
+        }
+    }
+}
+output/c/tools/ta_runtime_stream.c is generated. How to add it to cmake to proper location? (( I added header randomly to: add_library(ta-lib SHARED ${LIB_SOURCES}
+
+include/ta_runtime_stream.h) ))
+
+CMakeLists.txt
+Remove include/ta_runtime_stream.h from add_library(ta-lib SHARED ...).
+
+Add "${CMAKE_CURRENT_SOURCE_DIR}/ta_codegen/output/c/tools/ta_runtime_stream.c" to IDL_SOURCES (right alongside ta_abstract.c, ta_def_ui.c, ta_func_api.c, ta_group_idx.c), and add "${CMAKE_CURRENT_SOURCE_DIR}/ta_codegen/output/c/tools" to include_directories(...) so #include "ta_runtime_stream.h" resolves:   
+CMakeLists.txt
+
+CMake
+set(IDL_SOURCES
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_abstract.c"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_def_ui.c"
+	"${CMAKE_CURRENT_SOURCE_DIR}/ta_codegen/output/c/tools/ta_runtime_stream.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/tables/table_a.c"
+    ...
+)
+```[cite: 16]
+
+```cmake
+include_directories(
+	"${CMAKE_CURRENT_SOURCE_DIR}/include"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/frames"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_common"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func"
+	"${CMAKE_CURRENT_SOURCE_DIR}/ta_codegen/output/c/tools"
+)
+```[cite: 16]
+
+```cmake
+if(BUILD_SHARED_LIBS)
+	add_library(ta-lib SHARED ${LIB_SOURCES})
+```[cite: 16]
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:32: warning: passing argument 10 of ‘TA_AC_OpenAndFill’ from incompatible pointer type [-Wincompatible-pointer-types]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:32:118: warning: passing argument 10 of ‘TA_AC_OpenAndFill’ from incompatible pointer type [-Wincompatible-pointer-types]
+
+32 | TA_RetCode rc = TA_AC_OpenAndFill(&raw_stream, in_0, in_1, start_idx, end_idx, opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+
+| ^~~~~~~~~~~~~~
+
+| |
+
+| int *
+
+/home/zsfelber/dev/ta-lib/include/ta_func.h:149:233: note: expected ‘double *’ but argument is of type ‘int *’
+
+149 | TA_LIB_API TA_RetCode TA_AC_OpenAndFill( TA_AC_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+| ~~~~~~~^~~~~~~~~
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:32: error: too many arguments to function ‘TA_AC_OpenAndFill’
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:32:21: error: too many arguments to function ‘TA_AC_OpenAndFill’
+
+32 | TA_RetCode rc = TA_AC_OpenAndFill(&raw_stream, in_0, in_1, start_idx, end_idx, opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+
+| ^~~~~~~~~~~~~~~~~
+
+/home/zsfelber/dev/ta-lib/include/ta_func.h:149:23: note: declared here
+
+149 | TA_LIB_API TA_RetCode TA_AC_OpenAndFill( TA_AC_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+| ^~~~~~~~~~~~~~~~~
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:83: warning: passing argument 7 of ‘TA_ACCBANDS_OpenAndFill’ makes pointer from integer without a cast [-Wint-conversion]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c: In function ‘rt_stream_accbands_open_and_fill’:
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:83:96: warning: passing argument 7 of ‘TA_ACCBANDS_OpenAndFill’ makes pointer from integer without a cast [-Wint-conversion]
+
+83 | TA_RetCode rc = TA_ACCBANDS_OpenAndFill(&raw_stream, in_0, in_1, in_2, start_idx, end_idx, opt_0, out_beg_idx, out_nb_element
+
+| ^~~~~
+
+| |
+
+| int
+
+/home/zsfelber/dev/ta-lib/include/ta_func.h:244:188: note: expected ‘int *’ but argument is of type ‘int’
+
+244 | TA_LIB_API TA_RetCode TA_ACCBANDS_OpenAndFill( TA_ACCBANDS_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+
+| ~~~~~^~~~~~~~~
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:83: warning: passing argument 9 of ‘TA_ACCBANDS_OpenAndFill’ from incompatible pointer type [-Wincompatible-pointer-types]
+
+/home/zsfelber/dev/ta-lib/ta_codegen/output/c/tools/ta_runtime_stream.c:83:116: warning: passing argument 9 of ‘TA_ACCBANDS_OpenAndFill’ from incompatible pointer type [-Wincompatible-pointer-types]
+
+83 | TA_RetCode rc = TA_ACCBANDS_OpenAndFill(&raw_stream, in_0, in_1, in_2, start_idx, end_idx, opt_0, out_beg_idx, out_nb_element
+
+| ^~~~~~~~~~~~~~
+
+| |
+
+| int *
+
+/home/zsfelber/dev/ta-lib/include/ta_func.h:244:225: note: expected ‘double *’ but argument is of type ‘int *’
+
+244 | TA_LIB_API TA_RetCode TA_ACCBANDS_OpenAndFill( TA_ACCBANDS_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+
+| ~~~~~~~^~~~~~~~~~~~~~~~~~
+
+ta_codegen/generator/src/backends/runtime_stream.rs
+Rust
+use std::collections::HashSet;
+use std::fmt::Write;
+use crate::ir::{FuncDef, OptInput, Output, ParamType};
+
+pub fn generate_runtime_stream_c<'a>(funcs: &'a [FuncDef]) -> String {
+    let mut out = String::new();
+
+    writeln!(out, "/* Auto-generated by ta_codegen — do not edit by hand. */").unwrap();
+    writeln!(out, "#include \"ta_runtime_stream.h\"").unwrap();
+    writeln!(out, "#include \"ta_func.h\"").unwrap();
+    writeln!(out, "#include <stdlib.h>\n").unwrap();
+
+    writeln!(out, "static double rt_get_opt_real(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    double v = 0.0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamReal(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}").unwrap();
+    writeln!(out, "static int rt_get_opt_int(TA_ParamHolder *h, unsigned int idx) {{").unwrap();
+    writeln!(out, "    int v = 0;").unwrap();
+    writeln!(out, "    TA_GetOptInputParamInteger(h, idx, &v);").unwrap();
+    writeln!(out, "    return v;").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    let mut entries: Vec<(&'a FuncDef, String)> = Vec::new();
+    let mut seen_names: HashSet<String> = HashSet::new();
+
+    for func in funcs {
+        let upper = func.name.to_uppercase();
+        if !seen_names.insert(upper.clone()) {
+            continue;
+        }
+        if !is_runtime_stream_supported(func) {
+            continue;
+        }
+
+        let lower = func.name.to_lowercase();
+        let sym_prefix = format!("rt_stream_{lower}");
+
+        writeln!(out, "struct {sym_prefix}_handle {{").unwrap();
+        writeln!(out, "    TA_{upper}_Stream *inner;").unwrap();
+        writeln!(out, "}};").unwrap();
+
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_open_and_fill(\
+             TA_ParamHolder *holder, int start_idx, int end_idx, \
+             int *out_beg_idx, int *out_nb_element, \
+             void * const *out_ptrs, TA_RuntimeStream **out_stream) {{"
+        ).unwrap();
+        writeln!(out, "    if (!holder || !out_stream) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    *out_stream = NULL;").unwrap();
+
+        for (i, inp) in func.inputs.iter().enumerate() {
+            emit_input_extract(&mut out, i, inp);
+        }
+        for (oi, opt) in func.optional_inputs.iter().enumerate() {
+            emit_opt_extract(&mut out, oi, opt);
+        }
+        for (o, outp) in func.outputs.iter().enumerate() {
+            emit_output_cast(&mut out, o, outp);
+        }
+
+        writeln!(out, "    TA_{upper}_Stream *raw_stream = NULL;").unwrap();
+        write!(out, "    TA_RetCode rc = TA_{upper}_OpenAndFill(&raw_stream").unwrap();
+        emit_open_args(&mut out, func);
+        writeln!(out, ", out_beg_idx, out_nb_element").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", out_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc != TA_SUCCESS) {{").unwrap();
+        writeln!(out, "        if (raw_stream) TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return rc;").unwrap();
+        writeln!(out, "    }}").unwrap();
+
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)malloc(sizeof(*wrap));").unwrap();
+        writeln!(out, "    if (!wrap) {{").unwrap();
+        writeln!(out, "        TA_{upper}_Close(raw_stream);").unwrap();
+        writeln!(out, "        return TA_ALLOC_ERR;").unwrap();
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    wrap->inner = raw_stream;").unwrap();
+        writeln!(out, "    *out_stream = (TA_RuntimeStream *)wrap;").unwrap();
+        writeln!(out, "    return TA_SUCCESS;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        writeln!(
+            out,
+            "static TA_RetCode {sym_prefix}_update(\
+             TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {{"
+        ).unwrap();
+        writeln!(out, "    if (!stream || !bar || !out_values) return TA_BAD_PARAM;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "    double out_val_{o} = 0.0;").unwrap();
+        }
+
+        write!(out, "    TA_RetCode rc = TA_{upper}_Update(wrap->inner").unwrap();
+        emit_update_bar_args(&mut out, func);
+        for (o, _) in func.outputs.iter().enumerate() {
+            write!(out, ", &out_val_{o}").unwrap();
+        }
+        writeln!(out, ");").unwrap();
+
+        writeln!(out, "    if (rc == TA_SUCCESS) {{").unwrap();
+        for (o, _) in func.outputs.iter().enumerate() {
+            writeln!(out, "        out_values[{o}] = out_val_{o};").unwrap();
+        }
+        writeln!(out, "    }}").unwrap();
+        writeln!(out, "    return rc;").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        writeln!(out, "static void {sym_prefix}_close(TA_RuntimeStream *stream) {{").unwrap();
+        writeln!(out, "    if (!stream) return;").unwrap();
+        writeln!(out, "    struct {sym_prefix}_handle *wrap = (struct {sym_prefix}_handle *)stream;").unwrap();
+        writeln!(out, "    if (wrap->inner) TA_{upper}_Close(wrap->inner);").unwrap();
+        writeln!(out, "    free(wrap);").unwrap();
+        writeln!(out, "}}\n").unwrap();
+
+        entries.push((func, sym_prefix));
+    }
+
+    writeln!(out, "static const TA_RuntimeStreamEntry g_rt_stream_entries[] = {{").unwrap();
+    for (func, prefix) in &entries {
+        writeln!(
+            out,
+            "    {{ \"{}\", {}u, {prefix}_open_and_fill, {prefix}_update, {prefix}_close }},",
+            func.name.to_uppercase(),
+            func.outputs.len()
+        ).unwrap();
+    }
+    writeln!(out, "}};\n").unwrap();
+
+    writeln!(out, "size_t TA_RuntimeStreamEntryCount(void) {{").unwrap();
+    writeln!(out, "    return sizeof(g_rt_stream_entries) / sizeof(g_rt_stream_entries[0]);").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index) {{").unwrap();
+    writeln!(out, "    if (index >= TA_RuntimeStreamEntryCount()) return NULL;").unwrap();
+    writeln!(out, "    return &g_rt_stream_entries[index];").unwrap();
+    writeln!(out, "}}\n").unwrap();
+
+    writeln!(out, "const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name) {{").unwrap();
+    writeln!(out, "    if (!func_name) return NULL;").unwrap();
+    writeln!(out, "    size_t count = TA_RuntimeStreamEntryCount();").unwrap();
+    writeln!(out, "    for (size_t i = 0; i < count; ++i) {{").unwrap();
+    writeln!(out, "        if (strcmp(g_rt_stream_entries[i].func_name, func_name) == 0) {{").unwrap();
+    writeln!(out, "            return &g_rt_stream_entries[i];").unwrap();
+    writeln!(out, "        }}").unwrap();
+    writeln!(out, "    }}").unwrap();
+    writeln!(out, "    return NULL;").unwrap();
+    writeln!(out, "}}").unwrap();
+
+    out
+}
+
+fn is_runtime_stream_supported(func: &FuncDef) -> bool {
+    !func.outputs.is_empty() && func.streaming
+}
+
+fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
+    match inp.param_type {
+        ParamType::Price(_) => {
+            writeln!(out, "    const double *in_{idx}_open = NULL, *in_{idx}_high = NULL, *in_{idx}_low = NULL, *in_{idx}_close = NULL, *in_{idx}_vol = NULL;").unwrap();
+            writeln!(out, "    const int *in_{idx}_ivol = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamPricePtr(holder, {idx}u, &in_{idx}_open, &in_{idx}_high, &in_{idx}_low, &in_{idx}_close, &in_{idx}_vol, &in_{idx}_ivol);").unwrap();
+        }
+        ParamType::Integer => {
+            writeln!(out, "    const int *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamIntegerPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    const double *in_{idx} = NULL;").unwrap();
+            writeln!(out, "    TA_GetInputParamRealPtr(holder, {idx}u, &in_{idx});").unwrap();
+        }
+    }
+}
+
+fn emit_opt_extract(out: &mut String, idx: usize, opt: &OptInput) {
+    match opt.param_type {
+        ParamType::Integer => {
+            writeln!(out, "    int opt_{idx} = rt_get_opt_int(holder, {idx}u);").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double opt_{idx} = rt_get_opt_real(holder, {idx}u);").unwrap();
+        }
+    }
+}
+
+fn emit_output_cast(out: &mut String, idx: usize, outp: &Output) {
+    match outp.param_type {
+        ParamType::Integer => {
+            writeln!(out, "    int *out_{idx} = (int *)out_ptrs[{idx}];").unwrap();
+        }
+        ParamType::Real | _ => {
+            writeln!(out, "    double *out_{idx} = (double *)out_ptrs[{idx}];").unwrap();
+        }
+    }
+}
+
+fn emit_open_args(out: &mut String, func: &FuncDef) {
+    for (i, inp) in func.inputs.iter().enumerate() {
+        match inp.param_type {
+            ParamType::Price(_) => {
+                write!(out, ", in_{i}_high, in_{i}_low, in_{i}_close").unwrap();
+            }
+            _ => {
+                write!(out, ", in_{i}").unwrap();
+            }
+        }
+    }
+    write!(out, ", (end_idx - start_idx + 1)").unwrap();
+    for (oi, _) in func.optional_inputs.iter().enumerate() {
+        write!(out, ", opt_{oi}").unwrap();
+    }
+}
+
+fn emit_update_bar_args(out: &mut String, func: &FuncDef) {
+    for inp in &func.inputs {
+        match inp.param_type {
+            ParamType::Price(_) => {
+                write!(out, ", bar->high, bar->low, bar->close").unwrap();
+            }
+            ParamType::Integer => {
+                write!(out, ", bar->int_volume").unwrap();
+            }
+            _ => {
+                write!(out, ", bar->close").unwrap();
+            }
+        }
+    }
+}
+```[cite: 10]
