@@ -143,16 +143,15 @@ fn repo_root() -> PathBuf {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let command = args.get(1).map(|s| s.as_str()).unwrap_or("generate");
+    let func_filter = find_arg(&args, &["--func", "--function"]);
+    let ext_cfg = ExternalGenerateConfig::from_args(&args, func_filter.as_deref());
+    set_current_external_config(ext_cfg);
     match command {
         "generate" => {
-            let func_filter = find_arg(&args, &["--func", "--function"]);
             let backend_filter = find_arg(&args, &["--backend"]);
-            let ext_cfg = ExternalGenerateConfig::from_args(&args, func_filter.as_deref());
-            set_current_external_config(ext_cfg);
             generate(func_filter.as_deref(), backend_filter.as_deref());
         }
         "generate-servers" => {
-            let func_filter = find_arg(&args, &["--func", "--function"]);
             let backend_filter = find_arg(&args, &["--backend"]);
             generate_servers(func_filter.as_deref(), backend_filter.as_deref());
         }
@@ -171,7 +170,6 @@ fn main() {
         }
         "bless-go-examples" => std::process::exit(bless_go_examples()),
         "format" => {
-            let func_filter = find_arg(&args, &["--func", "--function"]);
             let check_only = args.iter().any(|a| a == "--check");
             std::process::exit(format(func_filter.as_deref(), check_only));
         }
