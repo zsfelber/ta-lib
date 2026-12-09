@@ -157,3 +157,9 @@ clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- gene
   --symbol-prefix=my \
   --table-prefix=MY
 
+
+clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate \
+  --backend=c \
+  --root-dir=$HOME/dev/mt_signals_research/cpp-data-layer \
+  --symbol-prefix=my \
+  --table-prefix=MY

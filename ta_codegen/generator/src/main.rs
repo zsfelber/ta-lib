@@ -29,9 +29,7 @@ fn current_external_config() -> ExternalGenerateConfig {
 
 #[derive(Debug, Default, Clone)]
 pub struct ExternalGenerateConfig {
-    pub input_dir: Option<PathBuf>,
-    pub output_dir: Option<PathBuf>,
-    pub runtime_stream_out: Option<PathBuf>,
+    pub root_dir: Option<PathBuf>,
     pub symbol_prefix: Option<String>,
     pub table_prefix: Option<String>,
     pub only: HashSet<String>,
@@ -39,10 +37,12 @@ pub struct ExternalGenerateConfig {
 
 impl ExternalGenerateConfig {
     pub fn from_args(args: &[String], func_filter: Option<&str>) -> Self {
+        let root_dir_arg = find_arg(args, &["--root-dir"]);
+        if root_dir_arg.is_some() {
+            std::env::set_var("TA_CODEGEN_ROOT", root_dir_arg.as_ref().unwrap());
+        }
         let mut cfg = Self {
-            input_dir: find_arg(args, &["--input-dir"]).map(PathBuf::from),
-            output_dir: find_arg(args, &["--output-dir"]).map(PathBuf::from),
-            runtime_stream_out: find_arg(args, &["--runtime-stream-out"]).map(PathBuf::from),
+            root_dir: root_dir_arg.map(PathBuf::from),
             symbol_prefix: find_arg(args, &["--symbol-prefix"]),
             table_prefix: find_arg(args, &["--table-prefix"]),
             only: HashSet::new(),
@@ -70,32 +70,18 @@ impl ExternalGenerateConfig {
         }
     }
 
-    pub fn input_base(&self, root: &Path) -> PathBuf {
-        self.input_dir
+    pub fn root_dir(&self, root: &Path) -> PathBuf {
+        self.root_dir
             .as_deref()
             .map(Self::resolve_path)
             .unwrap_or_else(|| root.join("ta_codegen/input"))
     }
-
-    pub fn output_base(&self, root: &Path) -> PathBuf {
-        self.output_dir
-            .as_deref()
-            .map(Self::resolve_path)
-            .unwrap_or_else(|| root.join("ta_codegen/output"))
-    }
-
-    pub fn runtime_stream_path(&self, root: &Path, out_base: &Path) -> PathBuf {
-        if let Some(ref p) = self.runtime_stream_out {
-            Self::resolve_path(p)
-        } else if self.output_dir.is_some() {
-            out_base.join("ta_runtime_stream.c")
-        } else {
-            root.join("ta_codegen/output/c/tools/ta_runtime_stream.c")
-        }
+    pub fn runtime_stream_path(&self, _root: &Path, out_base: &Path) -> PathBuf {
+        out_base.join("ta_runtime_stream.c")
     }
 
     pub fn is_external_run(&self) -> bool {
-        self.input_dir.is_some() || self.output_dir.is_some()
+        return false
     }
 
     pub fn matches_filter(&self, func_name: &str) -> bool {
@@ -224,9 +210,9 @@ fn main() {
                 "  --backend=NAME[,NAME,...]    Only generate specified backends (default: all)"
             );
             eprintln!("                               Backends: c, rust, java, csharp, ts");
-            eprintln!("  --input-dir=PATH             External indicator input directory");
-            eprintln!("  --output-dir=PATH            External generated output directory");
-            eprintln!("  --runtime-stream-out=PATH    Output path for generated runtime stream .c");
+            eprintln!("  --root-dir=PATH              Root directory for the code generation, default: repo root");
+            eprintln!("                               - ta_codegen(and .../input) subdirectories should be present");
+            eprintln!("                               - setting TA_CODEGEN_ROOT env var has the same effect");
             eprintln!("  --symbol-prefix=PREFIX       Symbol prefix for runtime stream entries");
             eprintln!("  --table-prefix=PREFIX        Function/table prefix for runtime stream lookup");
             eprintln!("  --only=NAME[,NAME,...]       Filter indicator directories to generate");
@@ -520,9 +506,9 @@ fn seed_streaming_flag(yaml_path: &Path) -> Result<(), String> {
 fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     let root = repo_root();
     let ext_cfg = current_external_config();
-    let is_external = ext_cfg.is_external_run();
-    let base = ext_cfg.input_base(&root);
-    let out_base = ext_cfg.output_base(&root);
+    let is_external = false;
+    let base = root.join("ta_codegen/input");
+    let out_base = root.join("ta_codegen/output");
 
     // Keep the source of truth tidy: re-indent every input in place before
     // generating. This only ever changes indentation / whitespace / blank-line
