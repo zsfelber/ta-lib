@@ -144,3 +144,24 @@ zsfelber@zsfelber-OptiPlex-3070:~$ nm -gC --defined-only /home/zsfelber/dev/ta-l
 000000000001f4c0 T TA_RuntimeStreamEntryAt
 000000000001f480 T TA_RuntimeStreamEntryCount
 zsfelber@zsfelber-OptiPlex-3070:~$ 
+
+
+for my custom project
+cd ~/dev/ta-lib/ta_codegen/generator
+RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate \
+  --backend=c \
+  --input-dir=~/dev/mt_signals_research/cpp-data-layer/indicators \
+  --output-dir=~/dev/mt_signals_research/cpp-data-layer/indicators_out \
+  --runtime-stream-out=/dev/mt_signals_research/cpp-data-layer/indicators_out/tools/asym_runtime_stream.c \
+  --symbol-prefix=my \
+  --table-prefix=MY
+
+AI:
+  RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run --manifest-path ta_codegen/Cargo.toml -- generate \
+  --backend=c \
+  --input-dir=/path/to/external_indicators \
+  --output-dir=/path/to/external_out \
+  --only=ASYM_DT_STDDEV,ASYM_DT_BBANDS \
+  --runtime-stream-out=/path/to/external_out/c/tools/asym_runtime_stream.c \
+  --symbol-prefix=asym_stream \
+  --table-prefix=ASYM
