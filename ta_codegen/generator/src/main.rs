@@ -12,6 +12,99 @@ use ta_codegen_lib::server_gen;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use std::collections::HashSet;
+use std::cell::RefCell;
+
+thread_local! {
+    static CURRENT_EXT_CFG: RefCell<ExternalGenerateConfig> = RefCell::new(ExternalGenerateConfig::default());
+}
+
+fn set_current_external_config(cfg: ExternalGenerateConfig) {
+    CURRENT_EXT_CFG.with(|c| *c.borrow_mut() = cfg);
+}
+
+fn current_external_config() -> ExternalGenerateConfig {
+    CURRENT_EXT_CFG.with(|c| c.borrow().clone())
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct ExternalGenerateConfig {
+    pub input_dir: Option<PathBuf>,
+    pub output_dir: Option<PathBuf>,
+    pub runtime_stream_out: Option<PathBuf>,
+    pub symbol_prefix: Option<String>,
+    pub table_prefix: Option<String>,
+    pub only: HashSet<String>,
+}
+
+impl ExternalGenerateConfig {
+    pub fn from_args(args: &[String], func_filter: Option<&str>) -> Self {
+        let mut cfg = Self {
+            input_dir: find_arg(args, &["--input-dir"]).map(PathBuf::from),
+            output_dir: find_arg(args, &["--output-dir"]).map(PathBuf::from),
+            runtime_stream_out: find_arg(args, &["--runtime-stream-out"]).map(PathBuf::from),
+            symbol_prefix: find_arg(args, &["--symbol-prefix"]),
+            table_prefix: find_arg(args, &["--table-prefix"]),
+            only: HashSet::new(),
+        };
+        if let Some(raw) = find_arg(args, &["--only"]) {
+            for name in raw.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                cfg.only.insert(name.to_uppercase());
+            }
+        }
+        if let Some(f) = func_filter {
+            for name in f.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+                cfg.only.insert(name.to_uppercase());
+            }
+        }
+        cfg
+    }
+
+    pub fn resolve_path(p: &Path) -> PathBuf {
+        if p.is_absolute() {
+            p.to_path_buf()
+        } else {
+            std::env::current_dir()
+                .unwrap_or_else(|_| PathBuf::from("."))
+                .join(p)
+        }
+    }
+
+    pub fn input_base(&self, root: &Path) -> PathBuf {
+        self.input_dir
+            .as_deref()
+            .map(Self::resolve_path)
+            .unwrap_or_else(|| root.join("ta_codegen/input"))
+    }
+
+    pub fn output_base(&self, root: &Path) -> PathBuf {
+        self.output_dir
+            .as_deref()
+            .map(Self::resolve_path)
+            .unwrap_or_else(|| root.join("ta_codegen/output"))
+    }
+
+    pub fn runtime_stream_path(&self, root: &Path, out_base: &Path) -> PathBuf {
+        if let Some(ref p) = self.runtime_stream_out {
+            Self::resolve_path(p)
+        } else if self.output_dir.is_some() {
+            out_base.join("ta_runtime_stream.c")
+        } else {
+            root.join("ta_codegen/output/c/tools/ta_runtime_stream.c")
+        }
+    }
+
+    pub fn is_external_run(&self) -> bool {
+        self.input_dir.is_some() || self.output_dir.is_some()
+    }
+
+    pub fn matches_filter(&self, func_name: &str) -> bool {
+        self.only.is_empty() || self.only.contains(&func_name.to_uppercase())
+    }
+}
+
+
+
 /// Find the repository root — the directory containing the `ta_codegen/input/`
 /// marker — so the binary is callable from any working directory.
 ///
@@ -68,6 +161,8 @@ fn main() {
         "generate" => {
             let func_filter = find_arg(&args, &["--func", "--function"]);
             let backend_filter = find_arg(&args, &["--backend"]);
+            let ext_cfg = ExternalGenerateConfig::from_args(&args, func_filter.as_deref());
+            set_current_external_config(ext_cfg);
             generate(func_filter.as_deref(), backend_filter.as_deref());
         }
         "generate-servers" => {
@@ -129,6 +224,12 @@ fn main() {
                 "  --backend=NAME[,NAME,...]    Only generate specified backends (default: all)"
             );
             eprintln!("                               Backends: c, rust, java, csharp, ts");
+            eprintln!("  --input-dir=PATH             External indicator input directory");
+            eprintln!("  --output-dir=PATH            External generated output directory");
+            eprintln!("  --runtime-stream-out=PATH    Output path for generated runtime stream .c");
+            eprintln!("  --symbol-prefix=PREFIX       Symbol prefix for runtime stream entries");
+            eprintln!("  --table-prefix=PREFIX        Function/table prefix for runtime stream lookup");
+            eprintln!("  --only=NAME[,NAME,...]       Filter indicator directories to generate");
             std::process::exit(1);
         }
     }
@@ -748,8 +849,23 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
         backends::meta_frame::generate(all_funcs, &root);
 
         // EXPOSE stream api to abstract api
-        let rt_stream_c = backends::runtime_stream::generate_runtime_stream_c(all_funcs);
-        let rt_stream_path = c_dir.join("ta_runtime_stream.c");
+        let ext_cfg = current_external_config();
+        let rt_cfg = backends::runtime_stream::RuntimeStreamConfig {
+            symbol_prefix: ext_cfg
+                .symbol_prefix
+                .clone()
+                .unwrap_or_else(|| "rt_stream".to_string()),
+            table_prefix: ext_cfg
+                .table_prefix
+                .clone()
+                .unwrap_or_else(|| "TA".to_string()),
+        };
+        let rt_stream_c =
+            backends::runtime_stream::generate_runtime_stream_c_with_config(all_funcs, &rt_cfg);
+        let rt_stream_path = ext_cfg.runtime_stream_path(&root, &c_dir);
+        if let Some(parent) = rt_stream_path.parent() {
+            std::fs::create_dir_all(parent).ok();
+        }
         write_if_changed(&rt_stream_path, &rt_stream_c)
             .expect("failed to write ta_runtime_stream.c");
         println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
