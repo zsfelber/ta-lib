@@ -13058,7 +13058,7 @@ static void rt_stream_zlema_close(TA_RuntimeStream *stream) {
     free(wrap);
 }
 
-static const TA_RuntimeStreamEntry g_rt_stream_entries[] = {
+static const TA_RuntimeStreamEntry g_ta_rt_stream_entries[] = {
     { "AC", 1u, rt_stream_ac_open_and_fill, rt_stream_ac_update, rt_stream_ac_close },
     { "ACCBANDS", 3u, rt_stream_accbands_open_and_fill, rt_stream_accbands_update, rt_stream_accbands_close },
     { "ACOS", 1u, rt_stream_acos_open_and_fill, rt_stream_acos_update, rt_stream_acos_close },
@@ -13312,20 +13312,20 @@ static const TA_RuntimeStreamEntry g_rt_stream_entries[] = {
 };
 
 TA_LIB_API size_t TA_RuntimeStreamEntryCount(void) {
-    return sizeof(g_rt_stream_entries) / sizeof(g_rt_stream_entries[0]);
+    return sizeof(g_ta_rt_stream_entries) / sizeof(g_ta_rt_stream_entries[0]);
 }
 
 TA_LIB_API const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index) {
     if (index >= TA_RuntimeStreamEntryCount()) return NULL;
-    return &g_rt_stream_entries[index];
+    return &g_ta_rt_stream_entries[index];
 }
 
 TA_LIB_API const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name) {
     if (!func_name) return NULL;
     size_t count = TA_RuntimeStreamEntryCount();
     for (size_t i = 0; i < count; ++i) {
-        if (strcmp(g_rt_stream_entries[i].func_name, func_name) == 0) {
-            return &g_rt_stream_entries[i];
+        if (strcmp(g_ta_rt_stream_entries[i].func_name, func_name) == 0) {
+            return &g_ta_rt_stream_entries[i];
         }
     }
     return NULL;
