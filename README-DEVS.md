@@ -148,7 +148,7 @@ zsfelber@zsfelber-OptiPlex-3070:~$
 
 for my custom project
 cd $HOME/dev/ta-lib/ta_codegen/generator
-RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate \
+clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate \
   --backend=c \
   --input-dir=$HOME/dev/mt_signals_research/cpp-data-layer/indicators \
   --output-dir=$HOME/dev/mt_signals_research/cpp-data-layer/indicators_out \
