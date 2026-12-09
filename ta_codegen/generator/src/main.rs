@@ -676,7 +676,7 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
         if func_def.streaming {
             for lang in ir::ALL_LANGS {
                 let resolved = func_def.resolved_for(lang);
-                if let Err(e) = ta_codegen_lib::streaming::validate_streamable(&resolved, ®istry)
+                if let Err(e) = ta_codegen_lib::streaming::validate_streamable(&resolved, &registry)
                 {
                     eprintln!("error: [{}] {e}", lang.as_str());
                     eprintln!("       (run `ta_codegen stream-census` for the full audit)");
@@ -715,7 +715,7 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     }
     for func_def in &generated_funcs {
         for backend in &backends_to_run {
-            generate_backend(func_def, backend, &enums, ®istry, &helper_registry, &out_base);
+            generate_backend(func_def, backend, &enums, &registry, &helper_registry, &out_base);
         }
     }
     // Prune only when this run actually re-emitted every C file: any other run
@@ -893,7 +893,7 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
         // Generate the in-process streaming dispatcher (issue #256's L2/L3):
         // TA_<N>_Open / _OpenAndFill / _Close, native C types only, compiled
         // straight into ta_regtest — never a separate server process.
-        backends::stream_frame::generate(all_funcs, &root, ®istry);
+        backends::stream_frame::generate(all_funcs, &root, &registry);
 
         backends::meta_frame::generate(all_funcs, &root);
 
