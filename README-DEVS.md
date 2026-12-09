@@ -133,3 +133,14 @@ CMakeLists.txt
 
 compile:
 zsfelber@zsfelber-OptiPlex-3070:~/dev/ta-lib/ta_codegen/generator$ clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate
+
+check:
+zsfelber@zsfelber-OptiPlex-3070:~$ nm -gC --defined-only /home/zsfelber/dev/ta-lib/build/Imported_Kit-Release/libta-lib.a | grep -E "TA_Get(Input|OptInput)Param|TA_ParamHolder|TA_Runtime|TA_Find|rt_stream"
+0000000000000700 T TA_GetInputParameterInfo
+0000000000000780 T TA_GetOptInputParameterInfo
+0000000000000900 T TA_ParamHolderAlloc
+0000000000000880 T TA_ParamHolderFree
+000000000001f500 T TA_FindRuntimeStreamEntry
+000000000001f4c0 T TA_RuntimeStreamEntryAt
+000000000001f480 T TA_RuntimeStreamEntryCount
+zsfelber@zsfelber-OptiPlex-3070:~$ 

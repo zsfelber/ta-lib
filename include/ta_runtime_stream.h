@@ -4,6 +4,10 @@
 #include "ta_defs.h"
 #include "ta_abstract.h"
 
+#ifndef TA_LIB_API
+#  define TA_LIB_API
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -46,9 +50,9 @@ typedef struct TA_RuntimeStreamEntry {
     void (*close)(TA_RuntimeStream *stream);
 } TA_RuntimeStreamEntry;
 
-const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name);
-size_t TA_RuntimeStreamEntryCount(void);
-const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index);
+TA_LIB_API const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name);
+TA_LIB_API size_t TA_RuntimeStreamEntryCount(void);
+TA_LIB_API const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index);
 
 #ifdef __cplusplus
 }
