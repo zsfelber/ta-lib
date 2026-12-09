@@ -220,6 +220,7 @@ set(IDL_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_abstract.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/ta_def_ui.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ta_codegen/output/c/tools/ta_runtime_stream.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/include/ta_runtime_stream.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/tables/table_a.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/tables/table_b.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ta_abstract/tables/table_c.c"

@@ -2,16 +2,39 @@
 #include "ta_runtime_stream.h"
 #include "ta_func.h"
 #include <stdlib.h>
+#include <string.h>
 
+#ifndef TA_LIB_API
+#  define TA_LIB_API
+#endif
+
+static TA_RetCode rt_get_input_real_ptr(TA_ParamHolder *h, unsigned int idx, const double **out) {
+    (void)h; (void)idx;
+    if (out) *out = NULL;
+    return TA_SUCCESS;
+}
+static TA_RetCode rt_get_input_int_ptr(TA_ParamHolder *h, unsigned int idx, const int **out) {
+    (void)h; (void)idx;
+    if (out) *out = NULL;
+    return TA_SUCCESS;
+}
+static TA_RetCode rt_get_input_price_ptr(TA_ParamHolder *h, unsigned int idx, const double **open, const double **high, const double **low, const double **close, const double **vol, const int **ivol) {
+    (void)h; (void)idx;
+    if (open) *open = NULL;
+    if (high) *high = NULL;
+    if (low) *low = NULL;
+    if (close) *close = NULL;
+    if (vol) *vol = NULL;
+    if (ivol) *ivol = NULL;
+    return TA_SUCCESS;
+}
 static double rt_get_opt_real(TA_ParamHolder *h, unsigned int idx) {
-    double v = 0.0;
-    TA_GetOptInputParamReal(h, idx, &v);
-    return v;
+    (void)h; (void)idx;
+    return 0.0;
 }
 static int rt_get_opt_int(TA_ParamHolder *h, unsigned int idx) {
-    int v = 0;
-    TA_GetOptInputParamInteger(h, idx, &v);
-    return v;
+    (void)h; (void)idx;
+    return 0;
 }
 
 struct rt_stream_ac_handle {
@@ -20,16 +43,20 @@ struct rt_stream_ac_handle {
 static TA_RetCode rt_stream_ac_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_AC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_AC_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_AC_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_AC_Close(raw_stream);
@@ -49,7 +76,7 @@ static TA_RetCode rt_stream_ac_update(TA_RuntimeStream *stream, const TA_StreamB
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_ac_handle *wrap = (struct rt_stream_ac_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_AC_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_AC_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -69,18 +96,24 @@ struct rt_stream_accbands_handle {
 static TA_RetCode rt_stream_accbands_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_ACCBANDS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ACCBANDS_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ACCBANDS_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ACCBANDS_Close(raw_stream);
@@ -102,7 +135,7 @@ static TA_RetCode rt_stream_accbands_update(TA_RuntimeStream *stream, const TA_S
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_ACCBANDS_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_ACCBANDS_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -125,10 +158,10 @@ static TA_RetCode rt_stream_acos_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_ACOS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ACOS_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ACOS_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ACOS_Close(raw_stream);
@@ -168,17 +201,25 @@ struct rt_stream_ad_handle {
 static TA_RetCode rt_stream_ad_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_AD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_AD_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_AD_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, in_3_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_AD_Close(raw_stream);
@@ -198,7 +239,7 @@ static TA_RetCode rt_stream_ad_update(TA_RuntimeStream *stream, const TA_StreamB
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_ad_handle *wrap = (struct rt_stream_ad_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_AD_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_AD_Update(wrap->inner, bar->high, bar->low, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -219,12 +260,12 @@ static TA_RetCode rt_stream_add_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 1u, &in_1);
     double *out_0 = (double *)out_ptrs[0];
     TA_ADD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ADD_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ADD_OpenAndFill(&raw_stream, in_0, in_1, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ADD_Close(raw_stream);
@@ -264,19 +305,27 @@ struct rt_stream_adosc_handle {
 static TA_RetCode rt_stream_adosc_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ADOSC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ADOSC_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ADOSC_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, in_3_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ADOSC_Close(raw_stream);
@@ -296,7 +345,7 @@ static TA_RetCode rt_stream_adosc_update(TA_RuntimeStream *stream, const TA_Stre
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_adosc_handle *wrap = (struct rt_stream_adosc_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ADOSC_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ADOSC_Update(wrap->inner, bar->high, bar->low, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -316,14 +365,18 @@ struct rt_stream_adr_handle {
 static TA_RetCode rt_stream_adr_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ADR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ADR_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ADR_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ADR_Close(raw_stream);
@@ -343,7 +396,7 @@ static TA_RetCode rt_stream_adr_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_adr_handle *wrap = (struct rt_stream_adr_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ADR_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ADR_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -363,16 +416,22 @@ struct rt_stream_adx_handle {
 static TA_RetCode rt_stream_adx_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ADX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ADX_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ADX_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ADX_Close(raw_stream);
@@ -392,7 +451,7 @@ static TA_RetCode rt_stream_adx_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_adx_handle *wrap = (struct rt_stream_adx_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ADX_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ADX_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -412,16 +471,22 @@ struct rt_stream_adxr_handle {
 static TA_RetCode rt_stream_adxr_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ADXR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ADXR_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ADXR_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ADXR_Close(raw_stream);
@@ -441,7 +506,7 @@ static TA_RetCode rt_stream_adxr_update(TA_RuntimeStream *stream, const TA_Strea
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_adxr_handle *wrap = (struct rt_stream_adxr_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ADXR_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ADXR_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -461,10 +526,14 @@ struct rt_stream_alligator_handle {
 static TA_RetCode rt_stream_alligator_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -475,7 +544,7 @@ static TA_RetCode rt_stream_alligator_open_and_fill(TA_ParamHolder *holder, int 
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_ALLIGATOR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ALLIGATOR_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ALLIGATOR_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ALLIGATOR_Close(raw_stream);
@@ -497,7 +566,7 @@ static TA_RetCode rt_stream_alligator_update(TA_RuntimeStream *stream, const TA_
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_ALLIGATOR_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_ALLIGATOR_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -520,13 +589,13 @@ static TA_RetCode rt_stream_alma_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ALMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ALMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ALMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ALMA_Close(raw_stream);
@@ -566,15 +635,19 @@ struct rt_stream_ao_handle {
 static TA_RetCode rt_stream_ao_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_AO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_AO_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_AO_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_AO_Close(raw_stream);
@@ -594,7 +667,7 @@ static TA_RetCode rt_stream_ao_update(TA_RuntimeStream *stream, const TA_StreamB
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_ao_handle *wrap = (struct rt_stream_ao_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_AO_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_AO_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -615,13 +688,13 @@ static TA_RetCode rt_stream_apo_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
-    double opt_2 = rt_get_opt_real(holder, 2u);
+    int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_APO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_APO_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_APO_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_APO_Close(raw_stream);
@@ -661,15 +734,19 @@ struct rt_stream_aroon_handle {
 static TA_RetCode rt_stream_aroon_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_AROON_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_AROON_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_AROON_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_AROON_Close(raw_stream);
@@ -690,7 +767,7 @@ static TA_RetCode rt_stream_aroon_update(TA_RuntimeStream *stream, const TA_Stre
     struct rt_stream_aroon_handle *wrap = (struct rt_stream_aroon_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_AROON_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_AROON_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -711,14 +788,18 @@ struct rt_stream_aroonosc_handle {
 static TA_RetCode rt_stream_aroonosc_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_AROONOSC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_AROONOSC_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_AROONOSC_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_AROONOSC_Close(raw_stream);
@@ -738,7 +819,7 @@ static TA_RetCode rt_stream_aroonosc_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_aroonosc_handle *wrap = (struct rt_stream_aroonosc_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_AROONOSC_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_AROONOSC_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -758,18 +839,26 @@ struct rt_stream_asi_handle {
 static TA_RetCode rt_stream_asi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ASI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ASI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ASI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ASI_Close(raw_stream);
@@ -789,7 +878,7 @@ static TA_RetCode rt_stream_asi_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_asi_handle *wrap = (struct rt_stream_asi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ASI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ASI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -810,10 +899,10 @@ static TA_RetCode rt_stream_asin_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_ASIN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ASIN_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ASIN_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ASIN_Close(raw_stream);
@@ -854,10 +943,10 @@ static TA_RetCode rt_stream_atan_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_ATAN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ATAN_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ATAN_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ATAN_Close(raw_stream);
@@ -897,16 +986,22 @@ struct rt_stream_atr_handle {
 static TA_RetCode rt_stream_atr_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ATR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ATR_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ATR_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ATR_Close(raw_stream);
@@ -926,7 +1021,7 @@ static TA_RetCode rt_stream_atr_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_atr_handle *wrap = (struct rt_stream_atr_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ATR_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ATR_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -947,11 +1042,11 @@ static TA_RetCode rt_stream_avgdev_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_AVGDEV_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_AVGDEV_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_AVGDEV_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_AVGDEV_Close(raw_stream);
@@ -991,17 +1086,25 @@ struct rt_stream_avgprice_handle {
 static TA_RetCode rt_stream_avgprice_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_AVGPRICE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_AVGPRICE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_AVGPRICE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_AVGPRICE_Close(raw_stream);
@@ -1021,7 +1124,7 @@ static TA_RetCode rt_stream_avgprice_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_avgprice_handle *wrap = (struct rt_stream_avgprice_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_AVGPRICE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_AVGPRICE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1042,16 +1145,16 @@ static TA_RetCode rt_stream_bbands_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
-    double opt_3 = rt_get_opt_real(holder, 3u);
+    int opt_3 = rt_get_opt_int(holder, 3u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_BBANDS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_BBANDS_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_BBANDS_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_BBANDS_Close(raw_stream);
@@ -1096,14 +1199,14 @@ static TA_RetCode rt_stream_bbw_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
-    double opt_3 = rt_get_opt_real(holder, 3u);
+    int opt_3 = rt_get_opt_int(holder, 3u);
     double *out_0 = (double *)out_ptrs[0];
     TA_BBW_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_BBW_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_BBW_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_BBW_Close(raw_stream);
@@ -1144,13 +1247,13 @@ static TA_RetCode rt_stream_beta_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 1u, &in_1);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_BETA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_BETA_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_BETA_OpenAndFill(&raw_stream, in_0, in_1, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_BETA_Close(raw_stream);
@@ -1190,17 +1293,25 @@ struct rt_stream_bop_handle {
 static TA_RetCode rt_stream_bop_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_BOP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_BOP_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_BOP_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_BOP_Close(raw_stream);
@@ -1220,7 +1331,7 @@ static TA_RetCode rt_stream_bop_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_bop_handle *wrap = (struct rt_stream_bop_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_BOP_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_BOP_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1240,16 +1351,22 @@ struct rt_stream_cci_handle {
 static TA_RetCode rt_stream_cci_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CCI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CCI_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CCI_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CCI_Close(raw_stream);
@@ -1269,7 +1386,7 @@ static TA_RetCode rt_stream_cci_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cci_handle *wrap = (struct rt_stream_cci_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CCI_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CCI_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1289,17 +1406,25 @@ struct rt_stream_cdl2crows_handle {
 static TA_RetCode rt_stream_cdl2crows_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDL2CROWS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDL2CROWS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDL2CROWS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDL2CROWS_Close(raw_stream);
@@ -1319,7 +1444,7 @@ static TA_RetCode rt_stream_cdl2crows_update(TA_RuntimeStream *stream, const TA_
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdl2crows_handle *wrap = (struct rt_stream_cdl2crows_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDL2CROWS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDL2CROWS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1339,17 +1464,25 @@ struct rt_stream_cdl3blackcrows_handle {
 static TA_RetCode rt_stream_cdl3blackcrows_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDL3BLACKCROWS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDL3BLACKCROWS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDL3BLACKCROWS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDL3BLACKCROWS_Close(raw_stream);
@@ -1369,7 +1502,7 @@ static TA_RetCode rt_stream_cdl3blackcrows_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdl3blackcrows_handle *wrap = (struct rt_stream_cdl3blackcrows_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDL3BLACKCROWS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDL3BLACKCROWS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1389,17 +1522,25 @@ struct rt_stream_cdl3inside_handle {
 static TA_RetCode rt_stream_cdl3inside_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDL3INSIDE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDL3INSIDE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDL3INSIDE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDL3INSIDE_Close(raw_stream);
@@ -1419,7 +1560,7 @@ static TA_RetCode rt_stream_cdl3inside_update(TA_RuntimeStream *stream, const TA
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdl3inside_handle *wrap = (struct rt_stream_cdl3inside_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDL3INSIDE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDL3INSIDE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1439,17 +1580,25 @@ struct rt_stream_cdl3linestrike_handle {
 static TA_RetCode rt_stream_cdl3linestrike_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDL3LINESTRIKE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDL3LINESTRIKE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDL3LINESTRIKE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDL3LINESTRIKE_Close(raw_stream);
@@ -1469,7 +1618,7 @@ static TA_RetCode rt_stream_cdl3linestrike_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdl3linestrike_handle *wrap = (struct rt_stream_cdl3linestrike_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDL3LINESTRIKE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDL3LINESTRIKE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1489,17 +1638,25 @@ struct rt_stream_cdl3outside_handle {
 static TA_RetCode rt_stream_cdl3outside_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDL3OUTSIDE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDL3OUTSIDE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDL3OUTSIDE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDL3OUTSIDE_Close(raw_stream);
@@ -1519,7 +1676,7 @@ static TA_RetCode rt_stream_cdl3outside_update(TA_RuntimeStream *stream, const T
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdl3outside_handle *wrap = (struct rt_stream_cdl3outside_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDL3OUTSIDE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDL3OUTSIDE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1539,17 +1696,25 @@ struct rt_stream_cdl3starsinsouth_handle {
 static TA_RetCode rt_stream_cdl3starsinsouth_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDL3STARSINSOUTH_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDL3STARSINSOUTH_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDL3STARSINSOUTH_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDL3STARSINSOUTH_Close(raw_stream);
@@ -1569,7 +1734,7 @@ static TA_RetCode rt_stream_cdl3starsinsouth_update(TA_RuntimeStream *stream, co
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdl3starsinsouth_handle *wrap = (struct rt_stream_cdl3starsinsouth_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDL3STARSINSOUTH_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDL3STARSINSOUTH_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1589,17 +1754,25 @@ struct rt_stream_cdl3whitesoldiers_handle {
 static TA_RetCode rt_stream_cdl3whitesoldiers_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDL3WHITESOLDIERS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDL3WHITESOLDIERS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDL3WHITESOLDIERS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDL3WHITESOLDIERS_Close(raw_stream);
@@ -1619,7 +1792,7 @@ static TA_RetCode rt_stream_cdl3whitesoldiers_update(TA_RuntimeStream *stream, c
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdl3whitesoldiers_handle *wrap = (struct rt_stream_cdl3whitesoldiers_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDL3WHITESOLDIERS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDL3WHITESOLDIERS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1639,18 +1812,26 @@ struct rt_stream_cdlabandonedbaby_handle {
 static TA_RetCode rt_stream_cdlabandonedbaby_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLABANDONEDBABY_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLABANDONEDBABY_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLABANDONEDBABY_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLABANDONEDBABY_Close(raw_stream);
@@ -1670,7 +1851,7 @@ static TA_RetCode rt_stream_cdlabandonedbaby_update(TA_RuntimeStream *stream, co
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlabandonedbaby_handle *wrap = (struct rt_stream_cdlabandonedbaby_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLABANDONEDBABY_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLABANDONEDBABY_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1690,17 +1871,25 @@ struct rt_stream_cdladvanceblock_handle {
 static TA_RetCode rt_stream_cdladvanceblock_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLADVANCEBLOCK_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLADVANCEBLOCK_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLADVANCEBLOCK_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLADVANCEBLOCK_Close(raw_stream);
@@ -1720,7 +1909,7 @@ static TA_RetCode rt_stream_cdladvanceblock_update(TA_RuntimeStream *stream, con
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdladvanceblock_handle *wrap = (struct rt_stream_cdladvanceblock_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLADVANCEBLOCK_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLADVANCEBLOCK_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1740,17 +1929,25 @@ struct rt_stream_cdlbelthold_handle {
 static TA_RetCode rt_stream_cdlbelthold_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLBELTHOLD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLBELTHOLD_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLBELTHOLD_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLBELTHOLD_Close(raw_stream);
@@ -1770,7 +1967,7 @@ static TA_RetCode rt_stream_cdlbelthold_update(TA_RuntimeStream *stream, const T
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlbelthold_handle *wrap = (struct rt_stream_cdlbelthold_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLBELTHOLD_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLBELTHOLD_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1790,17 +1987,25 @@ struct rt_stream_cdlbreakaway_handle {
 static TA_RetCode rt_stream_cdlbreakaway_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLBREAKAWAY_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLBREAKAWAY_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLBREAKAWAY_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLBREAKAWAY_Close(raw_stream);
@@ -1820,7 +2025,7 @@ static TA_RetCode rt_stream_cdlbreakaway_update(TA_RuntimeStream *stream, const 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlbreakaway_handle *wrap = (struct rt_stream_cdlbreakaway_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLBREAKAWAY_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLBREAKAWAY_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1840,17 +2045,25 @@ struct rt_stream_cdlclosingmarubozu_handle {
 static TA_RetCode rt_stream_cdlclosingmarubozu_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLCLOSINGMARUBOZU_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLCLOSINGMARUBOZU_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLCLOSINGMARUBOZU_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLCLOSINGMARUBOZU_Close(raw_stream);
@@ -1870,7 +2083,7 @@ static TA_RetCode rt_stream_cdlclosingmarubozu_update(TA_RuntimeStream *stream, 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlclosingmarubozu_handle *wrap = (struct rt_stream_cdlclosingmarubozu_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLCLOSINGMARUBOZU_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLCLOSINGMARUBOZU_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1890,17 +2103,25 @@ struct rt_stream_cdlconcealbabyswall_handle {
 static TA_RetCode rt_stream_cdlconcealbabyswall_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLCONCEALBABYSWALL_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLCONCEALBABYSWALL_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLCONCEALBABYSWALL_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLCONCEALBABYSWALL_Close(raw_stream);
@@ -1920,7 +2141,7 @@ static TA_RetCode rt_stream_cdlconcealbabyswall_update(TA_RuntimeStream *stream,
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlconcealbabyswall_handle *wrap = (struct rt_stream_cdlconcealbabyswall_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLCONCEALBABYSWALL_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLCONCEALBABYSWALL_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1940,17 +2161,25 @@ struct rt_stream_cdlcounterattack_handle {
 static TA_RetCode rt_stream_cdlcounterattack_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLCOUNTERATTACK_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLCOUNTERATTACK_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLCOUNTERATTACK_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLCOUNTERATTACK_Close(raw_stream);
@@ -1970,7 +2199,7 @@ static TA_RetCode rt_stream_cdlcounterattack_update(TA_RuntimeStream *stream, co
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlcounterattack_handle *wrap = (struct rt_stream_cdlcounterattack_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLCOUNTERATTACK_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLCOUNTERATTACK_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -1990,18 +2219,26 @@ struct rt_stream_cdldarkcloudcover_handle {
 static TA_RetCode rt_stream_cdldarkcloudcover_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLDARKCLOUDCOVER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLDARKCLOUDCOVER_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLDARKCLOUDCOVER_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLDARKCLOUDCOVER_Close(raw_stream);
@@ -2021,7 +2258,7 @@ static TA_RetCode rt_stream_cdldarkcloudcover_update(TA_RuntimeStream *stream, c
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdldarkcloudcover_handle *wrap = (struct rt_stream_cdldarkcloudcover_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLDARKCLOUDCOVER_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLDARKCLOUDCOVER_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2041,17 +2278,25 @@ struct rt_stream_cdldoji_handle {
 static TA_RetCode rt_stream_cdldoji_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLDOJI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLDOJI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLDOJI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLDOJI_Close(raw_stream);
@@ -2071,7 +2316,7 @@ static TA_RetCode rt_stream_cdldoji_update(TA_RuntimeStream *stream, const TA_St
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdldoji_handle *wrap = (struct rt_stream_cdldoji_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLDOJI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLDOJI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2091,17 +2336,25 @@ struct rt_stream_cdldojistar_handle {
 static TA_RetCode rt_stream_cdldojistar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLDOJISTAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLDOJISTAR_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLDOJISTAR_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLDOJISTAR_Close(raw_stream);
@@ -2121,7 +2374,7 @@ static TA_RetCode rt_stream_cdldojistar_update(TA_RuntimeStream *stream, const T
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdldojistar_handle *wrap = (struct rt_stream_cdldojistar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLDOJISTAR_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLDOJISTAR_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2141,17 +2394,25 @@ struct rt_stream_cdldragonflydoji_handle {
 static TA_RetCode rt_stream_cdldragonflydoji_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLDRAGONFLYDOJI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLDRAGONFLYDOJI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLDRAGONFLYDOJI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLDRAGONFLYDOJI_Close(raw_stream);
@@ -2171,7 +2432,7 @@ static TA_RetCode rt_stream_cdldragonflydoji_update(TA_RuntimeStream *stream, co
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdldragonflydoji_handle *wrap = (struct rt_stream_cdldragonflydoji_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLDRAGONFLYDOJI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLDRAGONFLYDOJI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2191,17 +2452,25 @@ struct rt_stream_cdlengulfing_handle {
 static TA_RetCode rt_stream_cdlengulfing_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLENGULFING_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLENGULFING_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLENGULFING_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLENGULFING_Close(raw_stream);
@@ -2221,7 +2490,7 @@ static TA_RetCode rt_stream_cdlengulfing_update(TA_RuntimeStream *stream, const 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlengulfing_handle *wrap = (struct rt_stream_cdlengulfing_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLENGULFING_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLENGULFING_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2241,18 +2510,26 @@ struct rt_stream_cdleveningdojistar_handle {
 static TA_RetCode rt_stream_cdleveningdojistar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLEVENINGDOJISTAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLEVENINGDOJISTAR_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLEVENINGDOJISTAR_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLEVENINGDOJISTAR_Close(raw_stream);
@@ -2272,7 +2549,7 @@ static TA_RetCode rt_stream_cdleveningdojistar_update(TA_RuntimeStream *stream, 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdleveningdojistar_handle *wrap = (struct rt_stream_cdleveningdojistar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLEVENINGDOJISTAR_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLEVENINGDOJISTAR_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2292,18 +2569,26 @@ struct rt_stream_cdleveningstar_handle {
 static TA_RetCode rt_stream_cdleveningstar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLEVENINGSTAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLEVENINGSTAR_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLEVENINGSTAR_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLEVENINGSTAR_Close(raw_stream);
@@ -2323,7 +2608,7 @@ static TA_RetCode rt_stream_cdleveningstar_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdleveningstar_handle *wrap = (struct rt_stream_cdleveningstar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLEVENINGSTAR_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLEVENINGSTAR_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2343,17 +2628,25 @@ struct rt_stream_cdlgapsidesidewhite_handle {
 static TA_RetCode rt_stream_cdlgapsidesidewhite_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLGAPSIDESIDEWHITE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLGAPSIDESIDEWHITE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLGAPSIDESIDEWHITE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLGAPSIDESIDEWHITE_Close(raw_stream);
@@ -2373,7 +2666,7 @@ static TA_RetCode rt_stream_cdlgapsidesidewhite_update(TA_RuntimeStream *stream,
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlgapsidesidewhite_handle *wrap = (struct rt_stream_cdlgapsidesidewhite_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLGAPSIDESIDEWHITE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLGAPSIDESIDEWHITE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2393,17 +2686,25 @@ struct rt_stream_cdlgravestonedoji_handle {
 static TA_RetCode rt_stream_cdlgravestonedoji_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLGRAVESTONEDOJI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLGRAVESTONEDOJI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLGRAVESTONEDOJI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLGRAVESTONEDOJI_Close(raw_stream);
@@ -2423,7 +2724,7 @@ static TA_RetCode rt_stream_cdlgravestonedoji_update(TA_RuntimeStream *stream, c
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlgravestonedoji_handle *wrap = (struct rt_stream_cdlgravestonedoji_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLGRAVESTONEDOJI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLGRAVESTONEDOJI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2443,17 +2744,25 @@ struct rt_stream_cdlhammer_handle {
 static TA_RetCode rt_stream_cdlhammer_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHAMMER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHAMMER_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHAMMER_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHAMMER_Close(raw_stream);
@@ -2473,7 +2782,7 @@ static TA_RetCode rt_stream_cdlhammer_update(TA_RuntimeStream *stream, const TA_
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlhammer_handle *wrap = (struct rt_stream_cdlhammer_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHAMMER_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHAMMER_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2493,17 +2802,25 @@ struct rt_stream_cdlhangingman_handle {
 static TA_RetCode rt_stream_cdlhangingman_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHANGINGMAN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHANGINGMAN_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHANGINGMAN_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHANGINGMAN_Close(raw_stream);
@@ -2523,7 +2840,7 @@ static TA_RetCode rt_stream_cdlhangingman_update(TA_RuntimeStream *stream, const
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlhangingman_handle *wrap = (struct rt_stream_cdlhangingman_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHANGINGMAN_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHANGINGMAN_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2543,17 +2860,25 @@ struct rt_stream_cdlharami_handle {
 static TA_RetCode rt_stream_cdlharami_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHARAMI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHARAMI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHARAMI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHARAMI_Close(raw_stream);
@@ -2573,7 +2898,7 @@ static TA_RetCode rt_stream_cdlharami_update(TA_RuntimeStream *stream, const TA_
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlharami_handle *wrap = (struct rt_stream_cdlharami_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHARAMI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHARAMI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2593,17 +2918,25 @@ struct rt_stream_cdlharamicross_handle {
 static TA_RetCode rt_stream_cdlharamicross_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHARAMICROSS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHARAMICROSS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHARAMICROSS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHARAMICROSS_Close(raw_stream);
@@ -2623,7 +2956,7 @@ static TA_RetCode rt_stream_cdlharamicross_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlharamicross_handle *wrap = (struct rt_stream_cdlharamicross_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHARAMICROSS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHARAMICROSS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2643,17 +2976,25 @@ struct rt_stream_cdlhighwave_handle {
 static TA_RetCode rt_stream_cdlhighwave_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHIGHWAVE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHIGHWAVE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHIGHWAVE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHIGHWAVE_Close(raw_stream);
@@ -2673,7 +3014,7 @@ static TA_RetCode rt_stream_cdlhighwave_update(TA_RuntimeStream *stream, const T
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlhighwave_handle *wrap = (struct rt_stream_cdlhighwave_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHIGHWAVE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHIGHWAVE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2693,17 +3034,25 @@ struct rt_stream_cdlhikkake_handle {
 static TA_RetCode rt_stream_cdlhikkake_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHIKKAKE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHIKKAKE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHIKKAKE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHIKKAKE_Close(raw_stream);
@@ -2723,7 +3072,7 @@ static TA_RetCode rt_stream_cdlhikkake_update(TA_RuntimeStream *stream, const TA
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlhikkake_handle *wrap = (struct rt_stream_cdlhikkake_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHIKKAKE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHIKKAKE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2743,17 +3092,25 @@ struct rt_stream_cdlhikkakemod_handle {
 static TA_RetCode rt_stream_cdlhikkakemod_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHIKKAKEMOD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHIKKAKEMOD_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHIKKAKEMOD_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHIKKAKEMOD_Close(raw_stream);
@@ -2773,7 +3130,7 @@ static TA_RetCode rt_stream_cdlhikkakemod_update(TA_RuntimeStream *stream, const
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlhikkakemod_handle *wrap = (struct rt_stream_cdlhikkakemod_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHIKKAKEMOD_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHIKKAKEMOD_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2793,17 +3150,25 @@ struct rt_stream_cdlhomingpigeon_handle {
 static TA_RetCode rt_stream_cdlhomingpigeon_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLHOMINGPIGEON_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLHOMINGPIGEON_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLHOMINGPIGEON_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLHOMINGPIGEON_Close(raw_stream);
@@ -2823,7 +3188,7 @@ static TA_RetCode rt_stream_cdlhomingpigeon_update(TA_RuntimeStream *stream, con
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlhomingpigeon_handle *wrap = (struct rt_stream_cdlhomingpigeon_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLHOMINGPIGEON_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLHOMINGPIGEON_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2843,17 +3208,25 @@ struct rt_stream_cdlidentical3crows_handle {
 static TA_RetCode rt_stream_cdlidentical3crows_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLIDENTICAL3CROWS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLIDENTICAL3CROWS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLIDENTICAL3CROWS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLIDENTICAL3CROWS_Close(raw_stream);
@@ -2873,7 +3246,7 @@ static TA_RetCode rt_stream_cdlidentical3crows_update(TA_RuntimeStream *stream, 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlidentical3crows_handle *wrap = (struct rt_stream_cdlidentical3crows_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLIDENTICAL3CROWS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLIDENTICAL3CROWS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2893,17 +3266,25 @@ struct rt_stream_cdlinneck_handle {
 static TA_RetCode rt_stream_cdlinneck_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLINNECK_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLINNECK_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLINNECK_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLINNECK_Close(raw_stream);
@@ -2923,7 +3304,7 @@ static TA_RetCode rt_stream_cdlinneck_update(TA_RuntimeStream *stream, const TA_
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlinneck_handle *wrap = (struct rt_stream_cdlinneck_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLINNECK_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLINNECK_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2943,17 +3324,25 @@ struct rt_stream_cdlinvertedhammer_handle {
 static TA_RetCode rt_stream_cdlinvertedhammer_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLINVERTEDHAMMER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLINVERTEDHAMMER_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLINVERTEDHAMMER_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLINVERTEDHAMMER_Close(raw_stream);
@@ -2973,7 +3362,7 @@ static TA_RetCode rt_stream_cdlinvertedhammer_update(TA_RuntimeStream *stream, c
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlinvertedhammer_handle *wrap = (struct rt_stream_cdlinvertedhammer_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLINVERTEDHAMMER_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLINVERTEDHAMMER_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -2993,17 +3382,25 @@ struct rt_stream_cdlkicking_handle {
 static TA_RetCode rt_stream_cdlkicking_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLKICKING_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLKICKING_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLKICKING_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLKICKING_Close(raw_stream);
@@ -3023,7 +3420,7 @@ static TA_RetCode rt_stream_cdlkicking_update(TA_RuntimeStream *stream, const TA
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlkicking_handle *wrap = (struct rt_stream_cdlkicking_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLKICKING_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLKICKING_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3043,17 +3440,25 @@ struct rt_stream_cdlkickingbylength_handle {
 static TA_RetCode rt_stream_cdlkickingbylength_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLKICKINGBYLENGTH_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLKICKINGBYLENGTH_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLKICKINGBYLENGTH_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLKICKINGBYLENGTH_Close(raw_stream);
@@ -3073,7 +3478,7 @@ static TA_RetCode rt_stream_cdlkickingbylength_update(TA_RuntimeStream *stream, 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlkickingbylength_handle *wrap = (struct rt_stream_cdlkickingbylength_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLKICKINGBYLENGTH_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLKICKINGBYLENGTH_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3093,17 +3498,25 @@ struct rt_stream_cdlladderbottom_handle {
 static TA_RetCode rt_stream_cdlladderbottom_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLLADDERBOTTOM_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLLADDERBOTTOM_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLLADDERBOTTOM_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLLADDERBOTTOM_Close(raw_stream);
@@ -3123,7 +3536,7 @@ static TA_RetCode rt_stream_cdlladderbottom_update(TA_RuntimeStream *stream, con
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlladderbottom_handle *wrap = (struct rt_stream_cdlladderbottom_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLLADDERBOTTOM_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLLADDERBOTTOM_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3143,17 +3556,25 @@ struct rt_stream_cdllongleggeddoji_handle {
 static TA_RetCode rt_stream_cdllongleggeddoji_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLLONGLEGGEDDOJI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLLONGLEGGEDDOJI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLLONGLEGGEDDOJI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLLONGLEGGEDDOJI_Close(raw_stream);
@@ -3173,7 +3594,7 @@ static TA_RetCode rt_stream_cdllongleggeddoji_update(TA_RuntimeStream *stream, c
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdllongleggeddoji_handle *wrap = (struct rt_stream_cdllongleggeddoji_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLLONGLEGGEDDOJI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLLONGLEGGEDDOJI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3193,17 +3614,25 @@ struct rt_stream_cdllongline_handle {
 static TA_RetCode rt_stream_cdllongline_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLLONGLINE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLLONGLINE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLLONGLINE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLLONGLINE_Close(raw_stream);
@@ -3223,7 +3652,7 @@ static TA_RetCode rt_stream_cdllongline_update(TA_RuntimeStream *stream, const T
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdllongline_handle *wrap = (struct rt_stream_cdllongline_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLLONGLINE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLLONGLINE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3243,17 +3672,25 @@ struct rt_stream_cdlmarubozu_handle {
 static TA_RetCode rt_stream_cdlmarubozu_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLMARUBOZU_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLMARUBOZU_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLMARUBOZU_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLMARUBOZU_Close(raw_stream);
@@ -3273,7 +3710,7 @@ static TA_RetCode rt_stream_cdlmarubozu_update(TA_RuntimeStream *stream, const T
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlmarubozu_handle *wrap = (struct rt_stream_cdlmarubozu_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLMARUBOZU_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLMARUBOZU_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3293,17 +3730,25 @@ struct rt_stream_cdlmatchinglow_handle {
 static TA_RetCode rt_stream_cdlmatchinglow_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLMATCHINGLOW_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLMATCHINGLOW_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLMATCHINGLOW_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLMATCHINGLOW_Close(raw_stream);
@@ -3323,7 +3768,7 @@ static TA_RetCode rt_stream_cdlmatchinglow_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlmatchinglow_handle *wrap = (struct rt_stream_cdlmatchinglow_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLMATCHINGLOW_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLMATCHINGLOW_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3343,18 +3788,26 @@ struct rt_stream_cdlmathold_handle {
 static TA_RetCode rt_stream_cdlmathold_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLMATHOLD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLMATHOLD_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLMATHOLD_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLMATHOLD_Close(raw_stream);
@@ -3374,7 +3827,7 @@ static TA_RetCode rt_stream_cdlmathold_update(TA_RuntimeStream *stream, const TA
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlmathold_handle *wrap = (struct rt_stream_cdlmathold_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLMATHOLD_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLMATHOLD_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3394,18 +3847,26 @@ struct rt_stream_cdlmorningdojistar_handle {
 static TA_RetCode rt_stream_cdlmorningdojistar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLMORNINGDOJISTAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLMORNINGDOJISTAR_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLMORNINGDOJISTAR_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLMORNINGDOJISTAR_Close(raw_stream);
@@ -3425,7 +3886,7 @@ static TA_RetCode rt_stream_cdlmorningdojistar_update(TA_RuntimeStream *stream, 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlmorningdojistar_handle *wrap = (struct rt_stream_cdlmorningdojistar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLMORNINGDOJISTAR_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLMORNINGDOJISTAR_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3445,18 +3906,26 @@ struct rt_stream_cdlmorningstar_handle {
 static TA_RetCode rt_stream_cdlmorningstar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLMORNINGSTAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLMORNINGSTAR_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLMORNINGSTAR_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLMORNINGSTAR_Close(raw_stream);
@@ -3476,7 +3945,7 @@ static TA_RetCode rt_stream_cdlmorningstar_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlmorningstar_handle *wrap = (struct rt_stream_cdlmorningstar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLMORNINGSTAR_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLMORNINGSTAR_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3496,17 +3965,25 @@ struct rt_stream_cdlonneck_handle {
 static TA_RetCode rt_stream_cdlonneck_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLONNECK_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLONNECK_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLONNECK_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLONNECK_Close(raw_stream);
@@ -3526,7 +4003,7 @@ static TA_RetCode rt_stream_cdlonneck_update(TA_RuntimeStream *stream, const TA_
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlonneck_handle *wrap = (struct rt_stream_cdlonneck_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLONNECK_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLONNECK_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3546,17 +4023,25 @@ struct rt_stream_cdlpiercing_handle {
 static TA_RetCode rt_stream_cdlpiercing_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLPIERCING_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLPIERCING_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLPIERCING_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLPIERCING_Close(raw_stream);
@@ -3576,7 +4061,7 @@ static TA_RetCode rt_stream_cdlpiercing_update(TA_RuntimeStream *stream, const T
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlpiercing_handle *wrap = (struct rt_stream_cdlpiercing_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLPIERCING_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLPIERCING_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3596,17 +4081,25 @@ struct rt_stream_cdlrickshawman_handle {
 static TA_RetCode rt_stream_cdlrickshawman_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLRICKSHAWMAN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLRICKSHAWMAN_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLRICKSHAWMAN_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLRICKSHAWMAN_Close(raw_stream);
@@ -3626,7 +4119,7 @@ static TA_RetCode rt_stream_cdlrickshawman_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlrickshawman_handle *wrap = (struct rt_stream_cdlrickshawman_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLRICKSHAWMAN_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLRICKSHAWMAN_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3646,17 +4139,25 @@ struct rt_stream_cdlrisefall3methods_handle {
 static TA_RetCode rt_stream_cdlrisefall3methods_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLRISEFALL3METHODS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLRISEFALL3METHODS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLRISEFALL3METHODS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLRISEFALL3METHODS_Close(raw_stream);
@@ -3676,7 +4177,7 @@ static TA_RetCode rt_stream_cdlrisefall3methods_update(TA_RuntimeStream *stream,
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlrisefall3methods_handle *wrap = (struct rt_stream_cdlrisefall3methods_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLRISEFALL3METHODS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLRISEFALL3METHODS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3696,17 +4197,25 @@ struct rt_stream_cdlseparatinglines_handle {
 static TA_RetCode rt_stream_cdlseparatinglines_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLSEPARATINGLINES_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLSEPARATINGLINES_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLSEPARATINGLINES_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLSEPARATINGLINES_Close(raw_stream);
@@ -3726,7 +4235,7 @@ static TA_RetCode rt_stream_cdlseparatinglines_update(TA_RuntimeStream *stream, 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlseparatinglines_handle *wrap = (struct rt_stream_cdlseparatinglines_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLSEPARATINGLINES_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLSEPARATINGLINES_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3746,17 +4255,25 @@ struct rt_stream_cdlshootingstar_handle {
 static TA_RetCode rt_stream_cdlshootingstar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLSHOOTINGSTAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLSHOOTINGSTAR_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLSHOOTINGSTAR_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLSHOOTINGSTAR_Close(raw_stream);
@@ -3776,7 +4293,7 @@ static TA_RetCode rt_stream_cdlshootingstar_update(TA_RuntimeStream *stream, con
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlshootingstar_handle *wrap = (struct rt_stream_cdlshootingstar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLSHOOTINGSTAR_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLSHOOTINGSTAR_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3796,17 +4313,25 @@ struct rt_stream_cdlshortline_handle {
 static TA_RetCode rt_stream_cdlshortline_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLSHORTLINE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLSHORTLINE_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLSHORTLINE_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLSHORTLINE_Close(raw_stream);
@@ -3826,7 +4351,7 @@ static TA_RetCode rt_stream_cdlshortline_update(TA_RuntimeStream *stream, const 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlshortline_handle *wrap = (struct rt_stream_cdlshortline_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLSHORTLINE_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLSHORTLINE_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3846,17 +4371,25 @@ struct rt_stream_cdlspinningtop_handle {
 static TA_RetCode rt_stream_cdlspinningtop_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLSPINNINGTOP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLSPINNINGTOP_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLSPINNINGTOP_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLSPINNINGTOP_Close(raw_stream);
@@ -3876,7 +4409,7 @@ static TA_RetCode rt_stream_cdlspinningtop_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlspinningtop_handle *wrap = (struct rt_stream_cdlspinningtop_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLSPINNINGTOP_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLSPINNINGTOP_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3896,17 +4429,25 @@ struct rt_stream_cdlstalledpattern_handle {
 static TA_RetCode rt_stream_cdlstalledpattern_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLSTALLEDPATTERN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLSTALLEDPATTERN_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLSTALLEDPATTERN_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLSTALLEDPATTERN_Close(raw_stream);
@@ -3926,7 +4467,7 @@ static TA_RetCode rt_stream_cdlstalledpattern_update(TA_RuntimeStream *stream, c
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlstalledpattern_handle *wrap = (struct rt_stream_cdlstalledpattern_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLSTALLEDPATTERN_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLSTALLEDPATTERN_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3946,17 +4487,25 @@ struct rt_stream_cdlsticksandwich_handle {
 static TA_RetCode rt_stream_cdlsticksandwich_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLSTICKSANDWICH_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLSTICKSANDWICH_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLSTICKSANDWICH_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLSTICKSANDWICH_Close(raw_stream);
@@ -3976,7 +4525,7 @@ static TA_RetCode rt_stream_cdlsticksandwich_update(TA_RuntimeStream *stream, co
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlsticksandwich_handle *wrap = (struct rt_stream_cdlsticksandwich_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLSTICKSANDWICH_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLSTICKSANDWICH_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -3996,17 +4545,25 @@ struct rt_stream_cdltakuri_handle {
 static TA_RetCode rt_stream_cdltakuri_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLTAKURI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLTAKURI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLTAKURI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLTAKURI_Close(raw_stream);
@@ -4026,7 +4583,7 @@ static TA_RetCode rt_stream_cdltakuri_update(TA_RuntimeStream *stream, const TA_
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdltakuri_handle *wrap = (struct rt_stream_cdltakuri_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLTAKURI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLTAKURI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4046,17 +4603,25 @@ struct rt_stream_cdltasukigap_handle {
 static TA_RetCode rt_stream_cdltasukigap_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLTASUKIGAP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLTASUKIGAP_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLTASUKIGAP_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLTASUKIGAP_Close(raw_stream);
@@ -4076,7 +4641,7 @@ static TA_RetCode rt_stream_cdltasukigap_update(TA_RuntimeStream *stream, const 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdltasukigap_handle *wrap = (struct rt_stream_cdltasukigap_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLTASUKIGAP_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLTASUKIGAP_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4096,17 +4661,25 @@ struct rt_stream_cdlthrusting_handle {
 static TA_RetCode rt_stream_cdlthrusting_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLTHRUSTING_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLTHRUSTING_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLTHRUSTING_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLTHRUSTING_Close(raw_stream);
@@ -4126,7 +4699,7 @@ static TA_RetCode rt_stream_cdlthrusting_update(TA_RuntimeStream *stream, const 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlthrusting_handle *wrap = (struct rt_stream_cdlthrusting_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLTHRUSTING_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLTHRUSTING_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4146,17 +4719,25 @@ struct rt_stream_cdltristar_handle {
 static TA_RetCode rt_stream_cdltristar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLTRISTAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLTRISTAR_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLTRISTAR_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLTRISTAR_Close(raw_stream);
@@ -4176,7 +4757,7 @@ static TA_RetCode rt_stream_cdltristar_update(TA_RuntimeStream *stream, const TA
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdltristar_handle *wrap = (struct rt_stream_cdltristar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLTRISTAR_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLTRISTAR_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4196,17 +4777,25 @@ struct rt_stream_cdlunique3river_handle {
 static TA_RetCode rt_stream_cdlunique3river_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLUNIQUE3RIVER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLUNIQUE3RIVER_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLUNIQUE3RIVER_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLUNIQUE3RIVER_Close(raw_stream);
@@ -4226,7 +4815,7 @@ static TA_RetCode rt_stream_cdlunique3river_update(TA_RuntimeStream *stream, con
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlunique3river_handle *wrap = (struct rt_stream_cdlunique3river_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLUNIQUE3RIVER_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLUNIQUE3RIVER_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4246,17 +4835,25 @@ struct rt_stream_cdlupsidegap2crows_handle {
 static TA_RetCode rt_stream_cdlupsidegap2crows_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLUPSIDEGAP2CROWS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLUPSIDEGAP2CROWS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLUPSIDEGAP2CROWS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLUPSIDEGAP2CROWS_Close(raw_stream);
@@ -4276,7 +4873,7 @@ static TA_RetCode rt_stream_cdlupsidegap2crows_update(TA_RuntimeStream *stream, 
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlupsidegap2crows_handle *wrap = (struct rt_stream_cdlupsidegap2crows_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLUPSIDEGAP2CROWS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLUPSIDEGAP2CROWS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4296,17 +4893,25 @@ struct rt_stream_cdlxsidegap3methods_handle {
 static TA_RetCode rt_stream_cdlxsidegap3methods_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int *out_0 = (int *)out_ptrs[0];
     TA_CDLXSIDEGAP3METHODS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CDLXSIDEGAP3METHODS_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CDLXSIDEGAP3METHODS_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CDLXSIDEGAP3METHODS_Close(raw_stream);
@@ -4326,7 +4931,7 @@ static TA_RetCode rt_stream_cdlxsidegap3methods_update(TA_RuntimeStream *stream,
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cdlxsidegap3methods_handle *wrap = (struct rt_stream_cdlxsidegap3methods_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CDLXSIDEGAP3METHODS_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CDLXSIDEGAP3METHODS_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4346,18 +4951,24 @@ struct rt_stream_ce_handle {
 static TA_RetCode rt_stream_ce_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_CE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CE_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CE_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CE_Close(raw_stream);
@@ -4378,7 +4989,7 @@ static TA_RetCode rt_stream_ce_update(TA_RuntimeStream *stream, const TA_StreamB
     struct rt_stream_ce_handle *wrap = (struct rt_stream_ce_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_CE_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_CE_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -4400,10 +5011,10 @@ static TA_RetCode rt_stream_ceil_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_CEIL_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CEIL_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CEIL_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CEIL_Close(raw_stream);
@@ -4444,11 +5055,11 @@ static TA_RetCode rt_stream_cg_open_and_fill(TA_ParamHolder *holder, int start_i
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CG_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CG_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CG_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CG_Close(raw_stream);
@@ -4488,16 +5099,22 @@ struct rt_stream_chop_handle {
 static TA_RetCode rt_stream_chop_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CHOP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CHOP_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CHOP_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CHOP_Close(raw_stream);
@@ -4517,7 +5134,7 @@ static TA_RetCode rt_stream_chop_update(TA_RuntimeStream *stream, const TA_Strea
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_chop_handle *wrap = (struct rt_stream_chop_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CHOP_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CHOP_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4537,16 +5154,22 @@ struct rt_stream_choptr_handle {
 static TA_RetCode rt_stream_choptr_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CHOPTR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CHOPTR_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CHOPTR_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CHOPTR_Close(raw_stream);
@@ -4566,7 +5189,7 @@ static TA_RetCode rt_stream_choptr_update(TA_RuntimeStream *stream, const TA_Str
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_choptr_handle *wrap = (struct rt_stream_choptr_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CHOPTR_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CHOPTR_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4586,19 +5209,25 @@ struct rt_stream_cksp_handle {
 static TA_RetCode rt_stream_cksp_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_CKSP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CKSP_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CKSP_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CKSP_Close(raw_stream);
@@ -4619,7 +5248,7 @@ static TA_RetCode rt_stream_cksp_update(TA_RuntimeStream *stream, const TA_Strea
     struct rt_stream_cksp_handle *wrap = (struct rt_stream_cksp_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_CKSP_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_CKSP_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -4640,18 +5269,26 @@ struct rt_stream_cmf_handle {
 static TA_RetCode rt_stream_cmf_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CMF_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CMF_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CMF_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, in_3_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CMF_Close(raw_stream);
@@ -4671,7 +5308,7 @@ static TA_RetCode rt_stream_cmf_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cmf_handle *wrap = (struct rt_stream_cmf_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CMF_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CMF_Update(wrap->inner, bar->high, bar->low, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -4692,11 +5329,11 @@ static TA_RetCode rt_stream_cmo_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CMO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CMO_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CMO_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CMO_Close(raw_stream);
@@ -4737,11 +5374,11 @@ static TA_RetCode rt_stream_cmou_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CMOU_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CMOU_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CMOU_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CMOU_Close(raw_stream);
@@ -4782,13 +5419,13 @@ static TA_RetCode rt_stream_coppock_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_COPPOCK_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_COPPOCK_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_COPPOCK_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_COPPOCK_Close(raw_stream);
@@ -4829,13 +5466,13 @@ static TA_RetCode rt_stream_correl_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 1u, &in_1);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CORREL_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CORREL_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CORREL_OpenAndFill(&raw_stream, in_0, in_1, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CORREL_Close(raw_stream);
@@ -4876,10 +5513,10 @@ static TA_RetCode rt_stream_cos_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_COS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_COS_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_COS_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_COS_Close(raw_stream);
@@ -4920,10 +5557,10 @@ static TA_RetCode rt_stream_cosh_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_COSH_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_COSH_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_COSH_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_COSH_Close(raw_stream);
@@ -4963,17 +5600,23 @@ struct rt_stream_cpr_handle {
 static TA_RetCode rt_stream_cpr_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_CPR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CPR_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CPR_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CPR_Close(raw_stream);
@@ -4995,7 +5638,7 @@ static TA_RetCode rt_stream_cpr_update(TA_RuntimeStream *stream, const TA_Stream
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_CPR_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_CPR_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -5018,13 +5661,13 @@ static TA_RetCode rt_stream_crsi_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CRSI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CRSI_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CRSI_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CRSI_Close(raw_stream);
@@ -5065,11 +5708,11 @@ static TA_RetCode rt_stream_cti_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CTI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CTI_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CTI_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CTI_Close(raw_stream);
@@ -5110,10 +5753,10 @@ static TA_RetCode rt_stream_cumsum_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_CUMSUM_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CUMSUM_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CUMSUM_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CUMSUM_Close(raw_stream);
@@ -5153,15 +5796,19 @@ struct rt_stream_cvi_handle {
 static TA_RetCode rt_stream_cvi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_CVI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_CVI_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_CVI_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_CVI_Close(raw_stream);
@@ -5181,7 +5828,7 @@ static TA_RetCode rt_stream_cvi_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_cvi_handle *wrap = (struct rt_stream_cvi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_CVI_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_CVI_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -5202,11 +5849,11 @@ static TA_RetCode rt_stream_dema_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_DEMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_DEMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_DEMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_DEMA_Close(raw_stream);
@@ -5247,12 +5894,12 @@ static TA_RetCode rt_stream_div_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 1u, &in_1);
     double *out_0 = (double *)out_ptrs[0];
     TA_DIV_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_DIV_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_DIV_OpenAndFill(&raw_stream, in_0, in_1, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_DIV_Close(raw_stream);
@@ -5292,16 +5939,20 @@ struct rt_stream_donchian_handle {
 static TA_RetCode rt_stream_donchian_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_DONCHIAN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_DONCHIAN_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_DONCHIAN_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_DONCHIAN_Close(raw_stream);
@@ -5323,7 +5974,7 @@ static TA_RetCode rt_stream_donchian_update(TA_RuntimeStream *stream, const TA_S
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_DONCHIAN_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_DONCHIAN_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -5346,14 +5997,14 @@ static TA_RetCode rt_stream_dosc_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     int opt_3 = rt_get_opt_int(holder, 3u);
     double *out_0 = (double *)out_ptrs[0];
     TA_DOSC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_DOSC_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_DOSC_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_DOSC_Close(raw_stream);
@@ -5394,11 +6045,11 @@ static TA_RetCode rt_stream_dpo_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_DPO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_DPO_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_DPO_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_DPO_Close(raw_stream);
@@ -5438,16 +6089,22 @@ struct rt_stream_dx_handle {
 static TA_RetCode rt_stream_dx_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_DX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_DX_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_DX_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_DX_Close(raw_stream);
@@ -5467,7 +6124,7 @@ static TA_RetCode rt_stream_dx_update(TA_RuntimeStream *stream, const TA_StreamB
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_dx_handle *wrap = (struct rt_stream_dx_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_DX_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_DX_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -5487,14 +6144,18 @@ struct rt_stream_efi_handle {
 static TA_RetCode rt_stream_efi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_EFI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_EFI_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_EFI_OpenAndFill(&raw_stream, in_0_close, in_1_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_EFI_Close(raw_stream);
@@ -5514,7 +6175,7 @@ static TA_RetCode rt_stream_efi_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_efi_handle *wrap = (struct rt_stream_efi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_EFI_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_EFI_Update(wrap->inner, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -5535,11 +6196,11 @@ static TA_RetCode rt_stream_ema_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_EMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_EMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_EMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_EMA_Close(raw_stream);
@@ -5579,17 +6240,23 @@ struct rt_stream_emv_handle {
 static TA_RetCode rt_stream_emv_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_EMV_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_EMV_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_EMV_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_EMV_Close(raw_stream);
@@ -5609,7 +6276,7 @@ static TA_RetCode rt_stream_emv_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_emv_handle *wrap = (struct rt_stream_emv_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_EMV_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_EMV_Update(wrap->inner, bar->high, bar->low, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -5630,11 +6297,11 @@ static TA_RetCode rt_stream_er_open_and_fill(TA_ParamHolder *holder, int start_i
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ER_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ER_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ER_Close(raw_stream);
@@ -5674,17 +6341,23 @@ struct rt_stream_eri_handle {
 static TA_RetCode rt_stream_eri_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_ERI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ERI_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ERI_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ERI_Close(raw_stream);
@@ -5705,7 +6378,7 @@ static TA_RetCode rt_stream_eri_update(TA_RuntimeStream *stream, const TA_Stream
     struct rt_stream_eri_handle *wrap = (struct rt_stream_eri_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_ERI_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_ERI_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -5727,10 +6400,10 @@ static TA_RetCode rt_stream_exp_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_EXP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_EXP_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_EXP_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_EXP_Close(raw_stream);
@@ -5770,15 +6443,19 @@ struct rt_stream_fisher_handle {
 static TA_RetCode rt_stream_fisher_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_FISHER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_FISHER_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_FISHER_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_FISHER_Close(raw_stream);
@@ -5799,7 +6476,7 @@ static TA_RetCode rt_stream_fisher_update(TA_RuntimeStream *stream, const TA_Str
     struct rt_stream_fisher_handle *wrap = (struct rt_stream_fisher_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_FISHER_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_FISHER_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -5821,10 +6498,10 @@ static TA_RetCode rt_stream_floor_open_and_fill(TA_ParamHolder *holder, int star
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_FLOOR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_FLOOR_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_FLOOR_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_FLOOR_Close(raw_stream);
@@ -5865,11 +6542,11 @@ static TA_RetCode rt_stream_fosc_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_FOSC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_FOSC_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_FOSC_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_FOSC_Close(raw_stream);
@@ -5909,16 +6586,20 @@ struct rt_stream_fractal_handle {
 static TA_RetCode rt_stream_fractal_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int *out_0 = (int *)out_ptrs[0];
     int *out_1 = (int *)out_ptrs[1];
     TA_FRACTAL_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_FRACTAL_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_FRACTAL_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_FRACTAL_Close(raw_stream);
@@ -5939,7 +6620,7 @@ static TA_RetCode rt_stream_fractal_update(TA_RuntimeStream *stream, const TA_St
     struct rt_stream_fractal_handle *wrap = (struct rt_stream_fractal_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_FRACTAL_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_FRACTAL_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -5960,14 +6641,18 @@ struct rt_stream_frama_handle {
 static TA_RetCode rt_stream_frama_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_FRAMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_FRAMA_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_FRAMA_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_FRAMA_Close(raw_stream);
@@ -5987,7 +6672,7 @@ static TA_RetCode rt_stream_frama_update(TA_RuntimeStream *stream, const TA_Stre
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_frama_handle *wrap = (struct rt_stream_frama_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_FRAMA_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_FRAMA_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -6007,10 +6692,14 @@ struct rt_stream_gator_handle {
 static TA_RetCode rt_stream_gator_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -6020,7 +6709,7 @@ static TA_RetCode rt_stream_gator_open_and_fill(TA_ParamHolder *holder, int star
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_GATOR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_GATOR_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_GATOR_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_GATOR_Close(raw_stream);
@@ -6041,7 +6730,7 @@ static TA_RetCode rt_stream_gator_update(TA_RuntimeStream *stream, const TA_Stre
     struct rt_stream_gator_handle *wrap = (struct rt_stream_gator_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_GATOR_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_GATOR_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -6062,20 +6751,28 @@ struct rt_stream_ha_handle {
 static TA_RetCode rt_stream_ha_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     double *out_3 = (double *)out_ptrs[3];
     TA_HA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HA_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HA_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0, out_1, out_2, out_3);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HA_Close(raw_stream);
@@ -6098,7 +6795,7 @@ static TA_RetCode rt_stream_ha_update(TA_RuntimeStream *stream, const TA_StreamB
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
     double out_val_3 = 0.0;
-    TA_RetCode rc = TA_HA_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2, &out_val_3);
+    TA_RetCode rc = TA_HA_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0, &out_val_1, &out_val_2, &out_val_3);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -6122,11 +6819,11 @@ static TA_RetCode rt_stream_hma_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_HMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HMA_Close(raw_stream);
@@ -6167,10 +6864,10 @@ static TA_RetCode rt_stream_ht_dcperiod_open_and_fill(TA_ParamHolder *holder, in
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_HT_DCPERIOD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HT_DCPERIOD_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HT_DCPERIOD_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HT_DCPERIOD_Close(raw_stream);
@@ -6211,10 +6908,10 @@ static TA_RetCode rt_stream_ht_dcphase_open_and_fill(TA_ParamHolder *holder, int
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_HT_DCPHASE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HT_DCPHASE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HT_DCPHASE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HT_DCPHASE_Close(raw_stream);
@@ -6255,11 +6952,11 @@ static TA_RetCode rt_stream_ht_phasor_open_and_fill(TA_ParamHolder *holder, int 
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_HT_PHASOR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HT_PHASOR_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HT_PHASOR_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HT_PHASOR_Close(raw_stream);
@@ -6302,11 +6999,11 @@ static TA_RetCode rt_stream_ht_sine_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_HT_SINE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HT_SINE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HT_SINE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HT_SINE_Close(raw_stream);
@@ -6349,10 +7046,10 @@ static TA_RetCode rt_stream_ht_trendline_open_and_fill(TA_ParamHolder *holder, i
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_HT_TRENDLINE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HT_TRENDLINE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HT_TRENDLINE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HT_TRENDLINE_Close(raw_stream);
@@ -6393,10 +7090,10 @@ static TA_RetCode rt_stream_ht_trendmode_open_and_fill(TA_ParamHolder *holder, i
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int *out_0 = (int *)out_ptrs[0];
     TA_HT_TRENDMODE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_HT_TRENDMODE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_HT_TRENDMODE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_HT_TRENDMODE_Close(raw_stream);
@@ -6436,15 +7133,21 @@ struct rt_stream_ibs_handle {
 static TA_RetCode rt_stream_ibs_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_IBS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_IBS_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_IBS_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_IBS_Close(raw_stream);
@@ -6464,7 +7167,7 @@ static TA_RetCode rt_stream_ibs_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_ibs_handle *wrap = (struct rt_stream_ibs_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_IBS_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_IBS_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -6484,10 +7187,14 @@ struct rt_stream_ichimoku_handle {
 static TA_RetCode rt_stream_ichimoku_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -6496,7 +7203,7 @@ static TA_RetCode rt_stream_ichimoku_open_and_fill(TA_ParamHolder *holder, int s
     double *out_2 = (double *)out_ptrs[2];
     double *out_3 = (double *)out_ptrs[3];
     TA_ICHIMOKU_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ICHIMOKU_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ICHIMOKU_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1, out_2, out_3);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ICHIMOKU_Close(raw_stream);
@@ -6519,7 +7226,7 @@ static TA_RetCode rt_stream_ichimoku_update(TA_RuntimeStream *stream, const TA_S
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
     double out_val_3 = 0.0;
-    TA_RetCode rc = TA_ICHIMOKU_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2, &out_val_3);
+    TA_RetCode rc = TA_ICHIMOKU_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1, &out_val_2, &out_val_3);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -6542,14 +7249,18 @@ struct rt_stream_imi_handle {
 static TA_RetCode rt_stream_imi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_IMI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_IMI_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_IMI_OpenAndFill(&raw_stream, in_0_open, in_1_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_IMI_Close(raw_stream);
@@ -6569,7 +7280,7 @@ static TA_RetCode rt_stream_imi_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_imi_handle *wrap = (struct rt_stream_imi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_IMI_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_IMI_Update(wrap->inner, bar->open, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -6590,11 +7301,11 @@ static TA_RetCode rt_stream_kama_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_KAMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_KAMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_KAMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_KAMA_Close(raw_stream);
@@ -6634,12 +7345,18 @@ struct rt_stream_kc_handle {
 static TA_RetCode rt_stream_kc_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
@@ -6647,7 +7364,7 @@ static TA_RetCode rt_stream_kc_open_and_fill(TA_ParamHolder *holder, int start_i
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_KC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_KC_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_KC_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_KC_Close(raw_stream);
@@ -6669,7 +7386,7 @@ static TA_RetCode rt_stream_kc_update(TA_RuntimeStream *stream, const TA_StreamB
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_KC_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_KC_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -6691,22 +7408,28 @@ struct rt_stream_kdj_handle {
 static TA_RetCode rt_stream_kdj_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
-    double opt_2 = rt_get_opt_real(holder, 2u);
+    int opt_2 = rt_get_opt_int(holder, 2u);
     int opt_3 = rt_get_opt_int(holder, 3u);
-    double opt_4 = rt_get_opt_real(holder, 4u);
+    int opt_4 = rt_get_opt_int(holder, 4u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_KDJ_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_KDJ_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_KDJ_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_KDJ_Close(raw_stream);
@@ -6728,7 +7451,7 @@ static TA_RetCode rt_stream_kdj_update(TA_RuntimeStream *stream, const TA_Stream
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_KDJ_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_KDJ_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -6751,7 +7474,7 @@ static TA_RetCode rt_stream_kst_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -6764,7 +7487,7 @@ static TA_RetCode rt_stream_kst_open_and_fill(TA_ParamHolder *holder, int start_
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_KST_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_KST_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, opt_6, opt_7, opt_8, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_KST_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, opt_6, opt_7, opt_8, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_KST_Close(raw_stream);
@@ -6807,7 +7530,7 @@ static TA_RetCode rt_stream_kstext_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -6817,12 +7540,12 @@ static TA_RetCode rt_stream_kstext_open_and_fill(TA_ParamHolder *holder, int sta
     int opt_6 = rt_get_opt_int(holder, 6u);
     int opt_7 = rt_get_opt_int(holder, 7u);
     int opt_8 = rt_get_opt_int(holder, 8u);
-    double opt_9 = rt_get_opt_real(holder, 9u);
-    double opt_10 = rt_get_opt_real(holder, 10u);
+    int opt_9 = rt_get_opt_int(holder, 9u);
+    int opt_10 = rt_get_opt_int(holder, 10u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_KSTEXT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_KSTEXT_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, opt_6, opt_7, opt_8, opt_9, opt_10, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_KSTEXT_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, opt_6, opt_7, opt_8, opt_9, opt_10, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_KSTEXT_Close(raw_stream);
@@ -6865,11 +7588,11 @@ static TA_RetCode rt_stream_kurtosis_open_and_fill(TA_ParamHolder *holder, int s
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_KURTOSIS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_KURTOSIS_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_KURTOSIS_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_KURTOSIS_Close(raw_stream);
@@ -6909,21 +7632,29 @@ struct rt_stream_kvo_handle {
 static TA_RetCode rt_stream_kvo_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_KVO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_KVO_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_KVO_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, in_3_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_KVO_Close(raw_stream);
@@ -6944,7 +7675,7 @@ static TA_RetCode rt_stream_kvo_update(TA_RuntimeStream *stream, const TA_Stream
     struct rt_stream_kvo_handle *wrap = (struct rt_stream_kvo_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_KVO_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_KVO_Update(wrap->inner, bar->high, bar->low, bar->close, bar->volume, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -6966,11 +7697,11 @@ static TA_RetCode rt_stream_linearreg_open_and_fill(TA_ParamHolder *holder, int 
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_LINEARREG_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_LINEARREG_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_LINEARREG_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_LINEARREG_Close(raw_stream);
@@ -7011,11 +7742,11 @@ static TA_RetCode rt_stream_linearreg_angle_open_and_fill(TA_ParamHolder *holder
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_LINEARREG_ANGLE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_LINEARREG_ANGLE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_LINEARREG_ANGLE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_LINEARREG_ANGLE_Close(raw_stream);
@@ -7056,11 +7787,11 @@ static TA_RetCode rt_stream_linearreg_intercept_open_and_fill(TA_ParamHolder *ho
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_LINEARREG_INTERCEPT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_LINEARREG_INTERCEPT_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_LINEARREG_INTERCEPT_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_LINEARREG_INTERCEPT_Close(raw_stream);
@@ -7101,11 +7832,11 @@ static TA_RetCode rt_stream_linearreg_slope_open_and_fill(TA_ParamHolder *holder
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_LINEARREG_SLOPE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_LINEARREG_SLOPE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_LINEARREG_SLOPE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_LINEARREG_SLOPE_Close(raw_stream);
@@ -7146,10 +7877,10 @@ static TA_RetCode rt_stream_ln_open_and_fill(TA_ParamHolder *holder, int start_i
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_LN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_LN_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_LN_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_LN_Close(raw_stream);
@@ -7190,10 +7921,10 @@ static TA_RetCode rt_stream_log10_open_and_fill(TA_ParamHolder *holder, int star
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_LOG10_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_LOG10_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_LOG10_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_LOG10_Close(raw_stream);
@@ -7234,12 +7965,12 @@ static TA_RetCode rt_stream_ma_open_and_fill(TA_ParamHolder *holder, int start_i
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
-    double opt_1 = rt_get_opt_real(holder, 1u);
+    int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MA_Close(raw_stream);
@@ -7280,7 +8011,7 @@ static TA_RetCode rt_stream_macd_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -7288,7 +8019,7 @@ static TA_RetCode rt_stream_macd_open_and_fill(TA_ParamHolder *holder, int start
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_MACD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MACD_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MACD_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MACD_Close(raw_stream);
@@ -7333,18 +8064,18 @@ static TA_RetCode rt_stream_macdext_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
-    double opt_1 = rt_get_opt_real(holder, 1u);
+    int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
-    double opt_3 = rt_get_opt_real(holder, 3u);
+    int opt_3 = rt_get_opt_int(holder, 3u);
     int opt_4 = rt_get_opt_int(holder, 4u);
-    double opt_5 = rt_get_opt_real(holder, 5u);
+    int opt_5 = rt_get_opt_int(holder, 5u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_MACDEXT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MACDEXT_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MACDEXT_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MACDEXT_Close(raw_stream);
@@ -7389,13 +8120,13 @@ static TA_RetCode rt_stream_macdfix_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_MACDFIX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MACDFIX_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MACDFIX_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MACDFIX_Close(raw_stream);
@@ -7439,12 +8170,18 @@ struct rt_stream_macdv_handle {
 static TA_RetCode rt_stream_macdv_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -7452,7 +8189,7 @@ static TA_RetCode rt_stream_macdv_open_and_fill(TA_ParamHolder *holder, int star
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_MACDV_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MACDV_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MACDV_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MACDV_Close(raw_stream);
@@ -7474,7 +8211,7 @@ static TA_RetCode rt_stream_macdv_update(TA_RuntimeStream *stream, const TA_Stre
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_MACDV_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_MACDV_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -7497,16 +8234,16 @@ static TA_RetCode rt_stream_maenv_open_and_fill(TA_ParamHolder *holder, int star
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
-    double opt_3 = rt_get_opt_real(holder, 3u);
+    int opt_3 = rt_get_opt_int(holder, 3u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     double *out_2 = (double *)out_ptrs[2];
     TA_MAENV_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MAENV_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MAENV_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MAENV_Close(raw_stream);
@@ -7551,13 +8288,13 @@ static TA_RetCode rt_stream_mama_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double opt_0 = rt_get_opt_real(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_MAMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MAMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MAMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MAMA_Close(raw_stream);
@@ -7599,15 +8336,21 @@ struct rt_stream_marketfi_handle {
 static TA_RetCode rt_stream_marketfi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_MARKETFI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MARKETFI_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MARKETFI_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MARKETFI_Close(raw_stream);
@@ -7627,7 +8370,7 @@ static TA_RetCode rt_stream_marketfi_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_marketfi_handle *wrap = (struct rt_stream_marketfi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_MARKETFI_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_MARKETFI_Update(wrap->inner, bar->high, bar->low, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -7647,15 +8390,19 @@ struct rt_stream_massi_handle {
 static TA_RetCode rt_stream_massi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MASSI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MASSI_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MASSI_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MASSI_Close(raw_stream);
@@ -7675,7 +8422,7 @@ static TA_RetCode rt_stream_massi_update(TA_RuntimeStream *stream, const TA_Stre
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_massi_handle *wrap = (struct rt_stream_massi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_MASSI_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_MASSI_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -7696,15 +8443,15 @@ static TA_RetCode rt_stream_mavp_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 1u, &in_1);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
-    double opt_2 = rt_get_opt_real(holder, 2u);
+    int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MAVP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MAVP_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MAVP_OpenAndFill(&raw_stream, in_0, in_1, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MAVP_Close(raw_stream);
@@ -7745,11 +8492,11 @@ static TA_RetCode rt_stream_max_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MAX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MAX_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MAX_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MAX_Close(raw_stream);
@@ -7790,11 +8537,11 @@ static TA_RetCode rt_stream_maxindex_open_and_fill(TA_ParamHolder *holder, int s
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_MAXINDEX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MAXINDEX_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MAXINDEX_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MAXINDEX_Close(raw_stream);
@@ -7835,11 +8582,11 @@ static TA_RetCode rt_stream_mcgd_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MCGD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MCGD_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MCGD_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MCGD_Close(raw_stream);
@@ -7880,11 +8627,11 @@ static TA_RetCode rt_stream_median_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MEDIAN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MEDIAN_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MEDIAN_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MEDIAN_Close(raw_stream);
@@ -7924,13 +8671,17 @@ struct rt_stream_medprice_handle {
 static TA_RetCode rt_stream_medprice_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_MEDPRICE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MEDPRICE_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MEDPRICE_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MEDPRICE_Close(raw_stream);
@@ -7950,7 +8701,7 @@ static TA_RetCode rt_stream_medprice_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_medprice_handle *wrap = (struct rt_stream_medprice_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_MEDPRICE_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_MEDPRICE_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -7970,18 +8721,26 @@ struct rt_stream_mfi_handle {
 static TA_RetCode rt_stream_mfi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MFI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MFI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MFI_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, in_3_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MFI_Close(raw_stream);
@@ -8001,7 +8760,7 @@ static TA_RetCode rt_stream_mfi_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_mfi_handle *wrap = (struct rt_stream_mfi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_MFI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_MFI_Update(wrap->inner, bar->high, bar->low, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8022,11 +8781,11 @@ static TA_RetCode rt_stream_midpoint_open_and_fill(TA_ParamHolder *holder, int s
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MIDPOINT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MIDPOINT_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MIDPOINT_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MIDPOINT_Close(raw_stream);
@@ -8066,14 +8825,18 @@ struct rt_stream_midprice_handle {
 static TA_RetCode rt_stream_midprice_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MIDPRICE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MIDPRICE_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MIDPRICE_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MIDPRICE_Close(raw_stream);
@@ -8093,7 +8856,7 @@ static TA_RetCode rt_stream_midprice_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_midprice_handle *wrap = (struct rt_stream_midprice_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_MIDPRICE_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_MIDPRICE_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8114,11 +8877,11 @@ static TA_RetCode rt_stream_min_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MIN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MIN_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MIN_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MIN_Close(raw_stream);
@@ -8159,11 +8922,11 @@ static TA_RetCode rt_stream_minindex_open_and_fill(TA_ParamHolder *holder, int s
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     TA_MININDEX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MININDEX_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MININDEX_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MININDEX_Close(raw_stream);
@@ -8204,12 +8967,12 @@ static TA_RetCode rt_stream_minmax_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_MINMAX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MINMAX_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MINMAX_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MINMAX_Close(raw_stream);
@@ -8252,12 +9015,12 @@ static TA_RetCode rt_stream_minmaxindex_open_and_fill(TA_ParamHolder *holder, in
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int *out_0 = (int *)out_ptrs[0];
     int *out_1 = (int *)out_ptrs[1];
     TA_MINMAXINDEX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MINMAXINDEX_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MINMAXINDEX_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MINMAXINDEX_Close(raw_stream);
@@ -8299,16 +9062,22 @@ struct rt_stream_minus_di_handle {
 static TA_RetCode rt_stream_minus_di_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MINUS_DI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MINUS_DI_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MINUS_DI_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MINUS_DI_Close(raw_stream);
@@ -8328,7 +9097,7 @@ static TA_RetCode rt_stream_minus_di_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_minus_di_handle *wrap = (struct rt_stream_minus_di_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_MINUS_DI_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_MINUS_DI_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8348,14 +9117,18 @@ struct rt_stream_minus_dm_handle {
 static TA_RetCode rt_stream_minus_dm_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MINUS_DM_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MINUS_DM_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MINUS_DM_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MINUS_DM_Close(raw_stream);
@@ -8375,7 +9148,7 @@ static TA_RetCode rt_stream_minus_dm_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_minus_dm_handle *wrap = (struct rt_stream_minus_dm_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_MINUS_DM_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_MINUS_DM_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8396,11 +9169,11 @@ static TA_RetCode rt_stream_mom_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_MOM_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MOM_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MOM_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MOM_Close(raw_stream);
@@ -8441,12 +9214,12 @@ static TA_RetCode rt_stream_mult_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 1u, &in_1);
     double *out_0 = (double *)out_ptrs[0];
     TA_MULT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_MULT_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_MULT_OpenAndFill(&raw_stream, in_0, in_1, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_MULT_Close(raw_stream);
@@ -8486,16 +9259,22 @@ struct rt_stream_natr_handle {
 static TA_RetCode rt_stream_natr_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_NATR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_NATR_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_NATR_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_NATR_Close(raw_stream);
@@ -8515,7 +9294,7 @@ static TA_RetCode rt_stream_natr_update(TA_RuntimeStream *stream, const TA_Strea
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_natr_handle *wrap = (struct rt_stream_natr_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_NATR_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_NATR_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8535,13 +9314,17 @@ struct rt_stream_nvi_handle {
 static TA_RetCode rt_stream_nvi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_NVI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_NVI_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_NVI_OpenAndFill(&raw_stream, in_0_close, in_1_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_NVI_Close(raw_stream);
@@ -8561,7 +9344,7 @@ static TA_RetCode rt_stream_nvi_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_nvi_handle *wrap = (struct rt_stream_nvi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_NVI_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_NVI_Update(wrap->inner, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8582,12 +9365,14 @@ static TA_RetCode rt_stream_obv_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_OBV_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_OBV_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_OBV_OpenAndFill(&raw_stream, in_0, in_1_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_OBV_Close(raw_stream);
@@ -8607,7 +9392,7 @@ static TA_RetCode rt_stream_obv_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_obv_handle *wrap = (struct rt_stream_obv_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_OBV_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_OBV_Update(wrap->inner, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8628,14 +9413,14 @@ static TA_RetCode rt_stream_percentb_open_and_fill(TA_ParamHolder *holder, int s
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
-    double opt_3 = rt_get_opt_real(holder, 3u);
+    int opt_3 = rt_get_opt_int(holder, 3u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PERCENTB_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PERCENTB_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PERCENTB_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PERCENTB_Close(raw_stream);
@@ -8676,12 +9461,12 @@ static TA_RetCode rt_stream_percentile_open_and_fill(TA_ParamHolder *holder, int
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PERCENTILE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PERCENTILE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PERCENTILE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PERCENTILE_Close(raw_stream);
@@ -8722,11 +9507,11 @@ static TA_RetCode rt_stream_percentrank_open_and_fill(TA_ParamHolder *holder, in
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PERCENTRANK_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PERCENTRANK_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PERCENTRANK_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PERCENTRANK_Close(raw_stream);
@@ -8766,16 +9551,22 @@ struct rt_stream_plus_di_handle {
 static TA_RetCode rt_stream_plus_di_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PLUS_DI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PLUS_DI_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PLUS_DI_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PLUS_DI_Close(raw_stream);
@@ -8795,7 +9586,7 @@ static TA_RetCode rt_stream_plus_di_update(TA_RuntimeStream *stream, const TA_St
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_plus_di_handle *wrap = (struct rt_stream_plus_di_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_PLUS_DI_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_PLUS_DI_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8815,14 +9606,18 @@ struct rt_stream_plus_dm_handle {
 static TA_RetCode rt_stream_plus_dm_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PLUS_DM_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PLUS_DM_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PLUS_DM_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PLUS_DM_Close(raw_stream);
@@ -8842,7 +9637,7 @@ static TA_RetCode rt_stream_plus_dm_update(TA_RuntimeStream *stream, const TA_St
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_plus_dm_handle *wrap = (struct rt_stream_plus_dm_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_PLUS_DM_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_PLUS_DM_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8863,13 +9658,13 @@ static TA_RetCode rt_stream_ppo_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
-    double opt_2 = rt_get_opt_real(holder, 2u);
+    int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PPO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PPO_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PPO_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PPO_Close(raw_stream);
@@ -8909,17 +9704,23 @@ struct rt_stream_pso_handle {
 static TA_RetCode rt_stream_pso_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PSO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PSO_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PSO_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PSO_Close(raw_stream);
@@ -8939,7 +9740,7 @@ static TA_RetCode rt_stream_pso_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_pso_handle *wrap = (struct rt_stream_pso_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_PSO_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_PSO_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -8960,11 +9761,11 @@ static TA_RetCode rt_stream_psy_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PSY_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PSY_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PSY_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PSY_Close(raw_stream);
@@ -9004,13 +9805,17 @@ struct rt_stream_pvi_handle {
 static TA_RetCode rt_stream_pvi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_PVI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PVI_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PVI_OpenAndFill(&raw_stream, in_0_close, in_1_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PVI_Close(raw_stream);
@@ -9030,7 +9835,7 @@ static TA_RetCode rt_stream_pvi_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_pvi_handle *wrap = (struct rt_stream_pvi_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_PVI_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_PVI_Update(wrap->inner, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9050,14 +9855,16 @@ struct rt_stream_pvo_handle {
 static TA_RetCode rt_stream_pvo_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
-    double opt_2 = rt_get_opt_real(holder, 2u);
+    int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_PVO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PVO_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PVO_OpenAndFill(&raw_stream, in_0_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PVO_Close(raw_stream);
@@ -9077,7 +9884,7 @@ static TA_RetCode rt_stream_pvo_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_pvo_handle *wrap = (struct rt_stream_pvo_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_PVO_Update(wrap->inner, bar->close, &out_val_0);
+    TA_RetCode rc = TA_PVO_Update(wrap->inner, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9097,13 +9904,17 @@ struct rt_stream_pvt_handle {
 static TA_RetCode rt_stream_pvt_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_PVT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_PVT_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_PVT_OpenAndFill(&raw_stream, in_0_close, in_1_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_PVT_Close(raw_stream);
@@ -9123,7 +9934,7 @@ static TA_RetCode rt_stream_pvt_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_pvt_handle *wrap = (struct rt_stream_pvt_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_PVT_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_PVT_Update(wrap->inner, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9143,14 +9954,18 @@ struct rt_stream_qstick_handle {
 static TA_RetCode rt_stream_qstick_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_QSTICK_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_QSTICK_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_QSTICK_OpenAndFill(&raw_stream, in_0_open, in_1_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_QSTICK_Close(raw_stream);
@@ -9170,7 +9985,7 @@ static TA_RetCode rt_stream_qstick_update(TA_RuntimeStream *stream, const TA_Str
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_qstick_handle *wrap = (struct rt_stream_qstick_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_QSTICK_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_QSTICK_Update(wrap->inner, bar->open, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9191,11 +10006,11 @@ static TA_RetCode rt_stream_rma_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_RMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_RMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_RMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_RMA_Close(raw_stream);
@@ -9236,11 +10051,11 @@ static TA_RetCode rt_stream_roc_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ROC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ROC_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ROC_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ROC_Close(raw_stream);
@@ -9281,11 +10096,11 @@ static TA_RetCode rt_stream_rocp_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ROCP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ROCP_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ROCP_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ROCP_Close(raw_stream);
@@ -9326,11 +10141,11 @@ static TA_RetCode rt_stream_rocr_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ROCR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ROCR_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ROCR_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ROCR_Close(raw_stream);
@@ -9371,11 +10186,11 @@ static TA_RetCode rt_stream_rocr100_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ROCR100_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ROCR100_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ROCR100_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ROCR100_Close(raw_stream);
@@ -9415,19 +10230,27 @@ struct rt_stream_rogerssatchell_handle {
 static TA_RetCode rt_stream_rogerssatchell_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ROGERSSATCHELL_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ROGERSSATCHELL_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ROGERSSATCHELL_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ROGERSSATCHELL_Close(raw_stream);
@@ -9447,7 +10270,7 @@ static TA_RetCode rt_stream_rogerssatchell_update(TA_RuntimeStream *stream, cons
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_rogerssatchell_handle *wrap = (struct rt_stream_rogerssatchell_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ROGERSSATCHELL_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ROGERSSATCHELL_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9468,11 +10291,11 @@ static TA_RetCode rt_stream_rsi_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_RSI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_RSI_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_RSI_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_RSI_Close(raw_stream);
@@ -9513,12 +10336,12 @@ static TA_RetCode rt_stream_rvi_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_RVI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_RVI_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_RVI_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_RVI_Close(raw_stream);
@@ -9558,15 +10381,19 @@ struct rt_stream_rvir_handle {
 static TA_RetCode rt_stream_rvir_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_RVIR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_RVIR_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_RVIR_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_RVIR_Close(raw_stream);
@@ -9586,7 +10413,7 @@ static TA_RetCode rt_stream_rvir_update(TA_RuntimeStream *stream, const TA_Strea
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_rvir_handle *wrap = (struct rt_stream_rvir_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_RVIR_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_RVIR_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9606,12 +10433,14 @@ struct rt_stream_rvol_handle {
 static TA_RetCode rt_stream_rvol_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_RVOL_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_RVOL_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_RVOL_OpenAndFill(&raw_stream, in_0_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_RVOL_Close(raw_stream);
@@ -9631,7 +10460,7 @@ static TA_RetCode rt_stream_rvol_update(TA_RuntimeStream *stream, const TA_Strea
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_rvol_handle *wrap = (struct rt_stream_rvol_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_RVOL_Update(wrap->inner, bar->close, &out_val_0);
+    TA_RetCode rc = TA_RVOL_Update(wrap->inner, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9651,15 +10480,19 @@ struct rt_stream_sar_handle {
 static TA_RetCode rt_stream_sar_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SAR_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SAR_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SAR_Close(raw_stream);
@@ -9679,7 +10512,7 @@ static TA_RetCode rt_stream_sar_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_sar_handle *wrap = (struct rt_stream_sar_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_SAR_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_SAR_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9699,10 +10532,14 @@ struct rt_stream_sarext_handle {
 static TA_RetCode rt_stream_sarext_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
@@ -9713,7 +10550,7 @@ static TA_RetCode rt_stream_sarext_open_and_fill(TA_ParamHolder *holder, int sta
     double opt_7 = rt_get_opt_real(holder, 7u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SAREXT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SAREXT_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, opt_6, opt_7, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SAREXT_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, opt_6, opt_7, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SAREXT_Close(raw_stream);
@@ -9733,7 +10570,7 @@ static TA_RetCode rt_stream_sarext_update(TA_RuntimeStream *stream, const TA_Str
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_sarext_handle *wrap = (struct rt_stream_sarext_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_SAREXT_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_SAREXT_Update(wrap->inner, bar->high, bar->low, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9754,13 +10591,13 @@ static TA_RetCode rt_stream_sharpe_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SHARPE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SHARPE_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SHARPE_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SHARPE_Close(raw_stream);
@@ -9800,18 +10637,26 @@ struct rt_stream_si_handle {
 static TA_RetCode rt_stream_si_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SI_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SI_OpenAndFill(&raw_stream, in_0_open, in_1_high, in_2_low, in_3_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SI_Close(raw_stream);
@@ -9831,7 +10676,7 @@ static TA_RetCode rt_stream_si_update(TA_RuntimeStream *stream, const TA_StreamB
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_si_handle *wrap = (struct rt_stream_si_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_SI_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_SI_Update(wrap->inner, bar->open, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -9852,10 +10697,10 @@ static TA_RetCode rt_stream_sin_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_SIN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SIN_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SIN_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SIN_Close(raw_stream);
@@ -9896,10 +10741,10 @@ static TA_RetCode rt_stream_sinh_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_SINH_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SINH_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SINH_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SINH_Close(raw_stream);
@@ -9940,11 +10785,11 @@ static TA_RetCode rt_stream_skew_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SKEW_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SKEW_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SKEW_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SKEW_Close(raw_stream);
@@ -9985,11 +10830,11 @@ static TA_RetCode rt_stream_sma_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SMA_Close(raw_stream);
@@ -10029,12 +10874,18 @@ struct rt_stream_smi_handle {
 static TA_RetCode rt_stream_smi_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -10042,7 +10893,7 @@ static TA_RetCode rt_stream_smi_open_and_fill(TA_ParamHolder *holder, int start_
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_SMI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SMI_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SMI_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SMI_Close(raw_stream);
@@ -10063,7 +10914,7 @@ static TA_RetCode rt_stream_smi_update(TA_RuntimeStream *stream, const TA_Stream
     struct rt_stream_smi_handle *wrap = (struct rt_stream_smi_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_SMI_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_SMI_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -10085,13 +10936,13 @@ static TA_RetCode rt_stream_sortino_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double opt_2 = rt_get_opt_real(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SORTINO_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SORTINO_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SORTINO_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SORTINO_Close(raw_stream);
@@ -10132,10 +10983,10 @@ static TA_RetCode rt_stream_sqrt_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_SQRT_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SQRT_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SQRT_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SQRT_Close(raw_stream);
@@ -10175,12 +11026,18 @@ struct rt_stream_sqzmom_handle {
 static TA_RetCode rt_stream_sqzmom_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
@@ -10190,7 +11047,7 @@ static TA_RetCode rt_stream_sqzmom_open_and_fill(TA_ParamHolder *holder, int sta
     double *out_0 = (double *)out_ptrs[0];
     int *out_1 = (int *)out_ptrs[1];
     TA_SQZMOM_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SQZMOM_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SQZMOM_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, opt_5, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SQZMOM_Close(raw_stream);
@@ -10211,7 +11068,7 @@ static TA_RetCode rt_stream_sqzmom_update(TA_RuntimeStream *stream, const TA_Str
     struct rt_stream_sqzmom_handle *wrap = (struct rt_stream_sqzmom_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_SQZMOM_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_SQZMOM_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -10233,11 +11090,11 @@ static TA_RetCode rt_stream_ssf_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SSF_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SSF_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SSF_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SSF_Close(raw_stream);
@@ -10278,13 +11135,13 @@ static TA_RetCode rt_stream_stc_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_STC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_STC_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_STC_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_STC_Close(raw_stream);
@@ -10325,12 +11182,12 @@ static TA_RetCode rt_stream_stddev_open_and_fill(TA_ParamHolder *holder, int sta
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_STDDEV_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_STDDEV_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_STDDEV_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_STDDEV_Close(raw_stream);
@@ -10370,21 +11227,27 @@ struct rt_stream_stoch_handle {
 static TA_RetCode rt_stream_stoch_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
-    double opt_2 = rt_get_opt_real(holder, 2u);
+    int opt_2 = rt_get_opt_int(holder, 2u);
     int opt_3 = rt_get_opt_int(holder, 3u);
-    double opt_4 = rt_get_opt_real(holder, 4u);
+    int opt_4 = rt_get_opt_int(holder, 4u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_STOCH_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_STOCH_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, opt_4, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_STOCH_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, opt_4, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_STOCH_Close(raw_stream);
@@ -10405,7 +11268,7 @@ static TA_RetCode rt_stream_stoch_update(TA_RuntimeStream *stream, const TA_Stre
     struct rt_stream_stoch_handle *wrap = (struct rt_stream_stoch_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_STOCH_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_STOCH_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -10426,19 +11289,25 @@ struct rt_stream_stochf_handle {
 static TA_RetCode rt_stream_stochf_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
-    double opt_2 = rt_get_opt_real(holder, 2u);
+    int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_STOCHF_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_STOCHF_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_STOCHF_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_STOCHF_Close(raw_stream);
@@ -10459,7 +11328,7 @@ static TA_RetCode rt_stream_stochf_update(TA_RuntimeStream *stream, const TA_Str
     struct rt_stream_stochf_handle *wrap = (struct rt_stream_stochf_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_STOCHF_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_STOCHF_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -10481,15 +11350,15 @@ static TA_RetCode rt_stream_stochrsi_open_and_fill(TA_ParamHolder *holder, int s
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
-    double opt_3 = rt_get_opt_real(holder, 3u);
+    int opt_3 = rt_get_opt_int(holder, 3u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_STOCHRSI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_STOCHRSI_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_STOCHRSI_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, opt_3, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_STOCHRSI_Close(raw_stream);
@@ -10532,12 +11401,12 @@ static TA_RetCode rt_stream_sub_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 1u, &in_1);
     double *out_0 = (double *)out_ptrs[0];
     TA_SUB_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SUB_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SUB_OpenAndFill(&raw_stream, in_0, in_1, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SUB_Close(raw_stream);
@@ -10578,11 +11447,11 @@ static TA_RetCode rt_stream_sum_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SUM_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SUM_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SUM_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SUM_Close(raw_stream);
@@ -10622,18 +11491,24 @@ struct rt_stream_supertrend_handle {
 static TA_RetCode rt_stream_supertrend_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     int *out_1 = (int *)out_ptrs[1];
     TA_SUPERTREND_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SUPERTREND_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SUPERTREND_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SUPERTREND_Close(raw_stream);
@@ -10654,7 +11529,7 @@ static TA_RetCode rt_stream_supertrend_update(TA_RuntimeStream *stream, const TA
     struct rt_stream_supertrend_handle *wrap = (struct rt_stream_supertrend_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_SUPERTREND_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_SUPERTREND_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -10676,11 +11551,11 @@ static TA_RetCode rt_stream_swak_2php_open_and_fill(TA_ParamHolder *holder, int 
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SWAK_2PHP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SWAK_2PHP_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SWAK_2PHP_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SWAK_2PHP_Close(raw_stream);
@@ -10721,12 +11596,12 @@ static TA_RetCode rt_stream_swak_bp_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SWAK_BP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SWAK_BP_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SWAK_BP_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SWAK_BP_Close(raw_stream);
@@ -10767,11 +11642,11 @@ static TA_RetCode rt_stream_swak_butter_open_and_fill(TA_ParamHolder *holder, in
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SWAK_BUTTER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SWAK_BUTTER_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SWAK_BUTTER_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SWAK_BUTTER_Close(raw_stream);
@@ -10812,11 +11687,11 @@ static TA_RetCode rt_stream_swak_gauss_open_and_fill(TA_ParamHolder *holder, int
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SWAK_GAUSS_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SWAK_GAUSS_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SWAK_GAUSS_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SWAK_GAUSS_Close(raw_stream);
@@ -10857,11 +11732,11 @@ static TA_RetCode rt_stream_swak_hp_open_and_fill(TA_ParamHolder *holder, int st
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_SWAK_HP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_SWAK_HP_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_SWAK_HP_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_SWAK_HP_Close(raw_stream);
@@ -10902,12 +11777,12 @@ static TA_RetCode rt_stream_t3_open_and_fill(TA_ParamHolder *holder, int start_i
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_T3_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_T3_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_T3_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_T3_Close(raw_stream);
@@ -10948,10 +11823,10 @@ static TA_RetCode rt_stream_tan_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_TAN_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TAN_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TAN_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TAN_Close(raw_stream);
@@ -10992,10 +11867,10 @@ static TA_RetCode rt_stream_tanh_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     double *out_0 = (double *)out_ptrs[0];
     TA_TANH_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TANH_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TANH_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TANH_Close(raw_stream);
@@ -11036,11 +11911,11 @@ static TA_RetCode rt_stream_tema_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_TEMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TEMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TEMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TEMA_Close(raw_stream);
@@ -11080,15 +11955,21 @@ struct rt_stream_trange_handle {
 static TA_RetCode rt_stream_trange_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_TRANGE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TRANGE_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TRANGE_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TRANGE_Close(raw_stream);
@@ -11108,7 +11989,7 @@ static TA_RetCode rt_stream_trange_update(TA_RuntimeStream *stream, const TA_Str
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_trange_handle *wrap = (struct rt_stream_trange_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_TRANGE_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_TRANGE_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11129,11 +12010,11 @@ static TA_RetCode rt_stream_trima_open_and_fill(TA_ParamHolder *holder, int star
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_TRIMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TRIMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TRIMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TRIMA_Close(raw_stream);
@@ -11174,11 +12055,11 @@ static TA_RetCode rt_stream_trix_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_TRIX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TRIX_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TRIX_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TRIX_Close(raw_stream);
@@ -11219,11 +12100,11 @@ static TA_RetCode rt_stream_tsf_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_TSF_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TSF_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TSF_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TSF_Close(raw_stream);
@@ -11264,12 +12145,12 @@ static TA_RetCode rt_stream_tsi_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_TSI_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TSI_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TSI_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TSI_Close(raw_stream);
@@ -11309,15 +12190,21 @@ struct rt_stream_typprice_handle {
 static TA_RetCode rt_stream_typprice_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_TYPPRICE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_TYPPRICE_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_TYPPRICE_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_TYPPRICE_Close(raw_stream);
@@ -11337,7 +12224,7 @@ static TA_RetCode rt_stream_typprice_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_typprice_handle *wrap = (struct rt_stream_typprice_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_TYPPRICE_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_TYPPRICE_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11358,11 +12245,11 @@ static TA_RetCode rt_stream_ulcer_open_and_fill(TA_ParamHolder *holder, int star
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ULCER_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ULCER_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ULCER_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ULCER_Close(raw_stream);
@@ -11403,11 +12290,11 @@ static TA_RetCode rt_stream_ulcer_roll_open_and_fill(TA_ParamHolder *holder, int
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ULCER_ROLL_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ULCER_ROLL_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ULCER_ROLL_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ULCER_ROLL_Close(raw_stream);
@@ -11447,18 +12334,24 @@ struct rt_stream_ultosc_handle {
 static TA_RetCode rt_stream_ultosc_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ULTOSC_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ULTOSC_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ULTOSC_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ULTOSC_Close(raw_stream);
@@ -11478,7 +12371,7 @@ static TA_RetCode rt_stream_ultosc_update(TA_RuntimeStream *stream, const TA_Str
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_ultosc_handle *wrap = (struct rt_stream_ultosc_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_ULTOSC_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_ULTOSC_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11499,12 +12392,12 @@ static TA_RetCode rt_stream_var_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double opt_1 = rt_get_opt_real(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_VAR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_VAR_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_VAR_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_VAR_Close(raw_stream);
@@ -11545,11 +12438,11 @@ static TA_RetCode rt_stream_vhf_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_VHF_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_VHF_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_VHF_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_VHF_Close(raw_stream);
@@ -11590,12 +12483,12 @@ static TA_RetCode rt_stream_vidya_open_and_fill(TA_ParamHolder *holder, int star
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     TA_VIDYA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_VIDYA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_VIDYA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_VIDYA_Close(raw_stream);
@@ -11635,17 +12528,23 @@ struct rt_stream_vortex_handle {
 static TA_RetCode rt_stream_vortex_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_VORTEX_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_VORTEX_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_VORTEX_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_VORTEX_Close(raw_stream);
@@ -11666,7 +12565,7 @@ static TA_RetCode rt_stream_vortex_update(TA_RuntimeStream *stream, const TA_Str
     struct rt_stream_vortex_handle *wrap = (struct rt_stream_vortex_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_VORTEX_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_VORTEX_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -11687,17 +12586,25 @@ struct rt_stream_vwap_handle {
 static TA_RetCode rt_stream_vwap_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
-    const double *in_3 = NULL;
-    TA_GetInputParamRealPtr(holder, 3u, &in_3);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
+    const double *in_3_open = NULL, *in_3_high = NULL, *in_3_low = NULL, *in_3_close = NULL, *in_3_vol = NULL, *in_3_oi = NULL;
+    const int *in_3_ivol = NULL;
+    rt_get_input_price_ptr(holder, 3u, &in_3_open, &in_3_high, &in_3_low, &in_3_close, &in_3_vol, &in_3_ivol);
+    (void)in_3_oi; (void)in_3_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_VWAP_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_VWAP_OpenAndFill(&raw_stream, in_0, in_1, in_2, in_3, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_VWAP_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, in_3_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_VWAP_Close(raw_stream);
@@ -11717,7 +12624,7 @@ static TA_RetCode rt_stream_vwap_update(TA_RuntimeStream *stream, const TA_Strea
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_vwap_handle *wrap = (struct rt_stream_vwap_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_VWAP_Update(wrap->inner, bar->close, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_VWAP_Update(wrap->inner, bar->high, bar->low, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11738,13 +12645,15 @@ static TA_RetCode rt_stream_vwma_open_and_fill(TA_ParamHolder *holder, int start
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_VWMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_VWMA_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_VWMA_OpenAndFill(&raw_stream, in_0, in_1_vol, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_VWMA_Close(raw_stream);
@@ -11764,7 +12673,7 @@ static TA_RetCode rt_stream_vwma_update(TA_RuntimeStream *stream, const TA_Strea
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_vwma_handle *wrap = (struct rt_stream_vwma_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_VWMA_Update(wrap->inner, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_VWMA_Update(wrap->inner, bar->close, bar->volume, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11784,15 +12693,21 @@ struct rt_stream_wad_handle {
 static TA_RetCode rt_stream_wad_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_WAD_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_WAD_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_WAD_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_WAD_Close(raw_stream);
@@ -11812,7 +12727,7 @@ static TA_RetCode rt_stream_wad_update(TA_RuntimeStream *stream, const TA_Stream
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_wad_handle *wrap = (struct rt_stream_wad_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_WAD_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_WAD_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11832,19 +12747,25 @@ struct rt_stream_wavetrend_handle {
 static TA_RetCode rt_stream_wavetrend_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     int opt_2 = rt_get_opt_int(holder, 2u);
     double *out_0 = (double *)out_ptrs[0];
     double *out_1 = (double *)out_ptrs[1];
     TA_WAVETREND_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_WAVETREND_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_WAVETREND_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
 , out_0, out_1);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_WAVETREND_Close(raw_stream);
@@ -11865,7 +12786,7 @@ static TA_RetCode rt_stream_wavetrend_update(TA_RuntimeStream *stream, const TA_
     struct rt_stream_wavetrend_handle *wrap = (struct rt_stream_wavetrend_handle *)stream;
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
-    TA_RetCode rc = TA_WAVETREND_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0, &out_val_1);
+    TA_RetCode rc = TA_WAVETREND_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0, &out_val_1);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -11886,15 +12807,21 @@ struct rt_stream_wclprice_handle {
 static TA_RetCode rt_stream_wclprice_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     double *out_0 = (double *)out_ptrs[0];
     TA_WCLPRICE_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_WCLPRICE_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_WCLPRICE_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_WCLPRICE_Close(raw_stream);
@@ -11914,7 +12841,7 @@ static TA_RetCode rt_stream_wclprice_update(TA_RuntimeStream *stream, const TA_S
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_wclprice_handle *wrap = (struct rt_stream_wclprice_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_WCLPRICE_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_WCLPRICE_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11934,16 +12861,22 @@ struct rt_stream_willr_handle {
 static TA_RetCode rt_stream_willr_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
-    const double *in_2 = NULL;
-    TA_GetInputParamRealPtr(holder, 2u, &in_2);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
+    const double *in_2_open = NULL, *in_2_high = NULL, *in_2_low = NULL, *in_2_close = NULL, *in_2_vol = NULL, *in_2_oi = NULL;
+    const int *in_2_ivol = NULL;
+    rt_get_input_price_ptr(holder, 2u, &in_2_open, &in_2_high, &in_2_low, &in_2_close, &in_2_vol, &in_2_ivol);
+    (void)in_2_oi; (void)in_2_ivol;
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_WILLR_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_WILLR_OpenAndFill(&raw_stream, in_0, in_1, in_2, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_WILLR_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_WILLR_Close(raw_stream);
@@ -11963,7 +12896,7 @@ static TA_RetCode rt_stream_willr_update(TA_RuntimeStream *stream, const TA_Stre
     if (!stream || !bar || !out_values) return TA_BAD_PARAM;
     struct rt_stream_willr_handle *wrap = (struct rt_stream_willr_handle *)stream;
     double out_val_0 = 0.0;
-    TA_RetCode rc = TA_WILLR_Update(wrap->inner, bar->close, bar->close, bar->close, &out_val_0);
+    TA_RetCode rc = TA_WILLR_Update(wrap->inner, bar->high, bar->low, bar->close, &out_val_0);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
     }
@@ -11984,11 +12917,11 @@ static TA_RetCode rt_stream_wma_open_and_fill(TA_ParamHolder *holder, int start_
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_WMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_WMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_WMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_WMA_Close(raw_stream);
@@ -12028,17 +12961,21 @@ struct rt_stream_zigzag_handle {
 static TA_RetCode rt_stream_zigzag_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
-    const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
-    const double *in_1 = NULL;
-    TA_GetInputParamRealPtr(holder, 1u, &in_1);
+    const double *in_0_open = NULL, *in_0_high = NULL, *in_0_low = NULL, *in_0_close = NULL, *in_0_vol = NULL, *in_0_oi = NULL;
+    const int *in_0_ivol = NULL;
+    rt_get_input_price_ptr(holder, 0u, &in_0_open, &in_0_high, &in_0_low, &in_0_close, &in_0_vol, &in_0_ivol);
+    (void)in_0_oi; (void)in_0_ivol;
+    const double *in_1_open = NULL, *in_1_high = NULL, *in_1_low = NULL, *in_1_close = NULL, *in_1_vol = NULL, *in_1_oi = NULL;
+    const int *in_1_ivol = NULL;
+    rt_get_input_price_ptr(holder, 1u, &in_1_open, &in_1_high, &in_1_low, &in_1_close, &in_1_vol, &in_1_ivol);
+    (void)in_1_oi; (void)in_1_ivol;
     double opt_0 = rt_get_opt_real(holder, 0u);
     int opt_1 = rt_get_opt_int(holder, 1u);
     double *out_0 = (double *)out_ptrs[0];
     int *out_1 = (int *)out_ptrs[1];
     int *out_2 = (int *)out_ptrs[2];
     TA_ZIGZAG_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ZIGZAG_OpenAndFill(&raw_stream, in_0, in_1, (end_idx - start_idx + 1), opt_0, opt_1, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ZIGZAG_OpenAndFill(&raw_stream, in_0_high, in_1_low, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
 , out_0, out_1, out_2);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ZIGZAG_Close(raw_stream);
@@ -12060,7 +12997,7 @@ static TA_RetCode rt_stream_zigzag_update(TA_RuntimeStream *stream, const TA_Str
     double out_val_0 = 0.0;
     double out_val_1 = 0.0;
     double out_val_2 = 0.0;
-    TA_RetCode rc = TA_ZIGZAG_Update(wrap->inner, bar->close, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    TA_RetCode rc = TA_ZIGZAG_Update(wrap->inner, bar->high, bar->low, &out_val_0, &out_val_1, &out_val_2);
     if (rc == TA_SUCCESS) {
         out_values[0] = out_val_0;
         out_values[1] = out_val_1;
@@ -12083,11 +13020,11 @@ static TA_RetCode rt_stream_zlema_open_and_fill(TA_ParamHolder *holder, int star
     if (!holder || !out_stream) return TA_BAD_PARAM;
     *out_stream = NULL;
     const double *in_0 = NULL;
-    TA_GetInputParamRealPtr(holder, 0u, &in_0);
+    rt_get_input_real_ptr(holder, 0u, &in_0);
     int opt_0 = rt_get_opt_int(holder, 0u);
     double *out_0 = (double *)out_ptrs[0];
     TA_ZLEMA_Stream *raw_stream = NULL;
-    TA_RetCode rc = TA_ZLEMA_OpenAndFill(&raw_stream, in_0, (end_idx - start_idx + 1), opt_0, out_beg_idx, out_nb_element
+    TA_RetCode rc = TA_ZLEMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, out_beg_idx, out_nb_element
 , out_0);
     if (rc != TA_SUCCESS) {
         if (raw_stream) TA_ZLEMA_Close(raw_stream);
@@ -12374,16 +13311,16 @@ static const TA_RuntimeStreamEntry g_rt_stream_entries[] = {
     { "ZLEMA", 1u, rt_stream_zlema_open_and_fill, rt_stream_zlema_update, rt_stream_zlema_close },
 };
 
-size_t TA_RuntimeStreamEntryCount(void) {
+TA_LIB_API size_t TA_RuntimeStreamEntryCount(void) {
     return sizeof(g_rt_stream_entries) / sizeof(g_rt_stream_entries[0]);
 }
 
-const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index) {
+TA_LIB_API const TA_RuntimeStreamEntry *TA_RuntimeStreamEntryAt(size_t index) {
     if (index >= TA_RuntimeStreamEntryCount()) return NULL;
     return &g_rt_stream_entries[index];
 }
 
-const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name) {
+TA_LIB_API const TA_RuntimeStreamEntry *TA_FindRuntimeStreamEntry(const char *func_name) {
     if (!func_name) return NULL;
     size_t count = TA_RuntimeStreamEntryCount();
     for (size_t i = 0; i < count; ++i) {
