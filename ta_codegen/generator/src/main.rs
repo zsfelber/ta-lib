@@ -506,7 +506,6 @@ fn seed_streaming_flag(yaml_path: &Path) -> Result<(), String> {
 fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     let root = repo_root();
     let ext_cfg = current_external_config();
-    let is_external = false;
     let base = root.join("ta_codegen/input");
     let out_base = root.join("ta_codegen/output");
 
@@ -514,28 +513,20 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     // generating. This only ever changes indentation / whitespace / blank-line
     // runs (never semantics — the parser is whitespace-insensitive, so output is
     // unaffected), and only files that actually changed are rewritten.
-    if !is_external {
-        match format_inputs(&root, None, false) {
-            Ok((_, changed)) if !changed.is_empty() => {
-                println!("Formatted {} input file(s).", changed.len());
-            }
-            Ok(_) => {}
-            Err(msg) => {
-                eprintln!("error: input formatting failed: {msg}");
-                std::process::exit(1);
-            }
+    match format_inputs(&root, None, false) {
+        Ok((_, changed)) if !changed.is_empty() => {
+            println!("Formatted {} input file(s).", changed.len());
+        }
+        Ok(_) => {}
+        Err(msg) => {
+            eprintln!("error: input formatting failed: {msg}");
+            std::process::exit(1);
         }
     }
 
     // Load indicator registry for cross-call resolution
-    let registry = if is_external {
-        Registry::from_dir_with_fallback(&base, &root.join("ta_codegen/input"))
-    } else {
-        Registry::from_dir(&base)
-    };
-    if !is_external {
-        backends::go_examples::seed(&root);
-    }
+    let registry = Registry::from_dir(&base);
+    backends::go_examples::seed(&root);
 
     // Load helper registry for expression inlining
     let helper_registry = HelperRegistry::from_dir(&base);
@@ -559,9 +550,7 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     // notably the Rust crate enum template. Fail loudly here rather than let a
     // rename half-propagate (e.g. the MFI/IMI -> UNUSED reclassification, which
     // otherwise broke the Rust server build against a stale variant name).
-    if !is_external {
-        verify_hand_maintained_funcunstid(&enums, &root);
-    }
+    verify_hand_maintained_funcunstid(&enums, &root);
 
     // Discover all function definition directories
     let mut func_dirs: Vec<_> = std::fs::read_dir(&base)
@@ -597,7 +586,7 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     }
 
 
-    let check_full_corpus = !is_external;
+    let check_full_corpus = true;
     if let Err(errors) = ta_codegen_lib::stability::validate_unstable_reads(
         &all_defs,
         &helper_registry,
@@ -617,14 +606,12 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     // `src/ta_func/*.c` already deleted by the clean below. Validates every function
     // regardless of `--func`, because the website is regenerated in full either way.
     // Same fail-fast shape as the streaming gate in Phase 1.
-    if !is_external {
-        if let Err(errors) = backends::docs_site::validate_docs(&all_defs, &root) {
-            for e in &errors {
-                eprintln!("error: {e}");
-            }
-            eprintln!("       (documentation input: see docs/ta_codegen_input_doc.md)");
-            std::process::exit(1);
+    if let Err(errors) = backends::docs_site::validate_docs(&all_defs, &root) {
+        for e in &errors {
+            eprintln!("error: {e}");
         }
+        eprintln!("       (documentation input: see docs/ta_codegen_input_doc.md)");
+        std::process::exit(1);
     }
 
     // Phase 1: Load all FuncDefs
@@ -707,18 +694,18 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     // this ledger. External runs must not read or write the shipped corpus's
     // shared ID ledger.
     let site_ids_path = root.join("ta_codegen/input/internal_error_ids.yaml");
-    if !is_external && site_ids_path.exists() {
+    if site_ids_path.exists() {
         internal_error_ids::load(&site_ids_path);
     }
     for func_def in &generated_funcs {
         for backend in &backends_to_run {
-            generate_backend(func_def, backend, &enums, &registry, &helper_registry, &out_base, is_external);
+            generate_backend(func_def, backend, &enums, &registry, &helper_registry, &out_base);
         }
     }
     // Prune only when this run actually re-emitted every C file: any other run
     // leaves most keys unasked-for, and dropping those would free ids that are
     // still live in the tree.
-    if !is_external && site_ids_path.exists() {
+    if site_ids_path.exists() {
         internal_error_ids::save(
             &site_ids_path,
             func_filter.is_none() && backends_to_run.contains(&"c"),
@@ -745,36 +732,10 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     // BELOW Phase 2, which is what lets an unchanged file keep its mtime -- see
     // `emit::write_if_changed`. Deleting first and rewriting tells cargo, CMake
     // and the gcc server build that every indicator changed on every run.
-    if func_filter.is_none() && ext_cfg.only.is_empty() && !is_external {
+    if func_filter.is_none() && ext_cfg.only.is_empty() {
         for backend in &backends_to_run {
             remove_stale_generated_files(&out_base, backend, &generated_funcs);
         }
-    }
-
-    if is_external {
-        if backends_to_run.contains(&"c") {
-            let rt_cfg = backends::runtime_stream::RuntimeStreamConfig {
-                symbol_prefix: ext_cfg
-                    .symbol_prefix
-                    .clone()
-                    .unwrap_or_else(|| "rt_stream".to_string()),
-                table_prefix: ext_cfg
-                    .table_prefix
-                    .clone()
-                    .unwrap_or_else(|| "TA".to_string()),
-            };
-            let rt_stream_c =
-                backends::runtime_stream::generate_runtime_stream_c_with_config(all_funcs, &rt_cfg);
-            let rt_dir = out_base.join("c/tools");
-            let rt_stream_path = ext_cfg.runtime_stream_path(&root, &rt_dir);
-            if let Some(parent) = rt_stream_path.parent() {
-                std::fs::create_dir_all(parent).ok();
-            }
-            write_if_changed(&rt_stream_path, &rt_stream_c)
-                .expect("failed to write ta_runtime_stream.c");
-            println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
-        }
-        return;
     }
 
     // The Rust crate scaffolding (Cargo.toml, lib.rs, README.md, mod.rs) is a
@@ -4390,7 +4351,6 @@ fn generate_backend(
     registry: &Registry,
     helpers: &HelperRegistry,
     out_base: &Path,
-    is_external: bool,
 ) {
     let Some(backend) = backends::get(backend) else {
         eprintln!("Unknown backend: {}", backend);
@@ -4400,11 +4360,7 @@ fn generate_backend(
         return;
     }
     let output = backend.generate(func_def, enums, registry, helpers);
-    let dir = if is_external {
-        out_base.join("ta_func") // or out_base.to_path_buf() if you want flat in --output-dir
-    } else {
-        backend.lib_output_dir(out_base)
-    };
+    let dir = backend.lib_output_dir(out_base);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(backend.file_name(func_def));
     write_if_changed(&path, &output).unwrap();
