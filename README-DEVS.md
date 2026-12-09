@@ -146,6 +146,7 @@ zsfelber@zsfelber-OptiPlex-3070:~$ nm -gC --defined-only /home/zsfelber/dev/ta-l
 zsfelber@zsfelber-OptiPlex-3070:~$ 
 
 
+custom project build cli command:
 for my custom project
 cd $HOME/dev/ta-lib/ta_codegen/generator
 clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate \
@@ -156,12 +157,3 @@ clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- gene
   --symbol-prefix=my \
   --table-prefix=MY
 
-AI:
-  RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run --manifest-path ta_codegen/Cargo.toml -- generate \
-  --backend=c \
-  --input-dir=/path/to/external_indicators \
-  --output-dir=/path/to/external_out \
-  --only=ASYM_DT_STDDEV,ASYM_DT_BBANDS \
-  --runtime-stream-out=/path/to/external_out/c/tools/asym_runtime_stream.c \
-  --symbol-prefix=asym_stream \
-  --table-prefix=ASYM
