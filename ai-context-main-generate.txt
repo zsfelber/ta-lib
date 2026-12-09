@@ -1,0 +1,488 @@
+fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
+    let root = repo_root();
+    let base = root.join("ta_codegen/input");
+
+    // Keep the source of truth tidy: re-indent every input in place before
+    // generating. This only ever changes indentation / whitespace / blank-line
+    // runs (never semantics — the parser is whitespace-insensitive, so output is
+    // unaffected), and only files that actually changed are rewritten.
+    match format_inputs(&root, None, false) {
+        Ok((_, changed)) if !changed.is_empty() => {
+            println!("Formatted {} input file(s).", changed.len());
+        }
+        Ok(_) => {}
+        Err(msg) => {
+            eprintln!("error: input formatting failed: {msg}");
+            std::process::exit(1);
+        }
+    }
+
+    // Load indicator registry for cross-call resolution
+    let registry = Registry::from_dir(&base);
+    backends::go_examples::seed(&root);
+
+    // Load helper registry for expression inlining
+    let helper_registry = HelperRegistry::from_dir(&base);
+
+    // Load enum definitions
+    let enums_path = base.join("enums.yaml");
+    let enums = if enums_path.exists() {
+        parser::enums::load_enums(&enums_path)
+    } else {
+        HashMap::new()
+    };
+
+    // enums.yaml is the source of truth for FuncUnstId, but a couple of copies
+    // are hand-maintained (not regenerated from it) and can silently drift —
+    // notably the Rust crate enum template. Fail loudly here rather than let a
+    // rename half-propagate (e.g. the MFI/IMI -> UNUSED reclassification, which
+    // otherwise broke the Rust server build against a stale variant name).
+    verify_hand_maintained_funcunstid(&enums, &root);
+
+    // Discover all function definition directories
+    let mut func_dirs: Vec<_> = std::fs::read_dir(&base)
+        .expect("Cannot read ta_codegen/input directory")
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().is_dir())
+        .collect();
+    func_dirs.sort_by_key(|e| e.file_name());
+
+    let filter_names: Option<Vec<String>> =
+        func_filter.map(|f| f.split(',').map(|s| s.trim().to_uppercase()).collect());
+
+    let backends_to_run: Vec<&str> = match backend_filter {
+        Some(b) => b.split(',').map(|s| s.trim()).collect(),
+        None => backends::all_names(),
+    };
+
+    // Everything both up-front gates need, and the same list `all_funcs` uses on
+    // the `--func` path below: every definition, fully wired from its .c.
+    let all_defs = load_all_yaml_defs(&base);
+
+    // Naming gate — before anything else, because a name no backend can render
+    // is a defect in the source of truth rather than in any one output. Checked
+    // against every backend at once, so a C-only build cannot pass a name that
+    // Rust, Java or C# would choke on (`base` is a C# keyword and nothing
+    // else's). See `naming.rs`.
+    if let Err(errors) = naming::validate_all(&all_defs, &helper_registry) {
+        for e in &errors {
+            eprintln!("error: {e}");
+        }
+        eprintln!("       (a name must be a legal identifier in every backend: see ta_codegen/generator/src/naming.rs)");
+        std::process::exit(1);
+    }
+
+    if let Err(errors) = ta_codegen_lib::stability::validate_unstable_reads(&all_defs, &helper_registry, &enums) {
+        for e in &errors {
+            eprintln!("error: {e}");
+        }
+        std::process::exit(1);
+    }
+
+    // Documentation gate — before the stale-file clean and before any backend
+    // writes. The website renders every function's `## Parameters` from its .md
+    // joined to the YAML, so a section that disagrees with the YAML is caught
+    // while the tree is still untouched; failing later would abort with
+    // `src/ta_func/*.c` already deleted by the clean below. Validates every function
+    // regardless of `--func`, because the website is regenerated in full either way.
+    // Same fail-fast shape as the streaming gate in Phase 1.
+    if let Err(errors) = backends::docs_site::validate_docs(&all_defs, &root) {
+        for e in &errors {
+            eprintln!("error: {e}");
+        }
+        eprintln!("       (documentation input: see docs/ta_codegen_input_doc.md)");
+        std::process::exit(1);
+    }
+
+    let out_base = root.join("ta_codegen/output");
+
+    // Phase 1: Load all FuncDefs
+    let mut generated_funcs: Vec<ir::FuncDef> = Vec::new();
+
+    for entry in &func_dirs {
+        let dir = entry.path();
+        let func_name_lower = entry.file_name().to_string_lossy().to_string();
+
+        if let Some(ref names) = filter_names {
+            if !names.iter().any(|n| n == &func_name_lower.to_uppercase()) {
+                continue;
+            }
+        }
+
+        if parser::yaml::is_reserved_dir(&func_name_lower) {
+            continue;
+        }
+
+        let yaml_path = dir.join(format!("{}.yaml", func_name_lower));
+        let c_path = dir.join(format!("{}.c", func_name_lower));
+
+        if !yaml_path.exists() {
+            eprintln!("Skipping {}: missing .yaml file", func_name_lower);
+            continue;
+        }
+
+        if !c_path.exists() {
+            eprintln!("Skipping {}: missing .c file", func_name_lower);
+            continue;
+        }
+
+        let mut func_def = parser::yaml::parse_yaml(&yaml_path);
+        let parsed = parser::c_source::parse_c_source(&c_path);
+        wire_parsed_source(&mut func_def, &parsed);
+
+        // Streaming maintenance-coupling gate (docs/streaming-api-design.md):
+        // a YAML-declared tier must match the IR-derived shape, so a batch
+        // rewrite that breaks stream analyzability fails HERE, not at release.
+        // Run it once per language: a `PRAGMA TA_ALT={STREAM,<lang>}` claim can
+        // hand one backend a different body, so "streamable" is a per-language
+        // property.
+        if func_def.streaming {
+            for lang in ir::ALL_LANGS {
+                let resolved = func_def.resolved_for(lang);
+                if let Err(e) = ta_codegen_lib::streaming::validate_streamable(&resolved, &registry)
+                {
+                    eprintln!("error: [{}] {e}", lang.as_str());
+                    eprintln!("       (run `ta_codegen stream-census` for the full audit)");
+                    std::process::exit(1);
+                }
+            }
+        }
+
+        // Canonical documentation (third sibling input file) — feeds the rustdoc
+        // backend; the website backend reads the .md itself.
+        let doc_path = dir.join(format!("{}.md", func_name_lower));
+        func_def.doc = parser::doc_md::parse_doc_md(&doc_path);
+        if func_def.doc.is_none() {
+            eprintln!("Warning: {func_name_lower}: missing {func_name_lower}.md documentation");
+        }
+
+        generated_funcs.push(func_def);
+    }
+
+    // For cross-function outputs (func_list, Makefile.am), use all definitions
+    // regardless of --func filter. Reuse already-parsed data when unfiltered.
+    let all_funcs: &[ir::FuncDef] = if func_filter.is_some() {
+        &all_defs
+    } else {
+        &generated_funcs
+    };
+
+    // Phase 2: Generate output for each backend
+    //
+    // The C backend hands every internal-error guard it emits a site id from
+    // this ledger, so it has to be in memory before the first C file and back
+    // on disk after the last. See `internal_error_ids`.
+    let site_ids_path = root.join("ta_codegen/input/internal_error_ids.yaml");
+    internal_error_ids::load(&site_ids_path);
+    for func_def in &generated_funcs {
+        for backend in &backends_to_run {
+            generate_backend(func_def, backend, &enums, &registry, &helper_registry, &out_base);
+        }
+    }
+    // Prune only when this run actually re-emitted every C file: any other run
+    // leaves most keys unasked-for, and dropping those would free ids that are
+    // still live in the tree.
+    internal_error_ids::save(
+        &site_ids_path,
+        func_filter.is_none() && backends_to_run.contains(&"c"),
+    );
+
+    // Drop per-function files for indicators that no longer exist. Only when
+    // generating all functions (no filter), so a --func run cannot remove files
+    // for functions it is not regenerating.
+    //
+    // Ordering is load-bearing on three sides; do not move this call. It sits:
+    //
+    // BELOW Phase 1, which only parses and validates, so every gate that can
+    // `process::exit` (naming, docs, the per-function streaming gate) runs while
+    // the tree is still intact. Above it, a gate that fires aborts with every
+    // per-function file already deleted, `src/ta_func/*.c` among them, leaving
+    // the shipped library gutted on a merely rejected input.
+    //
+    // ABOVE the server generation, which splices per-function fragments off
+    // disk: a fragment for a dropped indicator has to be gone before anything
+    // reads that directory.
+    //
+    // BELOW Phase 2, which is what lets an unchanged file keep its mtime -- see
+    // `emit::write_if_changed`. Deleting first and rewriting tells cargo, CMake
+    // and the gcc server build that every indicator changed on every run.
+    if func_filter.is_none() {
+        for backend in &backends_to_run {
+            remove_stale_generated_files(&out_base, backend, &generated_funcs);
+        }
+    }
+
+    // The Rust crate scaffolding (Cargo.toml, lib.rs, README.md, mod.rs) is a
+    // cross-function output: always built from ALL definitions so a filtered
+    // `--func=X` run cannot rewrite mod.rs down to the filtered subset and
+    // break the crate.
+    if backends_to_run.contains(&"rust") {
+        let templates = root.join("ta_codegen/generator/templates/rust");
+        generate_rust_crate_scaffolding(&out_base, all_funcs, &templates, &enums);
+    }
+
+    backends::func_list::generate(all_funcs, &root.join("ta_func_list.txt"));
+    backends::func_api_xml::generate(all_funcs, &root.join("ta_func_api.xml"));
+
+    // Website pages for ta-lib.org — generated into docs/ (NOT ta_codegen/output),
+    // one page per function from its ta_codegen/input/<name>/<name>.md source.
+    backends::docs_site::generate(all_funcs, &enums, &root);
+
+    // The verified copies of the pages' samples, whole-corpus like the pages.
+    if backends_to_run.contains(&"c") {
+        backends::c_examples::write(all_funcs, &enums, &root.join("src/tools/ta_examples/ta_examples.c"));
+    }
+    if backends_to_run.contains(&"java") {
+        backends::java_examples::write(
+            all_funcs,
+            &enums,
+            &root.join("ta_codegen/output/java/library/src/test/java/io/github/talib/test/ExamplesTest.java"),
+        );
+    }
+    if backends_to_run.contains(&"csharp") {
+        backends::csharp_examples::write(
+            all_funcs,
+            &enums,
+            &root.join("ta_codegen/output/csharp/library/test/ExamplesTest.g.cs"),
+        );
+    }
+    backends::refdata_gen::generate(all_funcs, &root);
+
+    // Generated regions inside otherwise hand-written website pages (e.g. the
+    // unstable-period function list, kept in step with the FuncUnstId enum).
+    backends::docs_patch::generate(&enums, &root);
+
+    // Generate the Rust abstract/introspection registry from the full function set.
+    if backends_to_run.contains(&"rust") {
+        backends::rust_abstract::generate(
+            all_funcs,
+            &enums,
+            &out_base,
+            &root.join("ta_codegen/input/rust_func_ids.yaml"),
+        );
+    }
+
+    // The Rust phantom-I/O probe (issue #235). Whole-corpus like the registry
+    // above: a filtered `--func=X` run must not shrink the sweep to one
+    // function, which is the one way a negative-space gate fails open.
+    if backends_to_run.contains(&"rust") {
+        backends::rust_phantom_io::generate(all_funcs, &enums, &out_base);
+    }
+
+    // Whole-corpus, like the probe above: a `--func=X` run must not shrink it.
+    if backends_to_run.contains(&"rust") {
+        backends::wasm::generate(all_funcs, &enums, &root);
+    }
+
+    // Generate Makefile.am and copy C library files when C is one of the backends
+    if backends_to_run.contains(&"c") {
+        backends::makefile_am::generate(all_funcs, &root.join("src/ta_func/Makefile.am"));
+        backends::cmake_lists::generate(all_funcs, &root.join("CMakeLists.txt"));
+
+        let c_lib_src = root.join("ta_codegen/generator/templates/c");
+        let c_dir = root.join("ta_codegen/output/c/tools");
+        std::fs::create_dir_all(&c_dir).unwrap();
+        // Single-entry file list, kept as a loop to match the sibling copy loops below.
+        #[allow(clippy::single_element_loop)]
+        for filename in &["ta_lib_types.h"] {
+            let src = c_lib_src.join(filename);
+            if src.exists() {
+                let dest = c_dir.join(filename);
+                copy_if_changed(&src, &dest).unwrap();
+                println!("  Copied {filename} -> {}", dest.display());
+            }
+        }
+
+        // ta_common (ta_global/ta_retcode/ta_version + headers) and
+        // ta_func/ta_utility.{c,h} are hand-written and stay in `src/` (canonical
+        // cutover option B). The generated C lib lives in `src/` too, so the
+        // servers/unity build directly against `src/...` — no copy into output/c.
+
+        // Generate the private stream header into src/ta_func/ (alongside the
+        // generated indicators). NOT installed. Remove the two headers it
+        // superseded so a stale copy cannot satisfy an include.
+        let stream_h = server_gen::generate_c_stream_private_header(all_funcs);
+        let stream_path = root.join("src/ta_func").join("ta_func_stream_private.h");
+        write_if_changed(&stream_path, &stream_h).unwrap();
+        println!("  ta_func_stream_private.h -> {}", stream_path.display());
+        for stale in [
+            root.join("include").join("ta_func_unguarded.h"),
+            root.join("src/ta_func").join("ta_func_private.h"),
+        ] {
+            if stale.exists() {
+                std::fs::remove_file(&stale).unwrap();
+                println!("  removed superseded header {}", stale.display());
+            }
+        }
+
+        // Generate ta_abstract layer from YAML definitions
+        backends::ta_abstract_c::generate(all_funcs, &enums, &out_base);
+
+        // Generate the four-variant dispatcher ta_regtest's variant-parity gate
+        // drives (issue #137). A header, so neither source list needs an entry.
+        backends::variant_frame::generate(all_funcs, &enums, &root);
+
+        // Generate the in-process streaming dispatcher (issue #256's L2/L3):
+        // TA_<N>_Open / _OpenAndFill / _Close, native C types only, compiled
+        // straight into ta_regtest — never a separate server process.
+        backends::stream_frame::generate(all_funcs, &root, &registry);
+
+        backends::meta_frame::generate(all_funcs, &root);
+
+        // EXPOSE stream api to abstract api
+        let ext_cfg = current_external_config();
+        let rt_cfg = backends::runtime_stream::RuntimeStreamConfig {
+            symbol_prefix: ext_cfg
+                .symbol_prefix
+                .clone()
+                .unwrap_or_else(|| "rt_stream".to_string()),
+            table_prefix: ext_cfg
+                .table_prefix
+                .clone()
+                .unwrap_or_else(|| "TA".to_string()),
+        };
+        let rt_stream_c =
+            backends::runtime_stream::generate_runtime_stream_c_with_config(all_funcs, &rt_cfg);
+        let rt_stream_path = ext_cfg.runtime_stream_path(&root, &c_dir);
+        if let Some(parent) = rt_stream_path.parent() {
+            std::fs::create_dir_all(parent).ok();
+        }
+        write_if_changed(&rt_stream_path, &rt_stream_c)
+            .expect("failed to write ta_runtime_stream.c");
+        println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
+
+        backends::runtime_info::generate_regtest_header(&root);
+
+        // Take over gen_code's two remaining C-side scalar generators:
+        //   - the FuncUnstId enum (GENCODE SECTION 1) in the public header ta_defs.h
+        //   - the TA_SetRetCodeInfo table in ta_common/ta_retcode.c (from the csv)
+        backends::ta_defs::generate(all_funcs, &enums, &root.join("include/ta_defs.h"));
+        backends::retcode::generate(
+            &root.join("ta_codegen/generator/templates/c/ta_retcode.c.template"),
+            &root.join("src/ta_common/ta_retcode.csv"),
+            &root.join("src/ta_common/ta_retcode.c"),
+        );
+    }
+
+    // Take over gen_code's Java role: generate the shipped Java library files into
+    // java/library/src/main/java/io/github/talib/ (the Rust/C# bindings have no
+    // canonical home and stay under ta_codegen/output/, but Java — like C — is a
+    // shipped product). The Maven standard layout (src/main/java + src/test/java)
+    // is what pom.xml publishes from: it keeps the test package out of the shipped
+    // jar, the sources jar and the javadoc by directory, with no per-plugin
+    // exclusion list to keep in step.
+    if backends_to_run.contains(&"java") {
+        let java_pkg = root.join("ta_codegen/output/java/library/src/main/java/io/github/talib");
+        // FuncUnstId.java + MAType.java depend only on enums.yaml — always safe
+        // to regenerate.
+        backends::java_enums::generate(&enums, &java_pkg.join("FuncUnstId.java"));
+        backends::java_enums::generate_matype(&enums, &java_pkg.join("MAType.java"));
+        backends::java_enums::generate_ema_variation(&enums, &java_pkg.join("EMAVariation.java"));
+        // Core.java's GENCODE section splices ALL indicators into a single file,
+        // so only regenerate on a full (unfiltered) run — a --func subset would
+        // drop every other indicator's methods.
+        if func_filter.is_none() {
+            backends::java_shipped::generate_core(
+                &generated_funcs,
+                &enums,
+                &registry,
+                &helper_registry,
+                &java_pkg.join("Core.java"),
+            );
+            // The shipped introspection registry, from the same rows the
+            // JSON-RPC server's table renders (so the two cannot disagree).
+            backends::java_metadata::generate(
+                &generated_funcs,
+                &enums,
+                &root.join("ta_codegen/output/java/library/src/main/java"),
+            );
+        } else {
+            println!(
+                "  (skipping shipped Core.java + metadata registry — needs a full \
+                 generate without --func)"
+            );
+        }
+    }
+
+    // Shipped C# library enums. Everything generated lives under library/src/
+    // (per-indicator Core_*.cs files land there via the backend's out_subdir);
+    // the hand-written scaffolding stays in library/. The per-indicator partial
+    // classes need no `--func` guard — one file per indicator, so a subset is
+    // correct rather than destructive.
+    if backends_to_run.contains(&"csharp") {
+        let csharp_src = root.join("ta_codegen/output/csharp/library/src");
+        std::fs::create_dir_all(&csharp_src).unwrap();
+        backends::csharp_enums::generate(&enums, &csharp_src.join("FuncUnstId.cs"));
+        backends::csharp_enums::generate_matype(all_funcs, &enums, &csharp_src.join("MAType.cs"));
+        backends::csharp_enums::generate_ema_variation(&enums, &csharp_src.join("EMAVariation.cs"));
+        // The catalogue IS whole-corpus, so it renders `all_funcs` rather than
+        // the filtered set — the same source `rust_abstract` uses. Java's
+        // registry instead SKIPS under `--func` because its Core.java splice
+        // would drop every other indicator; here there is nothing to drop, and
+        // rendering the full corpus is strictly better than skipping: a
+        // `generate --func=SMA` followed by `build.py servers` would otherwise
+        // leave a catalogue whose entries the server's own
+        // `FunctionCatalog.Default[name]` lookups no longer find.
+        backends::csharp_metadata::generate(all_funcs, &enums, &csharp_src.join("metadata"));
+    }
+
+    // The TS library: per-indicator modules need no `--func` guard (one file
+    // each), but the barrel, the enums, the abstract registry and the package
+    // manifest are whole-corpus, so they render `all_funcs`.
+    if backends_to_run.contains(&"ts") {
+        let ts_lib = root.join("ta_codegen/output/ts/library");
+        std::fs::create_dir_all(ts_lib.join("src")).unwrap();
+        backends::ts_enums::generate(all_funcs, &enums, &ts_lib.join("src/enums.ts"));
+        backends::ts::generate_package_files(all_funcs, &root, &ts_lib);
+        backends::ts_abstract::generate(all_funcs, &enums, &ts_lib.join("src/abstract"));
+        backends::ts_doc::write_example_tests(all_funcs, &enums, &ts_lib.join("test/gen"));
+        backends::ts_engine::generate(all_funcs, &enums, &root, &ts_lib);
+        backends::ts_engine::generate_parity_test(all_funcs, &enums, &ts_lib.join("test"));
+        backends::ts_engine::generate_routing_test(all_funcs, &root, &ts_lib.join("test"));
+    }
+
+    // The Go module's whole-corpus files: the manifest, the enums, the examples
+    // and the abstract package.
+    if backends_to_run.contains(&"go") {
+        let go_dir = out_base.join("go");
+        std::fs::create_dir_all(&go_dir).unwrap();
+        write_if_changed(go_dir.join("go.mod"), backends::go::GO_MOD).unwrap();
+        backends::go_enums::generate(all_funcs, &enums, &go_dir.join("enums.go"));
+        backends::go_examples::write(all_funcs, &enums, &go_dir.join("example_test.go"));
+        backends::go_abstract::generate(all_funcs, &enums, &go_dir.join("abstract"));
+    }
+
+    // Whole-corpus, like the Rust probe above: a `--func=X` run must not shrink it.
+    if backends_to_run.contains(&"ts") {
+        let ts_test = root.join("ta_codegen/output/ts/library/test");
+        backends::ts_phantom_io::generate(all_funcs, &enums, &ts_test);
+    }
+
+    // The JSON-RPC servers and the C benches, last: the Java server inlines the
+    // per-function fragments this run just rewrote, so it has to read them after
+    // the clean.
+    //
+    // They have their own subcommands (`generate-servers`, `generate-bench`)
+    // because `build.py servers` / `regtest.py` regenerate them alone, without a
+    // full `generate`. That is a narrowing, not a separate ownership: everything
+    // committed under `output/` is written by `generate` and pinned by
+    // "regenerate, then `git status` must be clean". Leaving them out is how a
+    // stale `TaCodegenServe.java` reached dev (#211).
+    //
+    // Writing them needs no JDK and no .NET SDK — it is text emission from the
+    // same IR the shipped libraries render. Those toolchains are what COMPILES a
+    // server (`build`), and only for the backends actually requested.
+    if func_filter.is_none() {
+        generate_servers(None, backend_filter);
+        if backends_to_run.contains(&"c") {
+            generate_bench(Some("c"));
+        }
+    } else {
+        // Same reason Core.java skips above: one file per corpus, so a subset
+        // would drop every function the filter excluded.
+        println!(
+            "  (skipping the JSON-RPC servers + C benches — whole-corpus files, \
+             need a full generate without --func)"
+        );
+    }
+}
