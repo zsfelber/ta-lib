@@ -722,7 +722,7 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     }
     for func_def in &generated_funcs {
         for backend in &backends_to_run {
-            generate_backend(func_def, backend, &enums, &registry, &helper_registry, &out_base);
+            generate_backend(func_def, backend, &enums, &registry, &helper_registry, &out_base, is_external);
         }
     }
     // Prune only when this run actually re-emitted every C file: any other run
@@ -4400,17 +4400,21 @@ fn generate_backend(
     registry: &Registry,
     helpers: &HelperRegistry,
     out_base: &Path,
+    is_external: bool,
 ) {
     let Some(backend) = backends::get(backend) else {
         eprintln!("Unknown backend: {}", backend);
         return;
     };
-    // Server-only backends emit no per-indicator library files.
     if !backend.emits_lib_files() {
         return;
     }
     let output = backend.generate(func_def, enums, registry, helpers);
-    let dir = backend.lib_output_dir(out_base);
+    let dir = if is_external {
+        out_base.join("ta_func") // or out_base.to_path_buf() if you want flat in --output-dir
+    } else {
+        backend.lib_output_dir(out_base)
+    };
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join(backend.file_name(func_def));
     write_if_changed(&path, &output).unwrap();
