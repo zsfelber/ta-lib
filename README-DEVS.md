@@ -147,11 +147,11 @@ zsfelber@zsfelber-OptiPlex-3070:~$
 
 
 for my custom project
-cd ~/dev/ta-lib/ta_codegen/generator
+cd $HOME/dev/ta-lib/ta_codegen/generator
 RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate \
   --backend=c \
-  --input-dir=~/dev/mt_signals_research/cpp-data-layer/indicators \
-  --output-dir=~/dev/mt_signals_research/cpp-data-layer/indicators_out \
+  --input-dir=$HOME/dev/mt_signals_research/cpp-data-layer/indicators \
+  --output-dir=$HOME/dev/mt_signals_research/cpp-data-layer/indicators_out \
   --runtime-stream-out=/dev/mt_signals_research/cpp-data-layer/indicators_out/tools/asym_runtime_stream.c \
   --symbol-prefix=my \
   --table-prefix=MY
