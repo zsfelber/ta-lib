@@ -476,6 +476,7 @@ pub fn validate_unstable_reads<S: std::hash::BuildHasher>(
     funcs: &[FuncDef],
     helpers: &crate::helper_registry::HelperRegistry,
     enums: &HashMap<String, crate::ir::EnumDef, S>,
+    check_full_corpus: bool,
 ) -> Result<(), Vec<String>> {
     // Counted in the IR's debug text, not with a walker: a walker that skips one
     // statement kind would pass a read placed there.
@@ -571,10 +572,12 @@ pub fn validate_unstable_reads<S: std::hash::BuildHasher>(
             errors.push(format!("helpers/{}: reads an unstable period; only a lookback may", helper.name));
         }
     }
-    if let Some(def) = enums.get("FuncUnstId") {
-        for v in &def.variants {
-            if !v.reserved && !read_by_owner.contains(&v.name.to_uppercase()) {
-                errors.push(format!("TA_FUNC_UNST_{}: no lookback reads this id", v.name));
+    if check_full_corpus {
+        if let Some(def) = enums.get("FuncUnstId") {
+            for v in &def.variants {
+                if !v.reserved && !read_by_owner.contains(&v.name.to_uppercase()) {
+                    errors.push(format!("TA_FUNC_UNST_{}: no lookback reads this id", v.name));
+                }
             }
         }
     }

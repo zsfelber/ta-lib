@@ -606,7 +606,14 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
         std::process::exit(1);
     }
 
-    if let Err(errors) = ta_codegen_lib::stability::validate_unstable_reads(&all_defs, &helper_registry, &enums) {
+
+    let check_full_corpus = !is_external;
+    if let Err(errors) = ta_codegen_lib::stability::validate_unstable_reads(
+        &all_defs,
+        &helper_registry,
+        &enums,
+        check_full_corpus,
+    ) {
         for e in &errors {
             eprintln!("error: {e}");
         }
