@@ -129,3 +129,7 @@ dist/*.zip
 dist/*.tar.gz
 dist/*.intoto.jsonl
 CMakeLists.txt.user
+ta_codegen/generator/src/main copy 2.rs
+ta_codegen/generator/src/main copy 3.rs
+ta_codegen/generator/src/main copy 4.rs
+ta_codegen/generator/src/main copy.rs
