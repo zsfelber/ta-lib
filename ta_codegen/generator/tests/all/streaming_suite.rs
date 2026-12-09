@@ -1295,6 +1295,76 @@ fn stddev_derives_loopless_composed_plan() {
     assert!(cp.series_frees.is_empty());
 }
 
+#[test]
+fn composed_map_materializes_an_intermediate_for_a_later_subcall() {
+    let src = r#"
+int stddev_lookback(int optInTimePeriod, double optInNbDev)
+{
+   return 0;
+}
+
+TA_RetCode stddev(int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   double optInNbDev,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   TA_RetCode retCode;
+   int maBegIdx, maNbElement, varBegIdx, varNbElement, i;
+   double *maBuf;
+   double *diffBuf;
+
+   maBuf = malloc((endIdx - startIdx + 1) * sizeof(double));
+   if( !maBuf )
+      return TA_ALLOC_ERR;
+   diffBuf = malloc((endIdx - startIdx + 1) * sizeof(double));
+   if( !diffBuf )
+   {
+      free(maBuf);
+      return TA_ALLOC_ERR;
+   }
+
+   retCode = ma(startIdx, endIdx, inReal, optInTimePeriod, TA_MAType_SMA,
+      &maBegIdx, &maNbElement, maBuf);
+   if( retCode != TA_SUCCESS )
+   {
+      free(maBuf);
+      free(diffBuf);
+      return retCode;
+   }
+
+   for( i = 0; i < endIdx - startIdx + 1; i++ )
+      diffBuf[i] = maBuf[i] * 2.0;
+
+   retCode = var(0, endIdx - startIdx, diffBuf, optInTimePeriod, 1.0,
+      &varBegIdx, &varNbElement, outReal);
+   free(maBuf);
+   free(diffBuf);
+   if( retCode != TA_SUCCESS )
+      return retCode;
+   *outBegIdx = startIdx + varBegIdx;
+   *outNBElement = varNbElement;
+   return TA_SUCCESS;
+}
+"#;
+    let f = load_with_source("stddev", src);
+    let plan = streaming::validate_streamable(&f, lookup())
+        .expect("a map-produced intermediate can feed a later sub-call");
+    let streaming::StreamPlan::Composed(cp) = plan else {
+        panic!("expected a composed plan");
+    };
+
+    assert_eq!(cp.subs.len(), 2);
+    assert_eq!(cp.subs[0].callee, "ma");
+    assert_eq!(cp.subs[1].callee, "var");
+    assert_eq!(cp.subs[1].srcs, ["diffBuf"]);
+    assert_eq!(cp.steps.len(), 3);
+    assert!(matches!(cp.steps[0], streaming::UpdateStep::Sub { sub_idx: 0 }));
+    assert!(matches!(cp.steps[1], streaming::UpdateStep::Map { .. }));
+    assert!(matches!(cp.steps[2], streaming::UpdateStep::Sub { sub_idx: 1 }));
+}
+
 /* ---- Streamable-source-form guiding errors (G1 / G2) ----
  *
  * These pin the two "here's the fix" errors the analyzer hands a TA author who

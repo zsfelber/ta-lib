@@ -2795,8 +2795,8 @@ pub fn analyze_composed<'a>(
             }
             Statement::ForC { .. } => {
                 check_map_step(st, &defined, &params, lookup, &mut map_temp_names)?;
-                for o in map_output_writes(st, &outputs) {
-                    defined.insert(o);
+                for series in map_step_materialized_writes(st) {
+                    defined.insert(series);
                 }
                 push_map_series(st, &outputs, &mut intermediates);
                 steps.push(UpdateStep::Map { tail_idx: i });
@@ -2821,8 +2821,8 @@ pub fn analyze_composed<'a>(
                         check_map_step(bst, &defined, &params, lookup, &mut map_temp_names)?;
                     }
                 }
-                for o in map_output_writes(st, &outputs) {
-                    defined.insert(o);
+                for series in map_step_materialized_writes(st) {
+                    defined.insert(series);
                 }
                 push_map_series(st, &outputs, &mut intermediates);
                 steps.push(UpdateStep::Map { tail_idx: i });
@@ -4215,8 +4215,8 @@ fn check_composed_emittable(plan: &ComposedPlan) -> Result<(), StreamError> {
                 cur.insert(dst.clone());
             }
             UpdateStep::Map { tail_idx } => {
-                for o in map_output_writes(&plan.tail[*tail_idx], &outputs) {
-                    cur.insert(o);
+                for series in map_step_materialized_writes(&plan.tail[*tail_idx]) {
+                    cur.insert(series);
                 }
             }
         }
@@ -4542,10 +4542,19 @@ pub(crate) fn exprs_equal(a: &Expr, b: &Expr) -> bool {
 /// output from sub-outputs (ADXR writes `outReal` from adx), so
 /// those outputs become materialized once the map runs.
 pub fn map_output_writes(stmt: &Statement, outputs: &[String]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
+    map_series_writes(stmt)
+        .into_iter()
+        .filter(|name| outputs.contains(name))
+        .collect()
+}
+
+/// Every series a combine map writes, including intermediate series that a
+/// later sub-call consumes.
+fn map_series_writes(stmt: &Statement) -> Vec<String> {
+    let mut out = Vec::new();
     walk_assign_targets(stmt, &mut |t| {
         if let Expr::ArrayAccess(name, _) = t {
-            if outputs.contains(name) && !out.contains(name) {
+            if !out.contains(name) {
                 out.push(name.clone());
             }
         }
@@ -4553,15 +4562,42 @@ pub fn map_output_writes(stmt: &Statement, outputs: &[String]) -> Vec<String> {
     out
 }
 
-/// Appends each non-output series a map writes that `intermediates` lacks.
-fn push_map_series(stmt: &Statement, outputs: &[String], intermediates: &mut Vec<String>) {
-    walk_assign_targets(stmt, &mut |t| {
-        if let Expr::ArrayAccess(name, _) = t {
-            if !outputs.contains(name) && !intermediates.contains(name) {
-                intermediates.push(name.clone());
+/// Series a map step definitely materializes. A variant map must write the
+/// series in both branches before a later sub-call can consume it.
+fn map_step_materialized_writes(stmt: &Statement) -> Vec<String> {
+    let Statement::If { then_body, else_body, .. } = stmt else {
+        return map_series_writes(stmt);
+    };
+    if !is_map_variant_if(then_body, else_body) {
+        return map_series_writes(stmt);
+    }
+
+    let writes = |branch: &[Statement]| {
+        let mut names = Vec::new();
+        for st in branch {
+            for name in map_series_writes(st) {
+                if !names.contains(&name) {
+                    names.push(name);
+                }
             }
         }
-    });
+        names
+    };
+    let then_writes = writes(then_body);
+    let else_writes = writes(else_body);
+    then_writes
+        .into_iter()
+        .filter(|name| else_writes.contains(name))
+        .collect()
+}
+
+/// Appends each non-output series a map writes that `intermediates` lacks.
+fn push_map_series(stmt: &Statement, outputs: &[String], intermediates: &mut Vec<String>) {
+    for name in map_series_writes(stmt) {
+        if !outputs.contains(&name) && !intermediates.contains(&name) {
+            intermediates.push(name);
+        }
+    }
 }
 
 /// True when `e` reads only parameters, literals and arithmetic of them — no

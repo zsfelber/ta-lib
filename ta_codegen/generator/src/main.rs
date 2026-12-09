@@ -542,7 +542,11 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     }
 
     // Load indicator registry for cross-call resolution
-    let registry = Registry::from_dir(&base);
+    let registry = if is_external {
+        Registry::from_dir_with_fallback(&base, &root.join("ta_codegen/input"))
+    } else {
+        Registry::from_dir(&base)
+    };
     if !is_external {
         backends::go_examples::seed(&root);
     }
@@ -714,10 +718,10 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     // Phase 2: Generate output for each backend
     //
     // The C backend hands every internal-error guard it emits a site id from
-    // this ledger, so it has to be in memory before the first C file and back
-    // on disk after the last. See `internal_error_ids`.
+    // this ledger. External runs must not read or write the shipped corpus's
+    // shared ID ledger.
     let site_ids_path = root.join("ta_codegen/input/internal_error_ids.yaml");
-    if site_ids_path.exists() {
+    if !is_external && site_ids_path.exists() {
         internal_error_ids::load(&site_ids_path);
     }
     for func_def in &generated_funcs {
@@ -728,10 +732,10 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     // Prune only when this run actually re-emitted every C file: any other run
     // leaves most keys unasked-for, and dropping those would free ids that are
     // still live in the tree.
-    if site_ids_path.exists() {
+    if !is_external && site_ids_path.exists() {
         internal_error_ids::save(
             &site_ids_path,
-            func_filter.is_none() && !is_external && backends_to_run.contains(&"c"),
+            func_filter.is_none() && backends_to_run.contains(&"c"),
         );
     }
 

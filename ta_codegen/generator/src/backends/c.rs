@@ -2798,6 +2798,14 @@ fn c_bit(a: &Expr, r: &str) -> String {
     if super::eager_select::is_boolean(a) { format!("({r})") } else { format!("(({r}) != 0)") }
 }
 
+fn unresolved_c_call_name(fname: &str) -> String {
+    let (stem, suffix) = fname
+        .rsplit_once('_')
+        .filter(|(_, suffix)| suffix.eq_ignore_ascii_case("lookback"))
+        .map_or((fname, None), |(stem, _)| (stem, Some("_Lookback")));
+    format!("TA_{}{}", stem.to_uppercase(), suffix.unwrap_or(""))
+}
+
 /// Render a `FuncCall` expression to C code.
 #[allow(clippy::too_many_lines)]
 fn render_func_call(
@@ -3027,15 +3035,13 @@ fn render_func_call(
                 resolved
             };
             format!("{}({})", final_name, rendered.join(","))
-        } else if fname.ends_with("_Lookback") {
-            // Legacy: RSI_Lookback(args...) -> TA_RSI_Lookback(args...)
-            format!("TA_{}({})", fname, rendered.join(","))
         } else {
-            // General TA function call: SMA(...) -> TA_SMA(...) or TA_S_SMA(...) for single precision
-            // Same rule: only use TA_S_ when passing user input arrays.
+            // External registries may not contain the shipped TA-Lib callees.
+            // Preserve the usual C symbol casing for those prefix-free calls.
             let use_sp = ctx.single_precision && args_have_input_param(args);
             let prefix = if use_sp { "TA_S_" } else { "TA_" };
-            format!("{}{}({})", prefix, fname, rendered.join(","))
+            let name = unresolved_c_call_name(fname);
+            format!("{}{}({})", prefix, &name[3..], rendered.join(","))
         }
     }
 }
@@ -3438,5 +3444,12 @@ mod tests {
             !output.contains("_Unguarded("),
             "no unguarded variant may be emitted or called"
         );
+    }
+
+    #[test]
+    fn test_c_unresolved_call_names_use_ta_casing() {
+        assert_eq!(unresolved_c_call_name("var"), "TA_VAR");
+        assert_eq!(unresolved_c_call_name("var_lookback"), "TA_VAR_Lookback");
+        assert_eq!(unresolved_c_call_name("ASYM_DT_STDDEV"), "TA_ASYM_DT_STDDEV");
     }
 }

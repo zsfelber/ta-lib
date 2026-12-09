@@ -35,6 +35,9 @@ pub struct Registry {
     tape_set: crate::streaming::TapeSet,
     /// The input tree the definitions came from.
     base_dir: std::path::PathBuf,
+    /// Optional fallback registry, used by external projects to compose with
+    /// the shipped TA-Lib indicators without shadowing their own definitions.
+    fallback: Option<Box<Registry>>,
     /// Lookbacks parsed on first request, by dir-name.
     lookbacks: std::sync::Mutex<HashMap<String, Option<crate::streaming::CalleeLookback>>>,
 }
@@ -90,6 +93,7 @@ impl Registry {
             defs,
             tape_set: crate::streaming::TapeSet::default(),
             base_dir: base_dir.to_path_buf(),
+            fallback: None,
             lookbacks: std::sync::Mutex::new(HashMap::new()),
         };
         registry.tape_set =
@@ -97,31 +101,72 @@ impl Registry {
         registry
     }
 
+    /// Build an external registry whose definitions take precedence over a
+    /// fallback input tree, typically the shipped TA-Lib corpus.
+    pub fn from_dir_with_fallback(base_dir: &Path, fallback_dir: &Path) -> Self {
+        let mut registry = Self::from_dir(base_dir);
+        registry.fallback = Some(Box::new(Self::from_dir(fallback_dir)));
+        registry
+    }
+
     /// Whether a period bank steps `key` (a dir-name) through a tape frame.
     pub fn in_tape_set(&self, key: &str) -> bool {
         self.tape_set.members.contains(key)
+            || self
+                .fallback
+                .as_ref()
+                .is_some_and(|fallback| fallback.in_tape_set(key))
     }
 
     /// The MAType labels the period bank `bank_dir` evaluates in window mode;
     /// see [`crate::streaming::window_evaluable`].
     pub fn window_labels(&self, bank_dir: &str) -> &[String] {
-        self.tape_set.window_labels.get(bank_dir).map_or(&[], Vec::as_slice)
+        self.tape_set
+            .window_labels
+            .get(bank_dir)
+            .map(Vec::as_slice)
+            .or_else(|| {
+                self.fallback
+                    .as_ref()
+                    .map(|fallback| fallback.window_labels(bank_dir))
+            })
+            .unwrap_or(&[])
     }
 
     /// The YAML-level definition of an indicator dir-name, if known.
     pub(crate) fn def(&self, key: &str) -> Option<&crate::ir::FuncDef> {
-        self.defs.get(key)
+        self.defs.get(key).or_else(|| {
+            self.fallback
+                .as_ref()
+                .and_then(|fallback| fallback.def(key))
+        })
     }
 
     /// The output names of an indicator in signature order (empty if unknown).
     pub(crate) fn callee_outputs(&self, key: &str) -> &[String] {
-        self.callee_out_names.get(key).map_or(&[][..], Vec::as_slice)
+        self.callee_out_names
+            .get(key)
+            .map(Vec::as_slice)
+            .or_else(|| {
+                self.fallback
+                    .as_ref()
+                    .map(|fallback| fallback.callee_outputs(key))
+            })
+            .unwrap_or(&[])
     }
 
     /// The declared name of an indicator dir-name — the canonical identity each
     /// backend folds its own spelling from, and what C prefixes with `TA_`.
     pub(crate) fn name_of(&self, key: &str) -> String {
-        self.names.get(key).cloned().unwrap_or_else(|| key.to_uppercase())
+        self.names
+            .get(key)
+            .cloned()
+            .or_else(|| {
+                self.fallback
+                    .as_ref()
+                    .and_then(|fallback| fallback.names.get(key).cloned())
+            })
+            .unwrap_or_else(|| key.to_uppercase())
     }
 
     /// Every indicator's YAML `name:` (`MA`, `HT_DCPERIOD`), in no particular order.
@@ -132,6 +177,10 @@ impl Registry {
     /// Check if an indicator exists in the registry.
     pub fn contains(&self, name: &str) -> bool {
         self.indicators.iter().any(|n| n == name)
+            || self
+                .fallback
+                .as_ref()
+                .is_some_and(|fallback| fallback.contains(name))
     }
 
     /// Resolve a prefix-free function call to a language-specific name.
@@ -171,8 +220,16 @@ impl Registry {
             };
         }
 
-        let Some((indicator, suffix)) = self.parse_func_name(func_name) else {
-            return func_name.to_string();
+        let Some((indicator, suffix)) = self.parse_func_name(func_name).or_else(|| {
+            self.fallback
+                .as_ref()
+                .and_then(|fallback| fallback.parse_func_name(func_name))
+        })
+        else {
+            return self.fallback.as_ref().map_or_else(
+                || func_name.to_string(),
+                |fallback| fallback.resolve_call(func_name, lang),
+            );
         };
 
         // An alternate is generator input, not a symbol: there is one `TA_MIN`,
@@ -207,7 +264,13 @@ impl Registry {
         if self.contains(func_name) {
             return Some((func_name.to_string(), None));
         }
-        self.parse_func_name(func_name).map(|(i, s)| (i, Some(s)))
+        self.parse_func_name(func_name)
+            .or_else(|| {
+                self.fallback
+                    .as_ref()
+                    .and_then(|fallback| fallback.parse_func_name(func_name))
+            })
+            .map(|(i, s)| (i, Some(s)))
     }
 
     /// Parse a prefix-free function name into (indicator, suffix).
@@ -229,7 +292,10 @@ impl Registry {
 
 impl crate::streaming::CalleeLookup for Registry {
     fn callee(&self, name: &str) -> Option<crate::streaming::CalleeSig> {
-        self.callee_sigs.get(name).cloned()
+        self.callee_sigs
+            .get(name)
+            .cloned()
+            .or_else(|| self.fallback.as_ref().and_then(|fallback| fallback.callee(name)))
     }
     fn lookback(&self, name: &str) -> Option<crate::streaming::CalleeLookback> {
         let key = name.to_ascii_lowercase();
@@ -242,6 +308,10 @@ impl crate::streaming::CalleeLookup for Registry {
                 params: def.optional_inputs.clone(),
                 body: crate::parser::c_source::parse_c_source(&src).lookback_body,
             }
+        }).or_else(|| {
+            self.fallback
+                .as_ref()
+                .and_then(|fallback| fallback.lookback(&key))
         });
         self.lookbacks.lock().expect("lookbacks").insert(key, found.clone());
         found
@@ -330,6 +400,20 @@ mod tests {
             registry.resolve_call("stoch_lookback", Lang::CSharp),
             "StochLookback"
         );
+    }
+
+    #[test]
+    fn external_registry_falls_back_to_shipped_indicators() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input");
+        let external = Path::new(env!("CARGO_MANIFEST_DIR")).join("input_synth");
+        let registry = Registry::from_dir_with_fallback(&external, &root);
+
+        assert_eq!(registry.resolve_call("var", Lang::C), "TA_VAR");
+        assert_eq!(registry.resolve_call("ma_lookback", Lang::C), "TA_MA_Lookback");
+        assert!(registry.contains("ma"));
+        assert!(crate::streaming::CalleeLookup::callee(&registry, "ma")
+            .is_some_and(|callee| callee.streaming));
+        assert!(crate::streaming::CalleeLookup::lookback(&registry, "ma").is_some());
     }
 
     #[test]
