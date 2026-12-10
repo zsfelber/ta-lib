@@ -147,9 +147,10 @@ zsfelber@zsfelber-OptiPlex-3070:~$
 
 
 custom project build cli command:
-With `--symbol-prefix=my`, custom C API symbols use `MY_*` and generated headers
-use `my_*.h`. When `--dependency-root-dir` is also set, these headers include the
-corresponding TA-Lib headers (for example, `my_defs.h` includes `ta_defs.h`).
+With `--symbol-prefix=my`, custom C API symbols use `MY_*`, and generated C
+sources and headers use `my_*.c` and `my_*.h`. When `--dependency-root-dir` is
+also set, prefixed headers include the corresponding TA-Lib headers (for
+example, `my_defs.h` includes `ta_defs.h`).
 Configure the custom CMake project with
 `-DTA_CODEGEN_DEPENDENCY_ROOT_DIR=$HOME/dev/ta-lib` to resolve those includes.
 

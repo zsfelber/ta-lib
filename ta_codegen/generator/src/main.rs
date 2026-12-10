@@ -90,7 +90,12 @@ impl ExternalGenerateConfig {
     }
 
     pub fn runtime_stream_path(&self, _root: &Path, out_base: &Path) -> PathBuf {
-        out_base.join("ta_runtime_stream.c")
+        let filename = self
+            .symbol_prefix
+            .as_deref()
+            .map(|prefix| format!("{}_runtime_stream.c", prefix.to_ascii_lowercase()))
+            .unwrap_or_else(|| "ta_runtime_stream.c".to_string());
+        out_base.join(filename)
     }
 
     pub fn is_external_run(&self) -> bool {
@@ -906,8 +911,12 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
             std::fs::create_dir_all(parent).ok();
         }
         write_if_changed(&rt_stream_path, &rt_stream_c)
-            .expect("failed to write ta_runtime_stream.c");
-        println!("  ta_runtime_stream.c -> {}", rt_stream_path.display());
+            .expect("failed to write runtime stream source");
+        println!(
+            "  {} -> {}",
+            rt_stream_path.file_name().unwrap().to_string_lossy(),
+            rt_stream_path.display()
+        );
 
         backends::runtime_info::generate_regtest_header(&root);
 

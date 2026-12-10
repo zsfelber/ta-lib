@@ -11,6 +11,38 @@ const HEADER_SUFFIXES: &[&str] = &[
     "runtime_stream",
 ];
 
+fn source_file_names(funcs: &[FuncDef], prefix: &str) -> Vec<(String, String)> {
+    let lower = prefix.to_ascii_lowercase();
+    let mut names = funcs
+        .iter()
+        .map(|func| {
+            (
+                format!("ta_{}.c", func.name),
+                format!("{lower}_{}.c", func.name),
+            )
+        })
+        .collect::<Vec<_>>();
+    names.extend(
+        [
+            "ta_utility.c",
+            "ta_utility.h",
+            "ta_bench_cg.c",
+            "ta_bench_stream.c",
+            "ta_bench_icount.c",
+            "ta_codegen_serve.c",
+            "ta_runtime_stream.c",
+        ]
+        .into_iter()
+        .map(|name| {
+            (
+                name.to_string(),
+                name.replacen("ta_", &format!("{lower}_"), 1),
+            )
+        }),
+    );
+    names
+}
+
 pub fn render_prefixed_include(prefix: &str, suffix: &str) -> String {
     format!("{}_{}.h", prefix.to_ascii_lowercase(), suffix)
 }
@@ -192,6 +224,7 @@ pub fn rewrite_generated_c_tree(root: &Path, funcs: &[FuncDef], prefix: &str) ->
     collect_c_headers(&root.join("ta_codegen/output/c/tools"), &mut files)?;
 
     let names = identifier_map(funcs, prefix);
+    let source_names = source_file_names(funcs, prefix);
     let includes = HEADER_SUFFIXES
         .iter()
         .map(|suffix| {
@@ -208,6 +241,9 @@ pub fn rewrite_generated_c_tree(root: &Path, funcs: &[FuncDef], prefix: &str) ->
         for (from, to) in &includes {
             rewritten = rewritten.replace(from, to);
         }
+        for (from, to) in &source_names {
+            rewritten = rewritten.replace(from, to);
+        }
         rewritten = rewritten.replace(
             "ta_func_stream_private.h",
             &format!("{}_func_stream_private.h", prefix.to_ascii_lowercase()),
@@ -215,6 +251,36 @@ pub fn rewrite_generated_c_tree(root: &Path, funcs: &[FuncDef], prefix: &str) ->
         if rewritten != original {
             crate::emit::write_if_changed(&path, &rewritten)?;
         }
+    }
+    Ok(())
+}
+
+fn rename_generated_source_files(root: &Path, funcs: &[FuncDef], prefix: &str) -> io::Result<()> {
+    let source_dir = root.join("src/ta_func");
+    let tools_dir = root.join("ta_codegen/output/c/tools");
+    for (from, to) in source_file_names(funcs, prefix) {
+        let source = source_dir.join(&from);
+        let source = if source.exists() {
+            source
+        } else {
+            tools_dir.join(&from)
+        };
+        let Some(dir) = source.parent() else {
+            continue;
+        };
+        let destination = dir.join(&to);
+        if source == destination || !source.exists() {
+            continue;
+        }
+        if from == "ta_runtime_stream.c" && destination.exists() {
+            std::fs::remove_file(&source)?;
+            continue;
+        }
+        if destination.exists() {
+            std::fs::remove_file(&destination)?;
+        }
+        std::fs::rename(&source, &destination)?;
+        println!("  {from} -> {}", destination.display());
     }
     Ok(())
 }
@@ -248,7 +314,7 @@ pub fn remove_dependency_headers(root: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn rewrite_custom_cmake(root: &Path, prefix: &str) -> io::Result<()> {
+fn rewrite_custom_cmake(root: &Path, funcs: &[FuncDef], prefix: &str) -> io::Result<()> {
     let path = root.join("CMakeLists.txt");
     if !path.exists() {
         return Ok(());
@@ -260,6 +326,9 @@ fn rewrite_custom_cmake(root: &Path, prefix: &str) -> io::Result<()> {
             &format!("include/ta_{suffix}.h"),
             &format!("include/{}", render_prefixed_include(prefix, suffix)),
         );
+    }
+    for (from, to) in source_file_names(funcs, prefix) {
+        rewritten = rewritten.replace(&from, &to);
     }
 
     const SOURCE_MARKER: &str = "# [ta_codegen begin LIB_SOURCES]";
@@ -285,6 +354,22 @@ fn rewrite_custom_cmake(root: &Path, prefix: &str) -> io::Result<()> {
     Ok(())
 }
 
+fn rewrite_custom_makefile(root: &Path, funcs: &[FuncDef], prefix: &str) -> io::Result<()> {
+    let path = root.join("src/ta_func/Makefile.am");
+    if !path.exists() {
+        return Ok(());
+    }
+    let original = std::fs::read_to_string(&path)?;
+    let mut rewritten = original.clone();
+    for (from, to) in source_file_names(funcs, prefix) {
+        rewritten = rewritten.replace(&from, &to);
+    }
+    if rewritten != original {
+        crate::emit::write_if_changed(&path, &rewritten)?;
+    }
+    Ok(())
+}
+
 pub fn generate_prefixed_c_headers(
     root: &Path,
     funcs: &[FuncDef],
@@ -293,7 +378,9 @@ pub fn generate_prefixed_c_headers(
 ) -> io::Result<()> {
     write_dependency_overlays(root, funcs, prefix)?;
     rewrite_generated_c_tree(root, funcs, prefix)?;
-    rewrite_custom_cmake(root, prefix)?;
+    rewrite_custom_cmake(root, funcs, prefix)?;
+    rewrite_custom_makefile(root, funcs, prefix)?;
+    rename_generated_source_files(root, funcs, prefix)?;
     if has_dependency_root {
         let private_header = root.join("src/ta_func").join(format!(
             "{}_func_stream_private.h",
@@ -315,7 +402,9 @@ pub fn generate_prefixed_c_headers(
 
 #[cfg(test)]
 mod tests {
-    use super::{prefix_local_identifiers, render_prefixed_guard, render_prefixed_include};
+    use super::{
+        prefix_local_identifiers, render_prefixed_guard, render_prefixed_include, source_file_names,
+    };
     use crate::ir::{FuncDef, Input, ParamType};
 
     fn func(name: &str) -> FuncDef {
@@ -354,5 +443,13 @@ mod tests {
         );
         assert_eq!(render_prefixed_guard("my", "defs"), "MY_DEFS_H");
         assert_eq!(render_prefixed_include("my", "common"), "my_common.h");
+        assert!(source_file_names(&funcs, "my").contains(&(
+            "ta_ASYM_DT_STDDEV.c".to_string(),
+            "my_ASYM_DT_STDDEV.c".to_string()
+        )));
+        assert!(source_file_names(&funcs, "my").contains(&(
+            "ta_runtime_stream.c".to_string(),
+            "my_runtime_stream.c".to_string()
+        )));
     }
 }
