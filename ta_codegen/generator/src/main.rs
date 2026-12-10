@@ -225,9 +225,11 @@ fn main() {
             eprintln!("                               - ta_codegen(and .../input) subdirectories should be present");
             eprintln!("                               - setting TA_CODEGEN_ROOT env var has the same effect");
             eprintln!(
-                "  --dependency-root-dir=PATH   Additional project root used only to resolve indicator dependencies"
+                "  --dependency-root-dir=PATH   Dependency root for indicators and C headers"
             );
-            eprintln!("  --symbol-prefix=PREFIX       Symbol prefix for runtime stream entries");
+            eprintln!(
+                "  --symbol-prefix=PREFIX       Prefix generated C symbols and headers"
+            );
             eprintln!("  --table-prefix=PREFIX        Function/table prefix for runtime stream lookup");
             eprintln!("  --only=NAME[,NAME,...]       Filter indicator directories to generate");
             std::process::exit(1);
@@ -846,9 +848,18 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
         // generated indicators). NOT installed. Remove the two headers it
         // superseded so a stale copy cannot satisfy an include.
         let stream_h = server_gen::generate_c_stream_private_header(all_funcs);
-        let stream_path = root.join("src/ta_func").join("ta_func_stream_private.h");
+        let stream_name = ext_cfg
+            .symbol_prefix
+            .as_deref()
+            .map(|prefix| format!("{}_func_stream_private.h", prefix.to_ascii_lowercase()))
+            .unwrap_or_else(|| "ta_func_stream_private.h".to_string());
+        let stream_path = root.join("src/ta_func").join(stream_name);
         write_if_changed(&stream_path, &stream_h).unwrap();
-        println!("  ta_func_stream_private.h -> {}", stream_path.display());
+        println!(
+            "  {} -> {}",
+            stream_path.file_name().unwrap().to_string_lossy(),
+            stream_path.display()
+        );
         for stale in [
             root.join("include").join("ta_func_unguarded.h"),
             root.join("src/ta_func").join("ta_func_private.h"),
@@ -883,6 +894,10 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
                 .table_prefix
                 .clone()
                 .unwrap_or_else(|| "TA".to_string()),
+            api_prefix: ext_cfg
+                .symbol_prefix
+                .as_deref()
+                .map(str::to_ascii_uppercase),
         };
         let rt_stream_c =
             backends::runtime_stream::generate_runtime_stream_c_with_config(all_funcs, &rt_cfg);
@@ -899,7 +914,9 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
         // Take over gen_code's two remaining C-side scalar generators:
         //   - the FuncUnstId enum (GENCODE SECTION 1) in the public header ta_defs.h
         //   - the TA_SetRetCodeInfo table in ta_common/ta_retcode.c (from the csv)
-        backends::ta_defs::generate(all_funcs, &enums, &root.join("include/ta_defs.h"));
+        if !(ext_cfg.symbol_prefix.is_some() && ext_cfg.dependency_root_dir.is_some()) {
+            backends::ta_defs::generate(all_funcs, &enums, &root.join("include/ta_defs.h"));
+        }
         backends::retcode::generate(
             &root.join("ta_codegen/generator/templates/c/ta_retcode.c.template"),
             &root.join("src/ta_common/ta_retcode.csv"),
@@ -1027,6 +1044,18 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
             "  (skipping the JSON-RPC servers + C benches — whole-corpus files, \
              need a full generate without --func)"
         );
+    }
+
+    if backends_to_run.contains(&"c") {
+        if let Some(prefix) = ext_cfg.symbol_prefix.as_deref() {
+            backends::c_prefix::generate_prefixed_c_headers(
+                &root,
+                all_funcs,
+                prefix,
+                ext_cfg.dependency_root_dir.is_some(),
+            )
+            .unwrap_or_else(|e| panic!("generating prefixed C headers: {e}"));
+        }
     }
 }
 

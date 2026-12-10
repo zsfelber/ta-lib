@@ -6,6 +6,7 @@ use std::fmt::Write;
 pub struct RuntimeStreamConfig {
     pub symbol_prefix: String,
     pub table_prefix: String,
+    pub api_prefix: Option<String>,
 }
 
 impl Default for RuntimeStreamConfig {
@@ -13,6 +14,7 @@ impl Default for RuntimeStreamConfig {
         Self {
             symbol_prefix: "rt_stream".to_string(),
             table_prefix: "TA".to_string(),
+            api_prefix: None,
         }
     }
 }
@@ -202,9 +204,10 @@ pub fn generate_runtime_stream_c_with_config<'a>(
     }
 
     let entries_var = format!("g_{}_rt_stream_entries", tbl_base.to_lowercase());
-    let count_fn = format!("{tbl_base}_RuntimeStreamEntryCount");
-    let at_fn = format!("{tbl_base}_RuntimeStreamEntryAt");
-    let find_fn = format!("{tbl_base}_FindRuntimeStreamEntry");
+    let api_base = cfg.api_prefix.as_deref().unwrap_or(tbl_base);
+    let count_fn = format!("{api_base}_RuntimeStreamEntryCount");
+    let at_fn = format!("{api_base}_RuntimeStreamEntryAt");
+    let find_fn = format!("{api_base}_FindRuntimeStreamEntry");
 
     writeln!(
         out,

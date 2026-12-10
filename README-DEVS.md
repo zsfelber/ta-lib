@@ -147,6 +147,12 @@ zsfelber@zsfelber-OptiPlex-3070:~$
 
 
 custom project build cli command:
+With `--symbol-prefix=my`, custom C API symbols use `MY_*` and generated headers
+use `my_*.h`. When `--dependency-root-dir` is also set, these headers include the
+corresponding TA-Lib headers (for example, `my_defs.h` includes `ta_defs.h`).
+Configure the custom CMake project with
+`-DTA_CODEGEN_DEPENDENCY_ROOT_DIR=$HOME/dev/ta-lib` to resolve those includes.
+
 for my custom project
 cd $HOME/dev/ta-lib/ta_codegen/generator
 clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate \

@@ -3333,6 +3333,30 @@ impl crate::streaming::CalleeLookup for RefFuncsLookup<'_> {
     }
 }
 
+/// Render this project's function declarations for a prefixed overlay.
+/// The dependency's `ta_func.h` supplies all shared declarations and types.
+pub fn render_prefixed_func_header(funcs: &[FuncDef], prefix: &str) -> String {
+    let guard = super::c_prefix::render_prefixed_guard(prefix, "func");
+    let mut out = format!(
+        "#ifndef {guard}\n#define {guard}\n\n#include \"ta_func.h\"\n\n#ifdef __cplusplus\nextern \"C\" {{\n#endif\n\n"
+    );
+    let mut sorted: Vec<&FuncDef> = funcs.iter().collect();
+    sorted.sort_by(|a, b| a.name.cmp(&b.name));
+    let lookup = RefFuncsLookup(&sorted);
+    for &func in &sorted {
+        let mut block = String::new();
+        emit_func_h_block(&mut block, func, &lookup);
+        out.push_str(&super::c_prefix::prefix_local_identifiers(
+            &block,
+            std::slice::from_ref(func),
+            prefix,
+        ));
+    }
+    out.push_str("#ifdef __cplusplus\n}\n#endif\n\n");
+    out.push_str(&format!("#endif /* {guard} */\n"));
+    out
+}
+
 fn emit_func_h_block(o: &mut String, func: &FuncDef, lookup: &dyn crate::streaming::CalleeLookup) {
     let name = &func.name;
     let hint = func.hint.as_deref().unwrap_or(name);
