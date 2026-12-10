@@ -104,6 +104,11 @@ impl Registry {
     /// Build an external registry whose definitions take precedence over a
     /// fallback input tree, typically the shipped TA-Lib corpus.
     pub fn from_dir_with_fallback(base_dir: &Path, fallback_dir: &Path) -> Self {
+        assert!(
+            fallback_dir.is_dir(),
+            "fallback registry directory does not exist: {}",
+            fallback_dir.display()
+        );
         let mut registry = Self::from_dir(base_dir);
         registry.fallback = Some(Box::new(Self::from_dir(fallback_dir)));
         registry

@@ -30,6 +30,7 @@ fn current_external_config() -> ExternalGenerateConfig {
 #[derive(Debug, Default, Clone)]
 pub struct ExternalGenerateConfig {
     pub root_dir: Option<PathBuf>,
+    pub dependency_root_dir: Option<PathBuf>,
     pub symbol_prefix: Option<String>,
     pub table_prefix: Option<String>,
     pub only: HashSet<String>,
@@ -43,6 +44,7 @@ impl ExternalGenerateConfig {
         }
         let mut cfg = Self {
             root_dir: root_dir_arg.map(PathBuf::from),
+            dependency_root_dir: find_arg(args, &["--dependency-root-dir"]).map(PathBuf::from),
             symbol_prefix: find_arg(args, &["--symbol-prefix"]),
             table_prefix: find_arg(args, &["--table-prefix"]),
             only: HashSet::new(),
@@ -76,6 +78,17 @@ impl ExternalGenerateConfig {
             .map(Self::resolve_path)
             .unwrap_or_else(|| root.join("ta_codegen/input"))
     }
+
+    pub fn registry(&self, input_dir: &Path) -> Registry {
+        match self.dependency_root_dir.as_deref() {
+            Some(root) => {
+                let fallback_input = Self::resolve_path(root).join("ta_codegen/input");
+                Registry::from_dir_with_fallback(input_dir, &fallback_input)
+            }
+            None => Registry::from_dir(input_dir),
+        }
+    }
+
     pub fn runtime_stream_path(&self, _root: &Path, out_base: &Path) -> PathBuf {
         out_base.join("ta_runtime_stream.c")
     }
@@ -211,6 +224,9 @@ fn main() {
             eprintln!("  --root-dir=PATH              Root directory for the code generation, default: repo root");
             eprintln!("                               - ta_codegen(and .../input) subdirectories should be present");
             eprintln!("                               - setting TA_CODEGEN_ROOT env var has the same effect");
+            eprintln!(
+                "  --dependency-root-dir=PATH   Additional project root used only to resolve indicator dependencies"
+            );
             eprintln!("  --symbol-prefix=PREFIX       Symbol prefix for runtime stream entries");
             eprintln!("  --table-prefix=PREFIX        Function/table prefix for runtime stream lookup");
             eprintln!("  --only=NAME[,NAME,...]       Filter indicator directories to generate");
@@ -351,8 +367,10 @@ fn format(func_filter: Option<&str>, check_only: bool) -> i32 {
 /// yet. Exit code 1 when any declared function is no longer streamable.
 fn stream_census(seed_yaml: bool) -> i32 {
     let root = repo_root();
+    let ext_cfg = current_external_config();
+    let base = root.join("ta_codegen/input");
     let funcs = load_func_defs(None, &root);
-    let lookup = ta_codegen_lib::streaming::FuncsLookup(&funcs);
+    let lookup = ext_cfg.registry(&base);
     let mut derived_t1 = 0usize;
     let mut derived_t2 = 0usize;
     let mut derived_t3 = 0usize;
@@ -523,7 +541,7 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     }
 
     // Load indicator registry for cross-call resolution
-    let registry = Registry::from_dir(&base);
+    let registry = ext_cfg.registry(&base);
     backends::go_examples::seed(&root);
 
     // Load helper registry for expression inlining
