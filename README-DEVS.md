@@ -156,6 +156,23 @@ clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- gene
   --symbol-prefix=my \
   --table-prefix=MY
 
+   Compiling ta-codegen v0.1.0 (/home/zsfelber/dev/ta-lib/ta_codegen/generator)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.09s
+     Running `target/debug/ta_codegen generate --backend=c --root-dir=/home/zsfelber/dev/mt_signals_research/cpp-data-layer/ta_root --dependency-root-dir=/home/zsfelber/dev/ta-lib --symbol-prefix=my --table-prefix=MY`
+Formatted 2 input file(s).
+  ASYM_DT_BBANDS -> /home/zsfelber/dev/mt_signals_research/cpp-data-layer/ta_root/src/ta_func/ta_ASYM_DT_BBANDS.c
+  ASYM_DT_STDDEV -> /home/zsfelber/dev/mt_signals_research/cpp-data-layer/ta_root/src/ta_func/ta_ASYM_DT_STDDEV.c
+  ta_func_list.txt updated (2 functions)
+  ta_func_api.xml updated (2 functions)
+  docs: no /home/zsfelber/dev/mt_signals_research/cpp-data-layer/ta_root/website/src/.vuepress/public/functions/asym_dt_bbands.csv — page gets no chart; run scripts/build.py refdata
+  docs: no /home/zsfelber/dev/mt_signals_research/cpp-data-layer/ta_root/website/src/.vuepress/public/functions/asym_dt_stddev.csv — page gets no chart; run scripts/build.py refdata
+  website/src/functions updated (2 functions)
+  C examples program -> /home/zsfelber/dev/mt_signals_research/cpp-data-layer/ta_root/src/tools/ta_examples/ta_examples.c
+
+thread 'main' (958992) panicked at src/backends/mod.rs:672:54:
+called `Result::unwrap()` on an `Err` value: Os { code: 2, kind: NotFound, message: "No such file or directory" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
 
 
 custom project validation cli command:
