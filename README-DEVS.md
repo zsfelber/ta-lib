@@ -154,3 +154,20 @@ clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- gene
   --root-dir=$HOME/dev/mt_signals_research/cpp-data-layer/ta_root \
   --symbol-prefix=my \
   --table-prefix=MY
+
+
+
+custom project validation cli command:
+
+clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- stream-census   --backend=c   --root-dir=$HOME/dev/mt_signals_research/cpp-data-layer/ta_root   --symbol-prefix=my   --table-prefix=MY
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.09s
+     Running `target/debug/ta_codegen stream-census --backend=c --root-dir=/home/zsfelber/dev/mt_signals_research/cpp-data-layer/ta_root --symbol-prefix=my --table-prefix=MY`
+MISMATCH ASYM_DT_BBANDS declared streaming but: ASYM_DT_BBANDS: YAML declares `streaming: true` but the function is not streamable at stage 1: early success/delegating return path (param-degenerate); needs explicit stream support
+MISMATCH ASYM_DT_STDDEV declared streaming but: ASYM_DT_STDDEV: YAML declares `streaming: true` but the function is not streamable at stage 1: early success/delegating return path (param-degenerate); needs explicit stream support
+
+2 functions: 0 derive T1, 0 derive T2, 0 derive T3, 0 derive T4, 0 derive TC dispatch, 2 declaration mismatch(es)
+
+
+AI task instructions fixing my indicators:
+ #attachment:README-DEVS.md issuing README-DEVS.md "custom project validation cli command" leads to the error dump you find it right after the command in README-DEVS.md.  Fix my source files in cpp-data-layer/ta_root ( #attachment:ta_root ) , the .md+.yaml+.c triplets within asym_dt_... dirs. There are plenty of correct examples in ta-lib/ta_codegen/input ( #attachment:ta_codegen ) like var,ma,stddev,bbands etc which is generated succesfully (parts of ta-lib 0.8.4 release). My source files in ta_root are intended to be implemented in the same style, and these are detrended deviation+detrended bands indicators.  Do not change my code significantly, it should be quite a minor tweak, I applied the coding style of ta-lib/ta_codegen closely and the general mathematical logic is very efficient this way. The validation error is coming from streaming.rs ( #attachment:streaming.rs ).
