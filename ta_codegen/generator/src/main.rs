@@ -602,7 +602,9 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
     }
 
 
-    let check_full_corpus = true;
+    // Custom roots keep the shipped enum ABI but only own their local function
+    // definitions, so the shipped corpus-coverage invariant does not apply.
+    let check_full_corpus = root.join("ta_codegen/generator/Cargo.toml").is_file();
     if let Err(errors) = ta_codegen_lib::stability::validate_unstable_reads(
         &all_defs,
         &helper_registry,
@@ -1127,6 +1129,7 @@ fn generate_servers(func_filter: Option<&str>, backend_filter: Option<&str>) {
     };
 
     let out_base = root.join("ta_codegen/output");
+    let registry = current_external_config().registry(&root.join("ta_codegen/input"));
 
     // enums.yaml is the source of truth for FuncUnstId; pass it so the Java and
     // Rust servers emit their FuncUnstId enum / id map from it instead of a
@@ -1150,7 +1153,7 @@ fn generate_servers(func_filter: Option<&str>, backend_filter: Option<&str>) {
 
     for backend in &backends_to_run {
         match backends::get(backend) {
-            Some(b) => b.generate_server(&funcs, &enums, &out_base),
+            Some(b) => b.generate_server(&funcs, &enums, &out_base, &registry),
             // Hard error: a typo'd --backend must not read as "generated nothing, fine".
             None => {
                 eprintln!(

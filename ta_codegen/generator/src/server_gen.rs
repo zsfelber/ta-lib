@@ -335,7 +335,11 @@ pub fn generate_c_stream_private_header(funcs: &[FuncDef]) -> String {
 /// The generated file #includes the generated ta_*.c files and provides
 /// a `main()` loop that reads JSON-RPC from stdin.
 #[allow(clippy::implicit_hasher)]
-pub fn generate_c_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> String {
+pub fn generate_c_server(
+    funcs: &[FuncDef],
+    enums: &HashMap<String, EnumDef>,
+    lookup: &dyn crate::streaming::CalleeLookup,
+) -> String {
     // Resolve `PRAGMA TA_ALT` for this language before anything reads a body.
     let resolved = crate::ir::resolve_all(funcs, crate::ir::Lang::C);
     let funcs: &[FuncDef] = &resolved;
@@ -398,7 +402,7 @@ pub fn generate_c_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) ->
     // `#pragma STDC FP_CONTRACT OFF` must not alter indicator contraction.
     // Absent under TA_REF_SERVE, where ta_ref/ta_ref_serve.c includes it.
     s.push_str("#ifndef TA_REF_SERVE\n#include \"fuzz_data.h\"\n#endif\n\n");
-    s.push_str(&crate::stream_verify_gen::c::generate_c_stream_verify(funcs, enums));
+    s.push_str(&crate::stream_verify_gen::c::generate_c_stream_verify(funcs, enums, lookup));
 
     // Ride-along: batch-vs-stream on whatever inputs the caller sent.
     s.push_str(&crate::ride_gen::c::generate_c_ridealong(funcs));

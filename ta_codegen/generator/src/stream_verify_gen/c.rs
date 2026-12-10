@@ -89,12 +89,11 @@ fn emit_sv_batch_fail_tail(s: &mut String, candle: bool) {
 fn emit_sv_period_bank_input(
     s: &mut String,
     func: &FuncDef,
-    funcs: &[FuncDef],
+    lookup: &dyn crate::streaming::CalleeLookup,
     input_arrays: &[&str],
 ) {
-    let lookup = crate::streaming::FuncsLookup(funcs);
     let Ok(crate::streaming::StreamPlan::PeriodBank(pb)) =
-        crate::streaming::validate_streamable(func, &lookup)
+        crate::streaming::validate_streamable(func, lookup)
     else {
         return;
     };
@@ -403,11 +402,11 @@ fn sv_model_ptrs(
 /// Pointer roles for one streaming function, keyed by field name.
 fn sv_ptr_roles(
     func: &FuncDef,
-    funcs: &[FuncDef],
+    lookup: &dyn crate::streaming::CalleeLookup,
 ) -> (BTreeMap<String, SvPtr>, BTreeSet<String>) {
-    use crate::streaming::{FuncsLookup, StreamPlan};
+    use crate::streaming::StreamPlan;
     let resolved = func.resolved_for(crate::ir::Lang::C);
-    let plan = crate::streaming::validate_streamable(&resolved, &FuncsLookup(funcs))
+    let plan = crate::streaming::validate_streamable(&resolved, lookup)
         .unwrap_or_else(|e| panic!("streaming gate: {e}"));
     let mut roles: BTreeMap<String, SvPtr> = BTreeMap::new();
     let mut phases: BTreeSet<String> = BTreeSet::new();
@@ -491,15 +490,18 @@ fn sv_ne(lhs: &str, rhs: &str, is_int: bool) -> String {
 
 /// Build the comparator for one streaming function.
 #[allow(clippy::too_many_lines)]
-fn sv_comparator(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> SvComparator {
+fn sv_comparator(
+    func: &FuncDef,
+    enums: &HashMap<String, EnumDef>,
+    lookup: &dyn crate::streaming::CalleeLookup,
+) -> SvComparator {
     use crate::backends::c::render_c_switch_label;
     use crate::backends::c_stream;
-    use crate::streaming::FuncsLookup;
 
     let name = &func.name;
-    let text = c_stream::state_struct_text(func, &FuncsLookup(funcs));
+    let text = c_stream::state_struct_text(func, lookup);
     let decls = sv_parse_state_struct(name, &text);
-    let (roles, phases) = sv_ptr_roles(func, funcs);
+    let (roles, phases) = sv_ptr_roles(func, lookup);
     // `cur_` is the last step's value on one handle and the opener's fill on
     // the other.
     let step_cur = crate::backends::c::batch_renders_vmath_map(func);
@@ -657,10 +659,11 @@ fn sv_comparator(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, Enum
 fn generate_c_state_eq(
     funcs: &[FuncDef],
     enums: &HashMap<String, EnumDef>,
+    lookup: &dyn crate::streaming::CalleeLookup,
 ) -> (String, BTreeSet<String>) {
     let mut comps: BTreeMap<String, SvComparator> = BTreeMap::new();
     for f in funcs.iter().filter(|f| f.streaming) {
-        comps.insert(f.name.clone(), sv_comparator(f, funcs, enums));
+        comps.insert(f.name.clone(), sv_comparator(f, enums, lookup));
     }
     let mut have: BTreeSet<String> = comps.keys().cloned().collect();
     loop {
@@ -1207,6 +1210,7 @@ fn emit_sv_state_report(s: &mut String, steq: bool) {
 pub(crate) fn generate_c_stream_verify(
     funcs: &[FuncDef],
     enums: &HashMap<String, EnumDef>,
+    lookup: &dyn crate::streaming::CalleeLookup,
 ) -> String {
     let mut s = String::new();
     s.push_str("/* ---- stream_verify: batch-vs-stream comparison ---- */\n");
@@ -1291,7 +1295,7 @@ pub(crate) fn generate_c_stream_verify(
     s.push_str("                              TA_Globals->candleSettings[i].factor );\n");
     s.push_str("}\n\n");
     // State-equivalence comparators, emitted before the handler that calls them.
-    let (steq_code, steq_have) = generate_c_state_eq(funcs, enums);
+    let (steq_code, steq_have) = generate_c_state_eq(funcs, enums, lookup);
     s.push_str(&steq_code);
     // One out-of-line function per indicator: inlined back into the handler,
     // they become a single function that -flto compiles in one serial partition.
@@ -1364,7 +1368,7 @@ pub(crate) fn generate_c_stream_verify(
             }
         }
 
-        emit_sv_period_bank_input(&mut s, func, funcs, &input_arrays);
+        emit_sv_period_bank_input(&mut s, func, lookup, &input_arrays);
         emit_sv_dispatch_precheck(&mut s, func, funcs, &input_arrays, n_outs, name);
 
         let candle = func.flags.iter().any(|f| f == "candlestick");
