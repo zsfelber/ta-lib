@@ -26,6 +26,14 @@ fn source_file_names(funcs: &[FuncDef], prefix: &str) -> Vec<(String, String)> {
         [
             "ta_utility.c",
             "ta_utility.h",
+            "ta_abstract.c",
+            "ta_def_ui.c",
+            "ta_def_ui.h",
+            "ta_frame_priv.h",
+            "ta_frame.c",
+            "ta_frame.h",
+            "ta_func_api.c",
+            "ta_group_idx.c",
             "ta_bench_cg.c",
             "ta_bench_stream.c",
             "ta_bench_icount.c",
@@ -80,8 +88,45 @@ fn identifier_map(funcs: &[FuncDef], prefix: &str) -> Vec<(String, String)> {
     names
 }
 
+fn abstract_identifier_map(funcs: &[FuncDef], prefix: &str) -> Vec<(String, String)> {
+    let upper = prefix.to_ascii_uppercase();
+    let mut names = identifier_map(funcs, prefix);
+    for symbol in [
+        "TA_DEF",
+        "TA_INFO",
+        "TA_GroupId",
+        "TA_GroupString",
+        "TA_NB_GROUP_ID",
+        "TA_PerGroupFunc",
+        "TA_PerGroupFuncDef",
+        "TA_PerGroupSize",
+        "TA_TotalNbFunction",
+        "TA_",
+    ] {
+        names.push((
+            symbol.to_string(),
+            symbol.replacen("TA_", &format!("{upper}_"), 1),
+        ));
+    }
+    for symbol in [
+        "ADD_TO_TABLE",
+        "DEF_FUNCTION_ATTRIBUTES",
+        "DEF_FUNCTION",
+        "DEF_MATH_UNARY_OPERATOR",
+        "DEF_MATH_BINARY_OPERATOR",
+        "SIZE_GROUP",
+    ] {
+        names.push((symbol.to_string(), format!("{upper}_{symbol}")));
+    }
+    names
+}
+
 pub fn prefix_local_identifiers(text: &str, funcs: &[FuncDef], prefix: &str) -> String {
     replace_c_identifiers(text, &identifier_map(funcs, prefix))
+}
+
+fn prefix_abstract_identifiers(text: &str, funcs: &[FuncDef], prefix: &str) -> String {
+    replace_c_identifiers(text, &abstract_identifier_map(funcs, prefix))
 }
 
 fn replace_c_identifiers(text: &str, replacements: &[(String, String)]) -> String {
@@ -224,6 +269,7 @@ pub fn rewrite_generated_c_tree(root: &Path, funcs: &[FuncDef], prefix: &str) ->
     collect_c_headers(&root.join("ta_codegen/output/c/tools"), &mut files)?;
 
     let names = identifier_map(funcs, prefix);
+    let abstract_dir = root.join("src/ta_abstract");
     let source_names = source_file_names(funcs, prefix);
     let includes = HEADER_SUFFIXES
         .iter()
@@ -237,7 +283,11 @@ pub fn rewrite_generated_c_tree(root: &Path, funcs: &[FuncDef], prefix: &str) ->
 
     for path in files {
         let original = std::fs::read_to_string(&path)?;
-        let mut rewritten = replace_c_identifiers(&original, &names);
+        let mut rewritten = if path.starts_with(&abstract_dir) {
+            prefix_abstract_identifiers(&original, funcs, prefix)
+        } else {
+            replace_c_identifiers(&original, &names)
+        };
         for (from, to) in &includes {
             rewritten = rewritten.replace(from, to);
         }
@@ -256,20 +306,21 @@ pub fn rewrite_generated_c_tree(root: &Path, funcs: &[FuncDef], prefix: &str) ->
 }
 
 fn rename_generated_source_files(root: &Path, funcs: &[FuncDef], prefix: &str) -> io::Result<()> {
-    let source_dir = root.join("src/ta_func");
-    let tools_dir = root.join("ta_codegen/output/c/tools");
+    let dirs = [
+        root.join("src/ta_func"),
+        root.join("src/ta_abstract"),
+        root.join("src/ta_abstract/frames"),
+        root.join("ta_codegen/output/c/tools"),
+    ];
     for (from, to) in source_file_names(funcs, prefix) {
-        let source = source_dir.join(&from);
-        let source = if source.exists() {
-            source
-        } else {
-            tools_dir.join(&from)
-        };
-        let Some(dir) = source.parent() else {
+        let Some(source) = dirs.iter().map(|dir| dir.join(&from)).find(|p| p.exists()) else {
             continue;
         };
+        let dir = source
+            .parent()
+            .expect("generated source has a parent directory");
         let destination = dir.join(&to);
-        if source == destination || !source.exists() {
+        if source == destination {
             continue;
         }
         // Keep an existing prefixed helper, which may contain project changes.
@@ -427,8 +478,9 @@ pub fn generate_prefixed_c_headers(
 #[cfg(test)]
 mod tests {
     use super::{
-        copy_dependency_utility, prefix_local_identifiers, render_prefixed_guard,
-        render_prefixed_include, source_file_names,
+        copy_dependency_utility, prefix_abstract_identifiers, prefix_local_identifiers,
+        render_prefixed_guard, render_prefixed_include, rewrite_generated_c_tree,
+        source_file_names,
     };
     use crate::ir::{FuncDef, Input, ParamType};
 
@@ -476,6 +528,76 @@ mod tests {
             "ta_runtime_stream.c".to_string(),
             "my_runtime_stream.c".to_string()
         )));
+        assert!(source_file_names(&funcs, "my")
+            .contains(&("ta_abstract.c".to_string(), "my_abstract.c".to_string())));
+        assert!(source_file_names(&funcs, "my")
+            .contains(&("ta_def_ui.h".to_string(), "my_def_ui.h".to_string())));
+        assert_eq!(
+            prefix_abstract_identifiers("TA_DEF_TableA; ADD_TO_TABLE(FUNC);", &funcs, "my"),
+            "MY_DEF_TableA; MY_ADD_TO_TABLE(FUNC);"
+        );
+        assert_eq!(
+            prefix_abstract_identifiers(
+                "#define DEF_FUNCTION(name) TA_INFO_##name; TA_##name##_Inputs; TA_DEF_##name\n\
+                 DEF_FUNCTION(FUNC); ADD_TO_TABLE(FUNC);",
+                &funcs,
+                "my"
+            ),
+            "#define MY_DEF_FUNCTION(name) MY_INFO_##name; MY_##name##_Inputs; MY_DEF_##name\n\
+             MY_DEF_FUNCTION(FUNC); MY_ADD_TO_TABLE(FUNC);"
+        );
+        assert_eq!(
+            prefix_abstract_identifiers(
+                "TA_GroupId group; TA_GroupString; TA_PerGroupFuncDef; SIZE_GROUP_0",
+                &funcs,
+                "my"
+            ),
+            "MY_GroupId group; MY_GroupString; MY_PerGroupFuncDef; MY_SIZE_GROUP_0"
+        );
+        assert_eq!(
+            prefix_local_identifiers("TA_##SET", &funcs, "my"),
+            "TA_##SET"
+        );
+    }
+
+    #[test]
+    fn scopes_abstract_macro_prefixing_away_from_dependency_helpers() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let temp = std::env::temp_dir().join(format!(
+            "ta-codegen-prefix-abstract-{}-{unique}",
+            std::process::id()
+        ));
+        let abstract_dir = temp.join("src/ta_abstract");
+        let func_dir = temp.join("src/ta_func");
+        std::fs::create_dir_all(&abstract_dir).unwrap();
+        std::fs::create_dir_all(&func_dir).unwrap();
+        let abstract_header = abstract_dir.join("prefix_test.h");
+        let utility_header = func_dir.join("my_utility.h");
+        std::fs::write(
+            &abstract_header,
+            "#define DEF_FUNCTION(name) TA_##name; TA_DEF_##name\n",
+        )
+        .unwrap();
+        std::fs::write(
+            &utility_header,
+            "#define TA_CANDLERANGETYPE(SET) TA_##SET\n",
+        )
+        .unwrap();
+
+        rewrite_generated_c_tree(&temp, &[func("ASYM_DT_STDDEV")], "my").unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(abstract_header).unwrap(),
+            "#define MY_DEF_FUNCTION(name) MY_##name; MY_DEF_##name\n"
+        );
+        assert_eq!(
+            std::fs::read_to_string(utility_header).unwrap(),
+            "#define TA_CANDLERANGETYPE(SET) TA_##SET\n"
+        );
+        std::fs::remove_dir_all(temp).unwrap();
     }
 
     #[test]
