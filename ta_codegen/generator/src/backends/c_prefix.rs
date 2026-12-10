@@ -272,6 +272,11 @@ fn rename_generated_source_files(root: &Path, funcs: &[FuncDef], prefix: &str) -
         if source == destination || !source.exists() {
             continue;
         }
+        // Keep an existing prefixed helper, which may contain project changes.
+        if matches!(from.as_str(), "ta_utility.c" | "ta_utility.h") && destination.exists() {
+            std::fs::remove_file(&source)?;
+            continue;
+        }
         if from == "ta_runtime_stream.c" && destination.exists() {
             std::fs::remove_file(&source)?;
             continue;
@@ -310,6 +315,22 @@ pub fn remove_dependency_headers(root: &Path) -> io::Result<()> {
         if path.exists() {
             std::fs::remove_file(path)?;
         }
+    }
+    Ok(())
+}
+
+fn copy_dependency_utility(root: &Path, dependency_root: &Path) -> io::Result<()> {
+    let output_dir = root.join("src/ta_func");
+    std::fs::create_dir_all(&output_dir)?;
+    let dependency_dir = dependency_root.join("src/ta_func");
+    for name in ["ta_utility.c", "ta_utility.h"] {
+        let prefixed = output_dir.join(name.replacen("ta_", "my_", 1));
+        let output = output_dir.join(name);
+        if output.exists() || prefixed.exists() {
+            continue;
+        }
+        let contents = std::fs::read(dependency_dir.join(name))?;
+        crate::emit::write_if_changed(&output, contents)?;
     }
     Ok(())
 }
@@ -374,14 +395,17 @@ pub fn generate_prefixed_c_headers(
     root: &Path,
     funcs: &[FuncDef],
     prefix: &str,
-    has_dependency_root: bool,
+    dependency_root: Option<&Path>,
 ) -> io::Result<()> {
+    if let Some(dependency_root) = dependency_root {
+        copy_dependency_utility(root, dependency_root)?;
+    }
     write_dependency_overlays(root, funcs, prefix)?;
     rewrite_generated_c_tree(root, funcs, prefix)?;
     rewrite_custom_cmake(root, funcs, prefix)?;
     rewrite_custom_makefile(root, funcs, prefix)?;
     rename_generated_source_files(root, funcs, prefix)?;
-    if has_dependency_root {
+    if dependency_root.is_some() {
         let private_header = root.join("src/ta_func").join(format!(
             "{}_func_stream_private.h",
             prefix.to_ascii_lowercase()
@@ -394,7 +418,7 @@ pub fn generate_prefixed_c_headers(
     if stale_stream_header.exists() {
         std::fs::remove_file(stale_stream_header)?;
     }
-    if has_dependency_root {
+    if dependency_root.is_some() {
         remove_dependency_headers(root)?;
     }
     Ok(())
@@ -403,7 +427,8 @@ pub fn generate_prefixed_c_headers(
 #[cfg(test)]
 mod tests {
     use super::{
-        prefix_local_identifiers, render_prefixed_guard, render_prefixed_include, source_file_names,
+        copy_dependency_utility, prefix_local_identifiers, render_prefixed_guard,
+        render_prefixed_include, source_file_names,
     };
     use crate::ir::{FuncDef, Input, ParamType};
 
@@ -451,5 +476,63 @@ mod tests {
             "ta_runtime_stream.c".to_string(),
             "my_runtime_stream.c".to_string()
         )));
+    }
+
+    #[test]
+    fn copies_missing_utility_sources_from_the_dependency_root() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let temp = std::env::temp_dir().join(format!(
+            "ta-codegen-prefix-utility-{}-{unique}",
+            std::process::id()
+        ));
+        let dependency_dir = temp.join("dependency/src/ta_func");
+        let project_dir = temp.join("project/src/ta_func");
+        std::fs::create_dir_all(&dependency_dir).unwrap();
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::write(dependency_dir.join("ta_utility.c"), "dependency source").unwrap();
+        std::fs::write(dependency_dir.join("ta_utility.h"), "dependency header").unwrap();
+
+        copy_dependency_utility(&temp.join("project"), &temp.join("dependency")).unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("ta_utility.c")).unwrap(),
+            "dependency source"
+        );
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("ta_utility.h")).unwrap(),
+            "dependency header"
+        );
+        std::fs::remove_dir_all(temp).unwrap();
+    }
+
+    #[test]
+    fn preserves_an_existing_prefixed_utility_header() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let temp = std::env::temp_dir().join(format!(
+            "ta-codegen-prefix-utility-existing-{}-{unique}",
+            std::process::id()
+        ));
+        let dependency_dir = temp.join("dependency/src/ta_func");
+        let project_dir = temp.join("project/src/ta_func");
+        std::fs::create_dir_all(&dependency_dir).unwrap();
+        std::fs::create_dir_all(&project_dir).unwrap();
+        std::fs::write(dependency_dir.join("ta_utility.c"), "dependency source").unwrap();
+        std::fs::write(dependency_dir.join("ta_utility.h"), "dependency header").unwrap();
+        std::fs::write(project_dir.join("my_utility.h"), "project header").unwrap();
+
+        copy_dependency_utility(&temp.join("project"), &temp.join("dependency")).unwrap();
+
+        assert_eq!(
+            std::fs::read_to_string(project_dir.join("my_utility.h")).unwrap(),
+            "project header"
+        );
+        assert!(!project_dir.join("ta_utility.h").exists());
+        std::fs::remove_dir_all(temp).unwrap();
     }
 }

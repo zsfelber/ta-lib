@@ -1057,11 +1057,15 @@ fn generate(func_filter: Option<&str>, backend_filter: Option<&str>) {
 
     if backends_to_run.contains(&"c") {
         if let Some(prefix) = ext_cfg.symbol_prefix.as_deref() {
+            let dependency_root = ext_cfg
+                .dependency_root_dir
+                .as_deref()
+                .map(ExternalGenerateConfig::resolve_path);
             backends::c_prefix::generate_prefixed_c_headers(
                 &root,
                 all_funcs,
                 prefix,
-                ext_cfg.dependency_root_dir.is_some(),
+                dependency_root.as_deref(),
             )
             .unwrap_or_else(|e| panic!("generating prefixed C headers: {e}"));
         }
