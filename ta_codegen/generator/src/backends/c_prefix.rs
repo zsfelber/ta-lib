@@ -92,6 +92,38 @@ fn abstract_identifier_map(funcs: &[FuncDef], prefix: &str) -> Vec<(String, Stri
     let upper = prefix.to_ascii_uppercase();
     let mut names = identifier_map(funcs, prefix);
     for symbol in [
+        "TA_GroupTableAlloc",
+        "TA_GroupTableFree",
+        "TA_ForEachFunc",
+        "TA_FuncTableAlloc",
+        "TA_FuncTableFree",
+        "TA_GetFuncHandle",
+        "TA_GetFuncInfo",
+        "TA_GetFuncAttributes",
+        "TA_GetInputParameterInfo",
+        "TA_GetOptInputParameterInfo",
+        "TA_GetOutputParameterInfo",
+        "TA_ParamHolderAlloc",
+        "TA_ParamHolderFree",
+        "TA_SetInputParamIntegerPtr",
+        "TA_SetInputParamRealPtr",
+        "TA_SetInputParamPricePtr",
+        "TA_SetOptInputParamInteger",
+        "TA_SetOptInputParamReal",
+        "TA_SetOutputParamIntegerPtr",
+        "TA_SetOutputParamRealPtr",
+        "TA_GetLookback",
+        "TA_GetDisplayShift",
+        "TA_CallFunc",
+        "TA_FunctionDescriptionXML",
+        "TA_StrCmpNoCase",
+    ] {
+        names.push((
+            symbol.to_string(),
+            symbol.replacen("TA_", &format!("{upper}_"), 1),
+        ));
+    }
+    for symbol in [
         "TA_DEF",
         "TA_INFO",
         "TA_GroupId",
@@ -119,6 +151,42 @@ fn abstract_identifier_map(funcs: &[FuncDef], prefix: &str) -> Vec<(String, Stri
         names.push((symbol.to_string(), format!("{upper}_{symbol}")));
     }
     names
+}
+
+fn prefixed_abstract_api(prefix: &str) -> String {
+    let upper = prefix.to_ascii_uppercase();
+    format!(
+        "#ifdef __cplusplus\n\
+         extern \"C\" {{\n\
+         #endif\n\
+         TA_LIB_API TA_RetCode {upper}_GroupTableAlloc(TA_StringTable **table);\n\
+         TA_LIB_API TA_RetCode {upper}_GroupTableFree(TA_StringTable *table);\n\
+         TA_LIB_API TA_RetCode {upper}_ForEachFunc(TA_CallForEachFunc functionToCall, void *opaqueData);\n\
+         TA_LIB_API TA_RetCode {upper}_FuncTableAlloc(const char *group, TA_StringTable **table);\n\
+         TA_LIB_API TA_RetCode {upper}_FuncTableFree(TA_StringTable *table);\n\
+         TA_LIB_API TA_RetCode {upper}_GetFuncHandle(const char *name, const TA_FuncHandle **handle);\n\
+         TA_LIB_API TA_RetCode {upper}_GetFuncInfo(const TA_FuncHandle *handle, const TA_FuncInfo **funcInfo);\n\
+         TA_LIB_API TA_RetCode {upper}_GetFuncAttributes(const TA_FuncHandle *handle, const char **json);\n\
+         TA_LIB_API TA_RetCode {upper}_GetInputParameterInfo(const TA_FuncHandle *handle, unsigned int paramIndex, const TA_InputParameterInfo **info);\n\
+         TA_LIB_API TA_RetCode {upper}_GetOptInputParameterInfo(const TA_FuncHandle *handle, unsigned int paramIndex, const TA_OptInputParameterInfo **info);\n\
+         TA_LIB_API TA_RetCode {upper}_GetOutputParameterInfo(const TA_FuncHandle *handle, unsigned int paramIndex, const TA_OutputParameterInfo **info);\n\
+         TA_LIB_API TA_RetCode {upper}_ParamHolderAlloc(const TA_FuncHandle *handle, TA_ParamHolder **allocatedParams);\n\
+         TA_LIB_API TA_RetCode {upper}_ParamHolderFree(TA_ParamHolder *params);\n\
+         TA_LIB_API TA_RetCode {upper}_SetInputParamIntegerPtr(TA_ParamHolder *params, unsigned int paramIndex, const TA_Integer *value);\n\
+         TA_LIB_API TA_RetCode {upper}_SetInputParamRealPtr(TA_ParamHolder *params, unsigned int paramIndex, const TA_Real *value);\n\
+         TA_LIB_API TA_RetCode {upper}_SetInputParamPricePtr(TA_ParamHolder *params, unsigned int paramIndex, const TA_Real *open, const TA_Real *high, const TA_Real *low, const TA_Real *close, const TA_Real *volume, const TA_Real *openInterest);\n\
+         TA_LIB_API TA_RetCode {upper}_SetOptInputParamInteger(TA_ParamHolder *params, unsigned int paramIndex, TA_Integer optInValue);\n\
+         TA_LIB_API TA_RetCode {upper}_SetOptInputParamReal(TA_ParamHolder *params, unsigned int paramIndex, TA_Real optInValue);\n\
+         TA_LIB_API TA_RetCode {upper}_SetOutputParamIntegerPtr(TA_ParamHolder *params, unsigned int paramIndex, TA_Integer *out);\n\
+         TA_LIB_API TA_RetCode {upper}_SetOutputParamRealPtr(TA_ParamHolder *params, unsigned int paramIndex, TA_Real *out);\n\
+         TA_LIB_API TA_RetCode {upper}_GetLookback(const TA_ParamHolder *params, TA_Integer *lookback);\n\
+         TA_LIB_API TA_RetCode {upper}_GetDisplayShift(const TA_ParamHolder *params, unsigned int outputIdx, TA_Integer *displayShift);\n\
+         TA_LIB_API TA_RetCode {upper}_CallFunc(const TA_ParamHolder *params, TA_Integer startIdx, TA_Integer endIdx, TA_Integer *outBegIdx, TA_Integer *outNbElement);\n\
+         TA_LIB_API const char *{upper}_FunctionDescriptionXML(void);\n\
+         #ifdef __cplusplus\n\
+         }}\n\
+         #endif\n"
+    )
 }
 
 pub fn prefix_local_identifiers(text: &str, funcs: &[FuncDef], prefix: &str) -> String {
@@ -237,6 +305,8 @@ pub fn write_dependency_overlays(root: &Path, funcs: &[FuncDef], prefix: &str) -
                 }}\n\
                 #endif\n"
             )
+        } else if *suffix == "abstract" {
+            prefixed_abstract_api(prefix)
         } else {
             String::new()
         };
@@ -485,8 +555,8 @@ pub fn generate_prefixed_c_headers(
 mod tests {
     use super::{
         copy_dependency_utility, prefix_abstract_identifiers, prefix_local_identifiers,
-        render_prefixed_guard, render_prefixed_include, rewrite_generated_c_tree,
-        source_file_names,
+        prefixed_abstract_api, render_prefixed_guard, render_prefixed_include,
+        rewrite_generated_c_tree, source_file_names,
     };
     use crate::ir::{FuncDef, Input, ParamType};
 
@@ -564,6 +634,36 @@ mod tests {
             prefix_local_identifiers("TA_##SET", &funcs, "my"),
             "TA_##SET"
         );
+        assert_eq!(
+            prefix_abstract_identifiers(
+                "TA_GroupTableAlloc(); TA_GroupTableFree(); TA_FuncTableAlloc(); \
+                 TA_FuncTableFree(); TA_ForEachFunc(); \
+                 TA_GetFuncHandle(); TA_GetFuncInfo(); TA_GetFuncAttributes(); \
+                 TA_GetInputParameterInfo(); TA_GetOptInputParameterInfo(); \
+                 TA_GetOutputParameterInfo(); TA_ParamHolderAlloc(); TA_ParamHolderFree(); \
+                 TA_SetInputParamIntegerPtr(); TA_SetInputParamRealPtr(); \
+                 TA_SetInputParamPricePtr(); TA_SetOptInputParamInteger(); \
+                 TA_SetOptInputParamReal(); TA_SetOutputParamIntegerPtr(); \
+                 TA_SetOutputParamRealPtr(); TA_GetLookback(); TA_GetDisplayShift(); \
+                 TA_CallFunc(); TA_FunctionDescriptionXML();",
+                &funcs,
+                "my"
+            ),
+            "MY_GroupTableAlloc(); MY_GroupTableFree(); MY_FuncTableAlloc(); \
+             MY_FuncTableFree(); MY_ForEachFunc(); \
+             MY_GetFuncHandle(); MY_GetFuncInfo(); MY_GetFuncAttributes(); \
+             MY_GetInputParameterInfo(); MY_GetOptInputParameterInfo(); \
+             MY_GetOutputParameterInfo(); MY_ParamHolderAlloc(); MY_ParamHolderFree(); \
+             MY_SetInputParamIntegerPtr(); MY_SetInputParamRealPtr(); \
+             MY_SetInputParamPricePtr(); MY_SetOptInputParamInteger(); \
+             MY_SetOptInputParamReal(); MY_SetOutputParamIntegerPtr(); \
+             MY_SetOutputParamRealPtr(); MY_GetLookback(); MY_GetDisplayShift(); \
+             MY_CallFunc(); MY_FunctionDescriptionXML();"
+        );
+        let public_api = prefixed_abstract_api("my");
+        assert!(public_api.contains("MY_GroupTableAlloc"));
+        assert!(public_api.contains("MY_ForEachFunc"));
+        assert!(public_api.contains("MY_FunctionDescriptionXML"));
     }
 
     #[test]
