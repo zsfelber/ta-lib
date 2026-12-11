@@ -227,9 +227,15 @@ pub fn write_dependency_overlays(root: &Path, funcs: &[FuncDef], prefix: &str) -
         let body = if *suffix == "runtime_stream" {
             let upper = prefix.to_ascii_uppercase();
             format!(
-                "TA_LIB_API const TA_RuntimeStreamEntry *{upper}_FindRuntimeStreamEntry(const char *func_name);\n\
-                 TA_LIB_API size_t {upper}_RuntimeStreamEntryCount(void);\n\
-                 TA_LIB_API const TA_RuntimeStreamEntry *{upper}_RuntimeStreamEntryAt(size_t index);\n"
+                "#ifdef __cplusplus\n\
+                extern \"C\" {{\n\
+                #endif\n\
+                TA_LIB_API const TA_RuntimeStreamEntry *{upper}_FindRuntimeStreamEntry(const char *func_name);\n\
+                TA_LIB_API size_t {upper}_RuntimeStreamEntryCount(void);\n\
+                TA_LIB_API const TA_RuntimeStreamEntry *{upper}_RuntimeStreamEntryAt(size_t index);\n\
+                #ifdef __cplusplus\n\
+                }}\n\
+                #endif\n"
             )
         } else {
             String::new()
