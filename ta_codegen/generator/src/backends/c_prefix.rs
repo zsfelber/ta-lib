@@ -117,6 +117,9 @@ fn abstract_identifier_map(funcs: &[FuncDef], prefix: &str) -> Vec<(String, Stri
         "TA_CallFunc",
         "TA_FunctionDescriptionXML",
         "TA_StrCmpNoCase",
+        "TA_FuncDef",
+        "TA_MA_TypeList",
+        "TA_MA_TypeDataPair",
     ] {
         names.push((
             symbol.to_string(),
@@ -645,7 +648,8 @@ mod tests {
                  TA_SetInputParamPricePtr(); TA_SetOptInputParamInteger(); \
                  TA_SetOptInputParamReal(); TA_SetOutputParamIntegerPtr(); \
                  TA_SetOutputParamRealPtr(); TA_GetLookback(); TA_GetDisplayShift(); \
-                 TA_CallFunc(); TA_FunctionDescriptionXML();",
+                 TA_CallFunc(); TA_FunctionDescriptionXML(); \
+                 TA_FuncDef item; TA_MA_TypeList; TA_MA_TypeDataPair;",
                 &funcs,
                 "my"
             ),
@@ -658,7 +662,8 @@ mod tests {
              MY_SetInputParamPricePtr(); MY_SetOptInputParamInteger(); \
              MY_SetOptInputParamReal(); MY_SetOutputParamIntegerPtr(); \
              MY_SetOutputParamRealPtr(); MY_GetLookback(); MY_GetDisplayShift(); \
-             MY_CallFunc(); MY_FunctionDescriptionXML();"
+             MY_CallFunc(); MY_FunctionDescriptionXML(); \
+             MY_FuncDef item; MY_MA_TypeList; MY_MA_TypeDataPair;"
         );
         let public_api = prefixed_abstract_api("my");
         assert!(public_api.contains("MY_GroupTableAlloc"));
