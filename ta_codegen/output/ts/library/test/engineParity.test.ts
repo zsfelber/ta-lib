@@ -210,6 +210,30 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'APO_EMA', fn: 'apoEma', pos: 'apoEmaPositional', lookback: 'apoEmaLookback', stem: 'apoEma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
+    name: 'APO_SMA', fn: 'apoSma', pos: 'apoSmaPositional', lookback: 'apoSmaLookback', stem: 'apoSma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
     name: 'AROON', fn: 'aroon', pos: 'aroonPositional', lookback: 'aroonLookback', stem: 'aroon', args: (d) => [{ high: d.high, low: d.low }], legs: (d) => [d.high, d.low], outs: ['f', 'f'],
     bufs: ['outAroonDown', 'outAroonUp'], frame: [16, 16],
     params: [
@@ -315,6 +339,19 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'BBANDS_SMA', fn: 'bbandsSma', pos: 'bbandsSmaPositional', lookback: 'bbandsSmaLookback', stem: 'bbandsSma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f', 'f', 'f'],
+    bufs: ['outUpperBand', 'outMiddleBand', 'outLowerBand'], frame: [8, 24],
+    params: [
+      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'nbDevUp', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
+      { key: 'nbDevDn', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT],
+      ['minimums', 2, -3e37, -3e37],
+    ],
+  },
+  {
     name: 'BBW', fn: 'bbw', pos: 'bbwPositional', lookback: 'bbwLookback', stem: 'bbw', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [
@@ -354,6 +391,19 @@ const ROWS: Row[] = [
       ['optInMAType=RMA, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.RMA],
       ['optInMAType=VIDYA', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.VIDYA],
       ['optInMAType=VIDYA, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.VIDYA],
+    ],
+  },
+  {
+    name: 'BBW_SMA', fn: 'bbwSma', pos: 'bbwSmaPositional', lookback: 'bbwSmaLookback', stem: 'bbwSma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'nbDevUp', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
+      { key: 'nbDevDn', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT],
+      ['minimums', 2, -3e37, -3e37],
     ],
   },
   {
@@ -2119,6 +2169,30 @@ const ROWS: Row[] = [
       ['optInMAType=RMA, periods doubled', 24, 52, MAType.RMA],
       ['optInMAType=VIDYA', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT, MAType.VIDYA],
       ['optInMAType=VIDYA, periods doubled', 24, 52, MAType.VIDYA],
+    ],
+  },
+  {
+    name: 'PPO_EMA', fn: 'ppoEma', pos: 'ppoEmaPositional', lookback: 'ppoEmaLookback', stem: 'ppoEma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
+    name: 'PPO_SMA', fn: 'ppoSma', pos: 'ppoSmaPositional', lookback: 'ppoSmaLookback', stem: 'ppoSma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
     ],
   },
   {

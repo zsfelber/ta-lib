@@ -879,7 +879,7 @@ func evalPredicate(p params) string {
 	return string(append(b, "]}"...))
 }
 
-const functionList = `{"functions":["TA_AC","TA_ACCBANDS","TA_ACOS","TA_AD","TA_ADD","TA_ADOSC","TA_ADR","TA_ADX","TA_ADXR","TA_ALLIGATOR","TA_ALMA","TA_AO","TA_APO","TA_AROON","TA_AROONOSC","TA_ASI","TA_ASIN","TA_ATAN","TA_ATR","TA_AVGDEV","TA_AVGPRICE","TA_BBANDS","TA_BBW","TA_BETA","TA_BOP","TA_CCI","TA_CDL2CROWS","TA_CDL3BLACKCROWS","TA_CDL3INSIDE","TA_CDL3LINESTRIKE","TA_CDL3OUTSIDE","TA_CDL3STARSINSOUTH","TA_CDL3WHITESOLDIERS","TA_CDLABANDONEDBABY","TA_CDLADVANCEBLOCK","TA_CDLBELTHOLD","TA_CDLBREAKAWAY","TA_CDLCLOSINGMARUBOZU","TA_CDLCONCEALBABYSWALL","TA_CDLCOUNTERATTACK","TA_CDLDARKCLOUDCOVER","TA_CDLDOJI","TA_CDLDOJISTAR","TA_CDLDRAGONFLYDOJI","TA_CDLENGULFING","TA_CDLEVENINGDOJISTAR","TA_CDLEVENINGSTAR","TA_CDLGAPSIDESIDEWHITE","TA_CDLGRAVESTONEDOJI","TA_CDLHAMMER","TA_CDLHANGINGMAN","TA_CDLHARAMI","TA_CDLHARAMICROSS","TA_CDLHIGHWAVE","TA_CDLHIKKAKE","TA_CDLHIKKAKEMOD","TA_CDLHOMINGPIGEON","TA_CDLIDENTICAL3CROWS","TA_CDLINNECK","TA_CDLINVERTEDHAMMER","TA_CDLKICKING","TA_CDLKICKINGBYLENGTH","TA_CDLLADDERBOTTOM","TA_CDLLONGLEGGEDDOJI","TA_CDLLONGLINE","TA_CDLMARUBOZU","TA_CDLMATCHINGLOW","TA_CDLMATHOLD","TA_CDLMORNINGDOJISTAR","TA_CDLMORNINGSTAR","TA_CDLONNECK","TA_CDLPIERCING","TA_CDLRICKSHAWMAN","TA_CDLRISEFALL3METHODS","TA_CDLSEPARATINGLINES","TA_CDLSHOOTINGSTAR","TA_CDLSHORTLINE","TA_CDLSPINNINGTOP","TA_CDLSTALLEDPATTERN","TA_CDLSTICKSANDWICH","TA_CDLTAKURI","TA_CDLTASUKIGAP","TA_CDLTHRUSTING","TA_CDLTRISTAR","TA_CDLUNIQUE3RIVER","TA_CDLUPSIDEGAP2CROWS","TA_CDLXSIDEGAP3METHODS","TA_CE","TA_CEIL","TA_CG","TA_CHOP","TA_CHOPTR","TA_CKSP","TA_CMF","TA_CMO","TA_CMOU","TA_COPPOCK","TA_CORREL","TA_COS","TA_COSH","TA_CPR","TA_CRSI","TA_CTI","TA_CUMSUM","TA_CVI","TA_DEMA","TA_DIV","TA_DONCHIAN","TA_DOSC","TA_DPO","TA_DX","TA_EFI","TA_EMA","TA_EMV","TA_ER","TA_ERI","TA_EXP","TA_FISHER","TA_FLOOR","TA_FOSC","TA_FRACTAL","TA_FRAMA","TA_GATOR","TA_HA","TA_HMA","TA_HT_DCPERIOD","TA_HT_DCPHASE","TA_HT_PHASOR","TA_HT_SINE","TA_HT_TRENDLINE","TA_HT_TRENDMODE","TA_IBS","TA_ICHIMOKU","TA_IMI","TA_KAMA","TA_KC","TA_KDJ","TA_KST","TA_KSTEXT","TA_KURTOSIS","TA_KVO","TA_LINEARREG","TA_LINEARREG_ANGLE","TA_LINEARREG_INTERCEPT","TA_LINEARREG_SLOPE","TA_LN","TA_LOG10","TA_MA","TA_MACD","TA_MACDEXT","TA_MACDFIX","TA_MACDV","TA_MAENV","TA_MAMA","TA_MARKETFI","TA_MASSI","TA_MAVP","TA_MAX","TA_MAXINDEX","TA_MCGD","TA_MEDIAN","TA_MEDPRICE","TA_MFI","TA_MIDPOINT","TA_MIDPRICE","TA_MIN","TA_MININDEX","TA_MINMAX","TA_MINMAXINDEX","TA_MINUS_DI","TA_MINUS_DM","TA_MOM","TA_MULT","TA_NATR","TA_NVI","TA_OBV","TA_PERCENTB","TA_PERCENTILE","TA_PERCENTRANK","TA_PLUS_DI","TA_PLUS_DM","TA_PPO","TA_PSO","TA_PSY","TA_PVI","TA_PVO","TA_PVT","TA_QSTICK","TA_RMA","TA_ROC","TA_ROCP","TA_ROCR","TA_ROCR100","TA_ROGERSSATCHELL","TA_RSI","TA_RVI","TA_RVIR","TA_RVOL","TA_SAR","TA_SAREXT","TA_SHARPE","TA_SI","TA_SIN","TA_SINH","TA_SKEW","TA_SMA","TA_SMI","TA_SORTINO","TA_SQRT","TA_SQZMOM","TA_SSF","TA_STC","TA_STDDEV","TA_STOCH","TA_STOCHF","TA_STOCHRSI","TA_SUB","TA_SUM","TA_SUPERTREND","TA_SWAK_2PHP","TA_SWAK_BP","TA_SWAK_BUTTER","TA_SWAK_GAUSS","TA_SWAK_HP","TA_T3","TA_TAN","TA_TANH","TA_TEMA","TA_TRANGE","TA_TRIMA","TA_TRIX","TA_TSF","TA_TSI","TA_TYPPRICE","TA_ULCER","TA_ULCER_ROLL","TA_ULTOSC","TA_VAR","TA_VHF","TA_VIDYA","TA_VORTEX","TA_VWAP","TA_VWMA","TA_WAD","TA_WAVETREND","TA_WCLPRICE","TA_WILLR","TA_WMA","TA_ZIGZAG","TA_ZLEMA"]}`
+const functionList = `{"functions":["TA_AC","TA_ACCBANDS","TA_ACOS","TA_AD","TA_ADD","TA_ADOSC","TA_ADR","TA_ADX","TA_ADXR","TA_ALLIGATOR","TA_ALMA","TA_AO","TA_APO","TA_APO_EMA","TA_APO_SMA","TA_AROON","TA_AROONOSC","TA_ASI","TA_ASIN","TA_ATAN","TA_ATR","TA_AVGDEV","TA_AVGPRICE","TA_BBANDS","TA_BBANDS_SMA","TA_BBW","TA_BBW_SMA","TA_BETA","TA_BOP","TA_CCI","TA_CDL2CROWS","TA_CDL3BLACKCROWS","TA_CDL3INSIDE","TA_CDL3LINESTRIKE","TA_CDL3OUTSIDE","TA_CDL3STARSINSOUTH","TA_CDL3WHITESOLDIERS","TA_CDLABANDONEDBABY","TA_CDLADVANCEBLOCK","TA_CDLBELTHOLD","TA_CDLBREAKAWAY","TA_CDLCLOSINGMARUBOZU","TA_CDLCONCEALBABYSWALL","TA_CDLCOUNTERATTACK","TA_CDLDARKCLOUDCOVER","TA_CDLDOJI","TA_CDLDOJISTAR","TA_CDLDRAGONFLYDOJI","TA_CDLENGULFING","TA_CDLEVENINGDOJISTAR","TA_CDLEVENINGSTAR","TA_CDLGAPSIDESIDEWHITE","TA_CDLGRAVESTONEDOJI","TA_CDLHAMMER","TA_CDLHANGINGMAN","TA_CDLHARAMI","TA_CDLHARAMICROSS","TA_CDLHIGHWAVE","TA_CDLHIKKAKE","TA_CDLHIKKAKEMOD","TA_CDLHOMINGPIGEON","TA_CDLIDENTICAL3CROWS","TA_CDLINNECK","TA_CDLINVERTEDHAMMER","TA_CDLKICKING","TA_CDLKICKINGBYLENGTH","TA_CDLLADDERBOTTOM","TA_CDLLONGLEGGEDDOJI","TA_CDLLONGLINE","TA_CDLMARUBOZU","TA_CDLMATCHINGLOW","TA_CDLMATHOLD","TA_CDLMORNINGDOJISTAR","TA_CDLMORNINGSTAR","TA_CDLONNECK","TA_CDLPIERCING","TA_CDLRICKSHAWMAN","TA_CDLRISEFALL3METHODS","TA_CDLSEPARATINGLINES","TA_CDLSHOOTINGSTAR","TA_CDLSHORTLINE","TA_CDLSPINNINGTOP","TA_CDLSTALLEDPATTERN","TA_CDLSTICKSANDWICH","TA_CDLTAKURI","TA_CDLTASUKIGAP","TA_CDLTHRUSTING","TA_CDLTRISTAR","TA_CDLUNIQUE3RIVER","TA_CDLUPSIDEGAP2CROWS","TA_CDLXSIDEGAP3METHODS","TA_CE","TA_CEIL","TA_CG","TA_CHOP","TA_CHOPTR","TA_CKSP","TA_CMF","TA_CMO","TA_CMOU","TA_COPPOCK","TA_CORREL","TA_COS","TA_COSH","TA_CPR","TA_CRSI","TA_CTI","TA_CUMSUM","TA_CVI","TA_DEMA","TA_DIV","TA_DONCHIAN","TA_DOSC","TA_DPO","TA_DX","TA_EFI","TA_EMA","TA_EMV","TA_ER","TA_ERI","TA_EXP","TA_FISHER","TA_FLOOR","TA_FOSC","TA_FRACTAL","TA_FRAMA","TA_GATOR","TA_HA","TA_HMA","TA_HT_DCPERIOD","TA_HT_DCPHASE","TA_HT_PHASOR","TA_HT_SINE","TA_HT_TRENDLINE","TA_HT_TRENDMODE","TA_IBS","TA_ICHIMOKU","TA_IMI","TA_KAMA","TA_KC","TA_KDJ","TA_KST","TA_KSTEXT","TA_KURTOSIS","TA_KVO","TA_LINEARREG","TA_LINEARREG_ANGLE","TA_LINEARREG_INTERCEPT","TA_LINEARREG_SLOPE","TA_LN","TA_LOG10","TA_MA","TA_MACD","TA_MACDEXT","TA_MACDFIX","TA_MACDV","TA_MAENV","TA_MAMA","TA_MARKETFI","TA_MASSI","TA_MAVP","TA_MAX","TA_MAXINDEX","TA_MCGD","TA_MEDIAN","TA_MEDPRICE","TA_MFI","TA_MIDPOINT","TA_MIDPRICE","TA_MIN","TA_MININDEX","TA_MINMAX","TA_MINMAXINDEX","TA_MINUS_DI","TA_MINUS_DM","TA_MOM","TA_MULT","TA_NATR","TA_NVI","TA_OBV","TA_PERCENTB","TA_PERCENTILE","TA_PERCENTRANK","TA_PLUS_DI","TA_PLUS_DM","TA_PPO","TA_PPO_EMA","TA_PPO_SMA","TA_PSO","TA_PSY","TA_PVI","TA_PVO","TA_PVT","TA_QSTICK","TA_RMA","TA_ROC","TA_ROCP","TA_ROCR","TA_ROCR100","TA_ROGERSSATCHELL","TA_RSI","TA_RVI","TA_RVIR","TA_RVOL","TA_SAR","TA_SAREXT","TA_SHARPE","TA_SI","TA_SIN","TA_SINH","TA_SKEW","TA_SMA","TA_SMI","TA_SORTINO","TA_SQRT","TA_SQZMOM","TA_SSF","TA_STC","TA_STDDEV","TA_STOCH","TA_STOCHF","TA_STOCHRSI","TA_SUB","TA_SUM","TA_SUPERTREND","TA_SWAK_2PHP","TA_SWAK_BP","TA_SWAK_BUTTER","TA_SWAK_GAUSS","TA_SWAK_HP","TA_T3","TA_TAN","TA_TANH","TA_TEMA","TA_TRANGE","TA_TRIMA","TA_TRIX","TA_TSF","TA_TSI","TA_TYPPRICE","TA_ULCER","TA_ULCER_ROLL","TA_ULTOSC","TA_VAR","TA_VHF","TA_VIDYA","TA_VORTEX","TA_VWAP","TA_VWMA","TA_WAD","TA_WAVETREND","TA_WCLPRICE","TA_WILLR","TA_WMA","TA_ZIGZAG","TA_ZLEMA"]}`
 
 func (s *server) dispatch(method string, p params) string {
 	switch method {
@@ -959,6 +959,10 @@ func function(method string) func(*server, params) string {
 		return rpcAO
 	case "TA_APO":
 		return rpcAPO
+	case "TA_APO_EMA":
+		return rpcAPO_EMA
+	case "TA_APO_SMA":
+		return rpcAPO_SMA
 	case "TA_AROON":
 		return rpcAROON
 	case "TA_AROONOSC":
@@ -977,8 +981,12 @@ func function(method string) func(*server, params) string {
 		return rpcAVGPRICE
 	case "TA_BBANDS":
 		return rpcBBANDS
+	case "TA_BBANDS_SMA":
+		return rpcBBANDS_SMA
 	case "TA_BBW":
 		return rpcBBW
+	case "TA_BBW_SMA":
+		return rpcBBW_SMA
 	case "TA_BETA":
 		return rpcBETA
 	case "TA_BOP":
@@ -1297,6 +1305,10 @@ func function(method string) func(*server, params) string {
 		return rpcPLUS_DM
 	case "TA_PPO":
 		return rpcPPO
+	case "TA_PPO_EMA":
+		return rpcPPO_EMA
+	case "TA_PPO_SMA":
+		return rpcPPO_SMA
 	case "TA_PSO":
 		return rpcPSO
 	case "TA_PSY":
@@ -1669,6 +1681,42 @@ func rpcAPO(s *server, p params) string {
 	})
 }
 
+func rpcAPO_EMA(s *server, p params) string {
+	optInFastPeriod := p.integer("optInFastPeriod")
+	optInSlowPeriod := p.integer("optInSlowPeriod")
+	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}}, func() (int, error) {
+		return s.core.APO_EMALookback(optInFastPeriod, optInSlowPeriod)
+	}, func(c *call) (talib.OutRange, error) {
+		return s.core.APO_EMA(c.start, c.end, c.in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+	}, func(in [][]float64) error {
+		_, _, err := s.core.APO_EMAOpen(in[0], optInFastPeriod, optInSlowPeriod)
+		return err
+	}, func(in [][]float64, c *call) (talib.OutRange, error) {
+		_, r, err := s.core.APO_EMAOpenAndFill(in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+		return r, err
+	}, func(c *call) string {
+		return rideAPO_EMA(s.core, p, c.end, c.in[0], optInFastPeriod, optInSlowPeriod)
+	})
+}
+
+func rpcAPO_SMA(s *server, p params) string {
+	optInFastPeriod := p.integer("optInFastPeriod")
+	optInSlowPeriod := p.integer("optInSlowPeriod")
+	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}}, func() (int, error) {
+		return s.core.APO_SMALookback(optInFastPeriod, optInSlowPeriod)
+	}, func(c *call) (talib.OutRange, error) {
+		return s.core.APO_SMA(c.start, c.end, c.in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+	}, func(in [][]float64) error {
+		_, _, err := s.core.APO_SMAOpen(in[0], optInFastPeriod, optInSlowPeriod)
+		return err
+	}, func(in [][]float64, c *call) (talib.OutRange, error) {
+		_, r, err := s.core.APO_SMAOpenAndFill(in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+		return r, err
+	}, func(c *call) string {
+		return rideAPO_SMA(s.core, p, c.end, c.in[0], optInFastPeriod, optInSlowPeriod)
+	})
+}
+
 func rpcAROON(s *server, p params) string {
 	optInTimePeriod := p.integer("optInTimePeriod")
 	return s.batch(p, []inSlot{{"inHigh", 1, 1}, {"inLow", 2, 2}}, []outSlot{{"outReal", false}, {"outReal1", false}}, func() (int, error) {
@@ -1823,6 +1871,25 @@ func rpcBBANDS(s *server, p params) string {
 	})
 }
 
+func rpcBBANDS_SMA(s *server, p params) string {
+	optInTimePeriod := p.integer("optInTimePeriod")
+	optInNbDevUp := p.real("optInNbDevUp")
+	optInNbDevDn := p.real("optInNbDevDn")
+	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}, {"outReal1", false}, {"outReal2", false}}, func() (int, error) {
+		return s.core.BBANDS_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	}, func(c *call) (talib.OutRange, error) {
+		return s.core.BBANDS_SMA(c.start, c.end, c.in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn, c.r[0], c.r[1], c.r[2])
+	}, func(in [][]float64) error {
+		_, _, _, _, err := s.core.BBANDS_SMAOpen(in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+		return err
+	}, func(in [][]float64, c *call) (talib.OutRange, error) {
+		_, r, err := s.core.BBANDS_SMAOpenAndFill(in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn, c.r[0], c.r[1], c.r[2])
+		return r, err
+	}, func(c *call) string {
+		return rideBBANDS_SMA(s.core, p, c.end, c.in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	})
+}
+
 func rpcBBW(s *server, p params) string {
 	optInTimePeriod := p.integer("optInTimePeriod")
 	optInNbDevUp := p.real("optInNbDevUp")
@@ -1840,6 +1907,25 @@ func rpcBBW(s *server, p params) string {
 		return r, err
 	}, func(c *call) string {
 		return rideBBW(s.core, p, c.end, c.in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType)
+	})
+}
+
+func rpcBBW_SMA(s *server, p params) string {
+	optInTimePeriod := p.integer("optInTimePeriod")
+	optInNbDevUp := p.real("optInNbDevUp")
+	optInNbDevDn := p.real("optInNbDevDn")
+	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}}, func() (int, error) {
+		return s.core.BBW_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	}, func(c *call) (talib.OutRange, error) {
+		return s.core.BBW_SMA(c.start, c.end, c.in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn, c.r[0])
+	}, func(in [][]float64) error {
+		_, _, err := s.core.BBW_SMAOpen(in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+		return err
+	}, func(in [][]float64, c *call) (talib.OutRange, error) {
+		_, r, err := s.core.BBW_SMAOpenAndFill(in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn, c.r[0])
+		return r, err
+	}, func(c *call) string {
+		return rideBBW_SMA(s.core, p, c.end, c.in[0], optInTimePeriod, optInNbDevUp, optInNbDevDn)
 	})
 }
 
@@ -4557,6 +4643,42 @@ func rpcPPO(s *server, p params) string {
 	})
 }
 
+func rpcPPO_EMA(s *server, p params) string {
+	optInFastPeriod := p.integer("optInFastPeriod")
+	optInSlowPeriod := p.integer("optInSlowPeriod")
+	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}}, func() (int, error) {
+		return s.core.PPO_EMALookback(optInFastPeriod, optInSlowPeriod)
+	}, func(c *call) (talib.OutRange, error) {
+		return s.core.PPO_EMA(c.start, c.end, c.in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+	}, func(in [][]float64) error {
+		_, _, err := s.core.PPO_EMAOpen(in[0], optInFastPeriod, optInSlowPeriod)
+		return err
+	}, func(in [][]float64, c *call) (talib.OutRange, error) {
+		_, r, err := s.core.PPO_EMAOpenAndFill(in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+		return r, err
+	}, func(c *call) string {
+		return ridePPO_EMA(s.core, p, c.end, c.in[0], optInFastPeriod, optInSlowPeriod)
+	})
+}
+
+func rpcPPO_SMA(s *server, p params) string {
+	optInFastPeriod := p.integer("optInFastPeriod")
+	optInSlowPeriod := p.integer("optInSlowPeriod")
+	return s.batch(p, []inSlot{{"inReal", 3, 3}}, []outSlot{{"outReal", false}}, func() (int, error) {
+		return s.core.PPO_SMALookback(optInFastPeriod, optInSlowPeriod)
+	}, func(c *call) (talib.OutRange, error) {
+		return s.core.PPO_SMA(c.start, c.end, c.in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+	}, func(in [][]float64) error {
+		_, _, err := s.core.PPO_SMAOpen(in[0], optInFastPeriod, optInSlowPeriod)
+		return err
+	}, func(in [][]float64, c *call) (talib.OutRange, error) {
+		_, r, err := s.core.PPO_SMAOpenAndFill(in[0], optInFastPeriod, optInSlowPeriod, c.r[0])
+		return r, err
+	}, func(c *call) string {
+		return ridePPO_SMA(s.core, p, c.end, c.in[0], optInFastPeriod, optInSlowPeriod)
+	})
+}
+
 func rpcPSO(s *server, p params) string {
 	optInFastK_Period := p.integer("optInFastK_Period")
 	optInEMAPeriod := p.integer("optInEMAPeriod")
@@ -5866,6 +5988,10 @@ func (s *server) streamVerify(p params) string {
 		return svAO(s, p)
 	case "TA_APO":
 		return svAPO(s, p)
+	case "TA_APO_EMA":
+		return svAPO_EMA(s, p)
+	case "TA_APO_SMA":
+		return svAPO_SMA(s, p)
 	case "TA_AROON":
 		return svAROON(s, p)
 	case "TA_AROONOSC":
@@ -5884,8 +6010,12 @@ func (s *server) streamVerify(p params) string {
 		return svAVGPRICE(s, p)
 	case "TA_BBANDS":
 		return svBBANDS(s, p)
+	case "TA_BBANDS_SMA":
+		return svBBANDS_SMA(s, p)
 	case "TA_BBW":
 		return svBBW(s, p)
+	case "TA_BBW_SMA":
+		return svBBW_SMA(s, p)
 	case "TA_BETA":
 		return svBETA(s, p)
 	case "TA_BOP":
@@ -6204,6 +6334,10 @@ func (s *server) streamVerify(p params) string {
 		return svPLUS_DM(s, p)
 	case "TA_PPO":
 		return svPPO(s, p)
+	case "TA_PPO_EMA":
+		return svPPO_EMA(s, p)
+	case "TA_PPO_SMA":
+		return svPPO_SMA(s, p)
 	case "TA_PSO":
 		return svPSO(s, p)
 	case "TA_PSY":
@@ -11215,6 +11349,702 @@ func svAPO(s *server, p params) string {
 	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
 }
 
+func svAPO_EMA(s *server, p params) string {
+	svShape := p.i32("gen_shape", 0)
+	svSeed := p.i32("gen_seed", 0)
+	svN := min(max(int(p.i32("gen_n", 0)), 2), 256)
+	svK := int(p.i32("unstablePeriod", 0))
+	optInFastPeriod := int(p.i32("optInFastPeriod", 12))
+	optInSlowPeriod := int(p.i32("optInSlowPeriod", 26))
+	fzO, fzH, fzL, fzC, fzV, fzOI := make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN)
+	fuzzGen(svShape, svSeed, svN, fzO, fzH, fzL, fzC, fzV, fzOI)
+	b0 := make([]float64, svN)
+	legs := 0
+	roundMask := 0
+	allOk := true
+	peekAll := true
+	peekReps := 0
+	peekRejects := 0
+	peekRepAll := true
+	fillChecked := 0
+	fillOk := true
+	beg, nb := 0, 0
+	diag := ""
+	rangeChecked := 0
+	rangeOk := true
+	rangeLegs := 0
+	rangeSites := 0
+	valueChecked := 0
+	valueOk := true
+	valueLegs := 0
+	cloneChecked := 0
+	cloneOk := true
+	cloneLegs := 0
+	zsign := int64(0)
+	rounds := 1
+	svEv, svHash := -1, uint64(0)
+	for rd := 0; rd < rounds; rd++ {
+		core := *s.core
+		c2 := &core
+		if c2.SetUnstablePeriod(talib.FuncUnstId(5), svK) != nil {
+			return `{"error":"unstablePeriod out of range"}`
+		}
+		rc := 0
+		br, err := c2.APO_EMA(0, svN-1, fzC, optInFastPeriod, optInSlowPeriod, b0)
+		if err != nil {
+			rc = retCodeOf(err)
+			beg, nb = 0, 0
+		} else {
+			beg, nb = br.BegIdx, br.NBElement
+		}
+		lb, lbErr := c2.APO_EMALookback(optInFastPeriod, optInSlowPeriod)
+		if lbErr != nil {
+			lb = 1 << 30
+		}
+		if rc != 0 || nb == 0 {
+			_, _, oErr := c2.APO_EMAOpen(fzC, optInFastPeriod, optInSlowPeriod)
+			openRejects := oErr != nil
+			return fmt.Sprintf(`{"retCode":%d,"legs":0,"nb":%d,"openRejects":%d,"ok":%d,"peek_ok":1}`, rc, nb, b2i(openRejects), b2i(openRejects))
+		}
+		svEv = int(c2.EMAVariation())
+		svHash = fuzzHashInit()
+		svHash = fuzzHashF64(svHash, b0[:nb])
+		svHash = fuzzHashFin(svHash)
+		fillChecked = 1
+		{
+			f0 := svCanaryF(svN)
+			fh, fr, err := c2.APO_EMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				fillOk = false
+			} else {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 1
+				if fh.OutRange() != br {
+					rangeOk = false
+				}
+				if fr.BegIdx != beg || fr.NBElement != nb {
+					fillOk = false
+				} else {
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f0[i], b0[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f0[i], svCanary) {
+							fillOk = false
+						}
+					}
+				}
+			}
+			if _, _, err := c2.APO_EMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, fzC); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+		}
+		pcs := []int{lb + 1, lb + 13, svN / 2, svN - 1}
+		sort.Ints(pcs)
+		first := -1
+		prevP := -1
+		for _, P := range pcs {
+			if P < lb+1 || P > svN-1 || P == prevP {
+				continue
+			}
+			prevP = P
+			if first < 0 {
+				first = P
+			}
+			st, v0, err := c2.APO_EMAOpen(fzC[:P], optInFastPeriod, optInSlowPeriod)
+			if err != nil {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"openRejectP":%d`, P)
+				}
+				continue
+			}
+			legs++
+			roundMask |= 1 << rd
+			if svXtierNe(v0, b0[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"where":"open"`, P-1)
+				}
+			}
+			va0 := st.Value()
+			valueChecked = 1
+			valueLegs++
+			if svBne(va0, v0) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			for t := P; t < svN; t++ {
+				pk0, pkErr := st.Peek(fzC[t])
+				if pkErr != nil {
+					peekRejects++
+				}
+				if t%7 == 0 {
+					if _, err := st.Peek(fzC[t-1]); err != nil {
+						peekRejects++
+					}
+					rp0, rpErr := st.Peek(fzC[t])
+					if pkErr == nil && rpErr == nil {
+						peekReps++
+						if svBne(rp0, pk0) {
+							peekRepAll = false
+						}
+					} else {
+						peekRejects++
+					}
+				}
+				up0, err := st.Update(fzC[t])
+				if err != nil {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"updateRejected":%d`, t)
+					}
+					break
+				}
+				if pkErr == nil {
+					if svBne(pk0, up0) {
+						peekAll = false
+					}
+				}
+				if _, err := st.Peek(fzC[t-1]); err != nil {
+					peekRejects++
+				}
+				vu0 := st.Value()
+				valueLegs++
+				if svBne(vu0, up0) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svXtierNe(up0, b0[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b0[t-beg]), math.Float64bits(up0))
+					}
+				}
+			}
+			if allOk {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 2
+				if st.OutRange() != br {
+					rangeOk = false
+				}
+				rangeLegs++
+				rangeSites |= 16
+				if st.Advance() != nil {
+					rangeOk = false
+				}
+				if r := st.OutRange(); r.BegIdx != beg || r.NBElement != nb+1 {
+					rangeOk = false
+				}
+			}
+		}
+		if first > 0 {
+			p0 := first
+			f0 := svCanaryF(svN)
+			sa, _, err := c2.APO_EMAOpenAndFill(fzC[:p0], optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				cloneOk = false
+				if diag == "" {
+					diag = `,"copyOpenReject":1`
+				}
+			} else {
+				va0 := sa.Value()
+				valueLegs++
+				if svBne(va0, f0[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				mid := (p0 + svN) / 2
+				forked := true
+				for t := p0; t < mid; t++ {
+					ua0, err := sa.Update(fzC[t])
+					if err != nil {
+						forked = false
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreRejected":%d`, t)
+						}
+						break
+					}
+					if svXtierNe(ua0, b0[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+				}
+				sb := sa.Clone()
+				if sb.Advance() != nil || sb.Advance() != nil {
+					forked = false
+					cloneOk = false
+					if diag == "" {
+						diag = `,"copyAdvanceRejected":1`
+					}
+				}
+				fk0 := make([]float64, svN)
+				if forked {
+					for t := mid; t < svN; t++ {
+						ub0, err := sb.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svXtierNe(ub0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk0[t] = ub0
+						vu0 := sb.Value()
+						valueLegs++
+						if svBne(vu0, ub0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if forked {
+					for t := mid; t < svN; t++ {
+						ua0, err := sa.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svBne(ua0, fk0[t]) || svXtierNe(ua0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						vu0 := sa.Value()
+						valueLegs++
+						if svBne(vu0, ua0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if cloneOk && forked {
+					cloneChecked = 1
+					cloneLegs++
+					rangeChecked = 1
+					rangeLegs++
+					rangeSites |= 8
+					if sa.OutRange() != br {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRangeSrc":1`
+						}
+					}
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRange":1`
+						}
+					}
+				}
+			}
+		}
+		if lb >= 1 && lb < svN {
+			_, _, err := c2.APO_EMAOpen(fzC[:lb], optInFastPeriod, optInSlowPeriod)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryWrongType":1`
+				}
+			}
+			f0 := svCanaryF(svN)
+			_, _, err = c2.APO_EMAOpenAndFill(fzC[:lb], optInFastPeriod, optInSlowPeriod, f0)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillWrongType":1`
+				}
+			}
+		}
+	}
+	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
+}
+
+func svAPO_SMA(s *server, p params) string {
+	svShape := p.i32("gen_shape", 0)
+	svSeed := p.i32("gen_seed", 0)
+	svN := min(max(int(p.i32("gen_n", 0)), 2), 256)
+	optInFastPeriod := int(p.i32("optInFastPeriod", 12))
+	optInSlowPeriod := int(p.i32("optInSlowPeriod", 26))
+	fzO, fzH, fzL, fzC, fzV, fzOI := make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN)
+	fuzzGen(svShape, svSeed, svN, fzO, fzH, fzL, fzC, fzV, fzOI)
+	b0 := make([]float64, svN)
+	legs := 0
+	roundMask := 0
+	allOk := true
+	peekAll := true
+	peekReps := 0
+	peekRejects := 0
+	peekRepAll := true
+	fillChecked := 0
+	fillOk := true
+	beg, nb := 0, 0
+	diag := ""
+	rangeChecked := 0
+	rangeOk := true
+	rangeLegs := 0
+	rangeSites := 0
+	valueChecked := 0
+	valueOk := true
+	valueLegs := 0
+	cloneChecked := 0
+	cloneOk := true
+	cloneLegs := 0
+	zsign := int64(0)
+	rounds := 1
+	svEv, svHash := -1, uint64(0)
+	for rd := 0; rd < rounds; rd++ {
+		core := *s.core
+		c2 := &core
+		rc := 0
+		br, err := c2.APO_SMA(0, svN-1, fzC, optInFastPeriod, optInSlowPeriod, b0)
+		if err != nil {
+			rc = retCodeOf(err)
+			beg, nb = 0, 0
+		} else {
+			beg, nb = br.BegIdx, br.NBElement
+		}
+		lb, lbErr := c2.APO_SMALookback(optInFastPeriod, optInSlowPeriod)
+		if lbErr != nil {
+			lb = 1 << 30
+		}
+		if rc != 0 || nb == 0 {
+			_, _, oErr := c2.APO_SMAOpen(fzC, optInFastPeriod, optInSlowPeriod)
+			openRejects := oErr != nil
+			return fmt.Sprintf(`{"retCode":%d,"legs":0,"nb":%d,"openRejects":%d,"ok":%d,"peek_ok":1}`, rc, nb, b2i(openRejects), b2i(openRejects))
+		}
+		svEv = int(c2.EMAVariation())
+		svHash = fuzzHashInit()
+		svHash = fuzzHashF64(svHash, b0[:nb])
+		svHash = fuzzHashFin(svHash)
+		fillChecked = 1
+		{
+			f0 := svCanaryF(svN)
+			fh, fr, err := c2.APO_SMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				fillOk = false
+			} else {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 1
+				if fh.OutRange() != br {
+					rangeOk = false
+				}
+				if fr.BegIdx != beg || fr.NBElement != nb {
+					fillOk = false
+				} else {
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f0[i], b0[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f0[i], svCanary) {
+							fillOk = false
+						}
+					}
+				}
+			}
+			if _, _, err := c2.APO_SMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, fzC); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+		}
+		pcs := []int{lb + 1, lb + 13, svN / 2, svN - 1}
+		sort.Ints(pcs)
+		first := -1
+		prevP := -1
+		for _, P := range pcs {
+			if P < lb+1 || P > svN-1 || P == prevP {
+				continue
+			}
+			prevP = P
+			if first < 0 {
+				first = P
+			}
+			st, v0, err := c2.APO_SMAOpen(fzC[:P], optInFastPeriod, optInSlowPeriod)
+			if err != nil {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"openRejectP":%d`, P)
+				}
+				continue
+			}
+			legs++
+			roundMask |= 1 << rd
+			if svXtierNe(v0, b0[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"where":"open"`, P-1)
+				}
+			}
+			va0 := st.Value()
+			valueChecked = 1
+			valueLegs++
+			if svBne(va0, v0) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			for t := P; t < svN; t++ {
+				pk0, pkErr := st.Peek(fzC[t])
+				if pkErr != nil {
+					peekRejects++
+				}
+				if t%7 == 0 {
+					if _, err := st.Peek(fzC[t-1]); err != nil {
+						peekRejects++
+					}
+					rp0, rpErr := st.Peek(fzC[t])
+					if pkErr == nil && rpErr == nil {
+						peekReps++
+						if svBne(rp0, pk0) {
+							peekRepAll = false
+						}
+					} else {
+						peekRejects++
+					}
+				}
+				up0, err := st.Update(fzC[t])
+				if err != nil {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"updateRejected":%d`, t)
+					}
+					break
+				}
+				if pkErr == nil {
+					if svBne(pk0, up0) {
+						peekAll = false
+					}
+				}
+				if _, err := st.Peek(fzC[t-1]); err != nil {
+					peekRejects++
+				}
+				vu0 := st.Value()
+				valueLegs++
+				if svBne(vu0, up0) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svXtierNe(up0, b0[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b0[t-beg]), math.Float64bits(up0))
+					}
+				}
+			}
+			if allOk {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 2
+				if st.OutRange() != br {
+					rangeOk = false
+				}
+				rangeLegs++
+				rangeSites |= 16
+				if st.Advance() != nil {
+					rangeOk = false
+				}
+				if r := st.OutRange(); r.BegIdx != beg || r.NBElement != nb+1 {
+					rangeOk = false
+				}
+			}
+		}
+		if first > 0 {
+			p0 := first
+			f0 := svCanaryF(svN)
+			sa, _, err := c2.APO_SMAOpenAndFill(fzC[:p0], optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				cloneOk = false
+				if diag == "" {
+					diag = `,"copyOpenReject":1`
+				}
+			} else {
+				va0 := sa.Value()
+				valueLegs++
+				if svBne(va0, f0[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				mid := (p0 + svN) / 2
+				forked := true
+				for t := p0; t < mid; t++ {
+					ua0, err := sa.Update(fzC[t])
+					if err != nil {
+						forked = false
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreRejected":%d`, t)
+						}
+						break
+					}
+					if svXtierNe(ua0, b0[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+				}
+				sb := sa.Clone()
+				if sb.Advance() != nil || sb.Advance() != nil {
+					forked = false
+					cloneOk = false
+					if diag == "" {
+						diag = `,"copyAdvanceRejected":1`
+					}
+				}
+				fk0 := make([]float64, svN)
+				if forked {
+					for t := mid; t < svN; t++ {
+						ub0, err := sb.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svXtierNe(ub0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk0[t] = ub0
+						vu0 := sb.Value()
+						valueLegs++
+						if svBne(vu0, ub0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if forked {
+					for t := mid; t < svN; t++ {
+						ua0, err := sa.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svBne(ua0, fk0[t]) || svXtierNe(ua0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						vu0 := sa.Value()
+						valueLegs++
+						if svBne(vu0, ua0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if cloneOk && forked {
+					cloneChecked = 1
+					cloneLegs++
+					rangeChecked = 1
+					rangeLegs++
+					rangeSites |= 8
+					if sa.OutRange() != br {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRangeSrc":1`
+						}
+					}
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRange":1`
+						}
+					}
+				}
+			}
+		}
+		if lb >= 1 && lb < svN {
+			_, _, err := c2.APO_SMAOpen(fzC[:lb], optInFastPeriod, optInSlowPeriod)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryWrongType":1`
+				}
+			}
+			f0 := svCanaryF(svN)
+			_, _, err = c2.APO_SMAOpenAndFill(fzC[:lb], optInFastPeriod, optInSlowPeriod, f0)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillWrongType":1`
+				}
+			}
+		}
+	}
+	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
+}
+
 func svAROON(s *server, p params) string {
 	svShape := p.i32("gen_shape", 0)
 	svSeed := p.i32("gen_seed", 0)
@@ -14601,6 +15431,522 @@ func svBBANDS(s *server, p params) string {
 	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
 }
 
+func svBBANDS_SMA(s *server, p params) string {
+	svShape := p.i32("gen_shape", 0)
+	svSeed := p.i32("gen_seed", 0)
+	svN := min(max(int(p.i32("gen_n", 0)), 2), 256)
+	optInTimePeriod := int(p.i32("optInTimePeriod", 20))
+	optInNbDevUp := p.realOr("optInNbDevUp", 2.0)
+	optInNbDevDn := p.realOr("optInNbDevDn", 2.0)
+	fzO, fzH, fzL, fzC, fzV, fzOI := make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN)
+	fuzzGen(svShape, svSeed, svN, fzO, fzH, fzL, fzC, fzV, fzOI)
+	b0 := make([]float64, svN)
+	b1 := make([]float64, svN)
+	b2 := make([]float64, svN)
+	legs := 0
+	roundMask := 0
+	allOk := true
+	peekAll := true
+	peekReps := 0
+	peekRejects := 0
+	peekRepAll := true
+	fillChecked := 0
+	fillOk := true
+	beg, nb := 0, 0
+	diag := ""
+	rangeChecked := 0
+	rangeOk := true
+	rangeLegs := 0
+	rangeSites := 0
+	valueChecked := 0
+	valueOk := true
+	valueLegs := 0
+	cloneChecked := 0
+	cloneOk := true
+	cloneLegs := 0
+	zsign := int64(0)
+	rounds := 1
+	svEv, svHash := -1, uint64(0)
+	for rd := 0; rd < rounds; rd++ {
+		core := *s.core
+		c2 := &core
+		rc := 0
+		br, err := c2.BBANDS_SMA(0, svN-1, fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0, b1, b2)
+		if err != nil {
+			rc = retCodeOf(err)
+			beg, nb = 0, 0
+		} else {
+			beg, nb = br.BegIdx, br.NBElement
+		}
+		lb, lbErr := c2.BBANDS_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+		if lbErr != nil {
+			lb = 1 << 30
+		}
+		if rc != 0 || nb == 0 {
+			_, _, _, _, oErr := c2.BBANDS_SMAOpen(fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn)
+			openRejects := oErr != nil
+			return fmt.Sprintf(`{"retCode":%d,"legs":0,"nb":%d,"openRejects":%d,"ok":%d,"peek_ok":1}`, rc, nb, b2i(openRejects), b2i(openRejects))
+		}
+		svEv = int(c2.EMAVariation())
+		svHash = fuzzHashInit()
+		svHash = fuzzHashF64(svHash, b0[:nb])
+		svHash = fuzzHashF64(svHash, b1[:nb])
+		svHash = fuzzHashF64(svHash, b2[:nb])
+		svHash = fuzzHashFin(svHash)
+		fillChecked = 1
+		{
+			f0 := svCanaryF(svN)
+			f1 := svCanaryF(svN)
+			f2 := svCanaryF(svN)
+			fh, fr, err := c2.BBANDS_SMAOpenAndFill(fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2)
+			if err != nil {
+				fillOk = false
+			} else {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 1
+				if fh.OutRange() != br {
+					rangeOk = false
+				}
+				if fr.BegIdx != beg || fr.NBElement != nb {
+					fillOk = false
+				} else {
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f0[i], b0[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f1[i], b1[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f2[i], b2[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f0[i], svCanary) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f1[i], svCanary) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f2[i], svCanary) {
+							fillOk = false
+						}
+					}
+				}
+			}
+			if _, _, err := c2.BBANDS_SMAOpenAndFill(fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn, fzC, f1, f2); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+			if _, _, err := c2.BBANDS_SMAOpenAndFill(fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f0, f2); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+		}
+		pcs := []int{lb + 1, lb + 13, svN / 2, svN - 1}
+		sort.Ints(pcs)
+		first := -1
+		prevP := -1
+		for _, P := range pcs {
+			if P < lb+1 || P > svN-1 || P == prevP {
+				continue
+			}
+			prevP = P
+			if first < 0 {
+				first = P
+			}
+			st, v0, v1, v2, err := c2.BBANDS_SMAOpen(fzC[:P], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+			if err != nil {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"openRejectP":%d`, P)
+				}
+				continue
+			}
+			legs++
+			roundMask |= 1 << rd
+			if svXtierNe(v0, b0[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"where":"open"`, P-1)
+				}
+			}
+			if svXtierNe(v1, b1[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":1,"where":"open"`, P-1)
+				}
+			}
+			if svXtierNe(v2, b2[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":2,"where":"open"`, P-1)
+				}
+			}
+			va0, va1, va2 := st.Value()
+			valueChecked = 1
+			valueLegs++
+			if svBne(va0, v0) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			if svBne(va1, v1) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			if svBne(va2, v2) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			for t := P; t < svN; t++ {
+				pk0, pk1, pk2, pkErr := st.Peek(fzC[t])
+				if pkErr != nil {
+					peekRejects++
+				}
+				if t%7 == 0 {
+					if _, _, _, err := st.Peek(fzC[t-1]); err != nil {
+						peekRejects++
+					}
+					rp0, rp1, rp2, rpErr := st.Peek(fzC[t])
+					if pkErr == nil && rpErr == nil {
+						peekReps++
+						if svBne(rp0, pk0) {
+							peekRepAll = false
+						}
+						if svBne(rp1, pk1) {
+							peekRepAll = false
+						}
+						if svBne(rp2, pk2) {
+							peekRepAll = false
+						}
+					} else {
+						peekRejects++
+					}
+				}
+				up0, up1, up2, err := st.Update(fzC[t])
+				if err != nil {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"updateRejected":%d`, t)
+					}
+					break
+				}
+				if pkErr == nil {
+					if svBne(pk0, up0) {
+						peekAll = false
+					}
+					if svBne(pk1, up1) {
+						peekAll = false
+					}
+					if svBne(pk2, up2) {
+						peekAll = false
+					}
+				}
+				if _, _, _, err := st.Peek(fzC[t-1]); err != nil {
+					peekRejects++
+				}
+				vu0, vu1, vu2 := st.Value()
+				valueLegs++
+				if svBne(vu0, up0) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svBne(vu1, up1) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svBne(vu2, up2) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svXtierNe(up0, b0[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b0[t-beg]), math.Float64bits(up0))
+					}
+				}
+				if svXtierNe(up1, b1[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":1,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b1[t-beg]), math.Float64bits(up1))
+					}
+				}
+				if svXtierNe(up2, b2[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":2,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b2[t-beg]), math.Float64bits(up2))
+					}
+				}
+			}
+			if allOk {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 2
+				if st.OutRange() != br {
+					rangeOk = false
+				}
+				rangeLegs++
+				rangeSites |= 16
+				if st.Advance() != nil {
+					rangeOk = false
+				}
+				if r := st.OutRange(); r.BegIdx != beg || r.NBElement != nb+1 {
+					rangeOk = false
+				}
+			}
+		}
+		if first > 0 {
+			p0 := first
+			f0 := svCanaryF(svN)
+			f1 := svCanaryF(svN)
+			f2 := svCanaryF(svN)
+			sa, _, err := c2.BBANDS_SMAOpenAndFill(fzC[:p0], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2)
+			if err != nil {
+				cloneOk = false
+				if diag == "" {
+					diag = `,"copyOpenReject":1`
+				}
+			} else {
+				va0, va1, va2 := sa.Value()
+				valueLegs++
+				if svBne(va0, f0[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				if svBne(va1, f1[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				if svBne(va2, f2[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				mid := (p0 + svN) / 2
+				forked := true
+				for t := p0; t < mid; t++ {
+					ua0, ua1, ua2, err := sa.Update(fzC[t])
+					if err != nil {
+						forked = false
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreRejected":%d`, t)
+						}
+						break
+					}
+					if svXtierNe(ua0, b0[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+					if svXtierNe(ua1, b1[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+					if svXtierNe(ua2, b2[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+				}
+				sb := sa.Clone()
+				if sb.Advance() != nil || sb.Advance() != nil {
+					forked = false
+					cloneOk = false
+					if diag == "" {
+						diag = `,"copyAdvanceRejected":1`
+					}
+				}
+				fk0 := make([]float64, svN)
+				fk1 := make([]float64, svN)
+				fk2 := make([]float64, svN)
+				if forked {
+					for t := mid; t < svN; t++ {
+						ub0, ub1, ub2, err := sb.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svXtierNe(ub0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk0[t] = ub0
+						if svXtierNe(ub1, b1[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk1[t] = ub1
+						if svXtierNe(ub2, b2[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk2[t] = ub2
+						vu0, vu1, vu2 := sb.Value()
+						valueLegs++
+						if svBne(vu0, ub0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+						if svBne(vu1, ub1) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+						if svBne(vu2, ub2) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if forked {
+					for t := mid; t < svN; t++ {
+						ua0, ua1, ua2, err := sa.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svBne(ua0, fk0[t]) || svXtierNe(ua0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						if svBne(ua1, fk1[t]) || svXtierNe(ua1, b1[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						if svBne(ua2, fk2[t]) || svXtierNe(ua2, b2[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						vu0, vu1, vu2 := sa.Value()
+						valueLegs++
+						if svBne(vu0, ua0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+						if svBne(vu1, ua1) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+						if svBne(vu2, ua2) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if cloneOk && forked {
+					cloneChecked = 1
+					cloneLegs++
+					rangeChecked = 1
+					rangeLegs++
+					rangeSites |= 8
+					if sa.OutRange() != br {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRangeSrc":1`
+						}
+					}
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRange":1`
+						}
+					}
+				}
+			}
+		}
+		if lb >= 1 && lb < svN {
+			_, _, _, _, err := c2.BBANDS_SMAOpen(fzC[:lb], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryWrongType":1`
+				}
+			}
+			f0 := svCanaryF(svN)
+			f1 := svCanaryF(svN)
+			f2 := svCanaryF(svN)
+			_, _, err = c2.BBANDS_SMAOpenAndFill(fzC[:lb], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillWrongType":1`
+				}
+			}
+		}
+	}
+	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
+}
+
 func svBBW(s *server, p params) string {
 	svShape := p.i32("gen_shape", 0)
 	svSeed := p.i32("gen_seed", 0)
@@ -14955,6 +16301,353 @@ func svBBW(s *server, p params) string {
 			}
 			f0 := svCanaryF(svN)
 			_, _, err = c2.BBWOpenAndFill(fzC[:lb], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, f0)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillWrongType":1`
+				}
+			}
+		}
+	}
+	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
+}
+
+func svBBW_SMA(s *server, p params) string {
+	svShape := p.i32("gen_shape", 0)
+	svSeed := p.i32("gen_seed", 0)
+	svN := min(max(int(p.i32("gen_n", 0)), 2), 256)
+	optInTimePeriod := int(p.i32("optInTimePeriod", 20))
+	optInNbDevUp := p.realOr("optInNbDevUp", 2.0)
+	optInNbDevDn := p.realOr("optInNbDevDn", 2.0)
+	fzO, fzH, fzL, fzC, fzV, fzOI := make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN)
+	fuzzGen(svShape, svSeed, svN, fzO, fzH, fzL, fzC, fzV, fzOI)
+	b0 := make([]float64, svN)
+	legs := 0
+	roundMask := 0
+	allOk := true
+	peekAll := true
+	peekReps := 0
+	peekRejects := 0
+	peekRepAll := true
+	fillChecked := 0
+	fillOk := true
+	beg, nb := 0, 0
+	diag := ""
+	rangeChecked := 0
+	rangeOk := true
+	rangeLegs := 0
+	rangeSites := 0
+	valueChecked := 0
+	valueOk := true
+	valueLegs := 0
+	cloneChecked := 0
+	cloneOk := true
+	cloneLegs := 0
+	zsign := int64(0)
+	rounds := 1
+	svEv, svHash := -1, uint64(0)
+	for rd := 0; rd < rounds; rd++ {
+		core := *s.core
+		c2 := &core
+		rc := 0
+		br, err := c2.BBW_SMA(0, svN-1, fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0)
+		if err != nil {
+			rc = retCodeOf(err)
+			beg, nb = 0, 0
+		} else {
+			beg, nb = br.BegIdx, br.NBElement
+		}
+		lb, lbErr := c2.BBW_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+		if lbErr != nil {
+			lb = 1 << 30
+		}
+		if rc != 0 || nb == 0 {
+			_, _, oErr := c2.BBW_SMAOpen(fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn)
+			openRejects := oErr != nil
+			return fmt.Sprintf(`{"retCode":%d,"legs":0,"nb":%d,"openRejects":%d,"ok":%d,"peek_ok":1}`, rc, nb, b2i(openRejects), b2i(openRejects))
+		}
+		svEv = int(c2.EMAVariation())
+		svHash = fuzzHashInit()
+		svHash = fuzzHashF64(svHash, b0[:nb])
+		svHash = fuzzHashFin(svHash)
+		fillChecked = 1
+		{
+			f0 := svCanaryF(svN)
+			fh, fr, err := c2.BBW_SMAOpenAndFill(fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0)
+			if err != nil {
+				fillOk = false
+			} else {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 1
+				if fh.OutRange() != br {
+					rangeOk = false
+				}
+				if fr.BegIdx != beg || fr.NBElement != nb {
+					fillOk = false
+				} else {
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f0[i], b0[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f0[i], svCanary) {
+							fillOk = false
+						}
+					}
+				}
+			}
+			if _, _, err := c2.BBW_SMAOpenAndFill(fzC, optInTimePeriod, optInNbDevUp, optInNbDevDn, fzC); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+		}
+		pcs := []int{lb + 1, lb + 13, svN / 2, svN - 1}
+		sort.Ints(pcs)
+		first := -1
+		prevP := -1
+		for _, P := range pcs {
+			if P < lb+1 || P > svN-1 || P == prevP {
+				continue
+			}
+			prevP = P
+			if first < 0 {
+				first = P
+			}
+			st, v0, err := c2.BBW_SMAOpen(fzC[:P], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+			if err != nil {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"openRejectP":%d`, P)
+				}
+				continue
+			}
+			legs++
+			roundMask |= 1 << rd
+			if svXtierNe(v0, b0[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"where":"open"`, P-1)
+				}
+			}
+			va0 := st.Value()
+			valueChecked = 1
+			valueLegs++
+			if svBne(va0, v0) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			for t := P; t < svN; t++ {
+				pk0, pkErr := st.Peek(fzC[t])
+				if pkErr != nil {
+					peekRejects++
+				}
+				if t%7 == 0 {
+					if _, err := st.Peek(fzC[t-1]); err != nil {
+						peekRejects++
+					}
+					rp0, rpErr := st.Peek(fzC[t])
+					if pkErr == nil && rpErr == nil {
+						peekReps++
+						if svBne(rp0, pk0) {
+							peekRepAll = false
+						}
+					} else {
+						peekRejects++
+					}
+				}
+				up0, err := st.Update(fzC[t])
+				if err != nil {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"updateRejected":%d`, t)
+					}
+					break
+				}
+				if pkErr == nil {
+					if svBne(pk0, up0) {
+						peekAll = false
+					}
+				}
+				if _, err := st.Peek(fzC[t-1]); err != nil {
+					peekRejects++
+				}
+				vu0 := st.Value()
+				valueLegs++
+				if svBne(vu0, up0) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svXtierNe(up0, b0[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b0[t-beg]), math.Float64bits(up0))
+					}
+				}
+			}
+			if allOk {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 2
+				if st.OutRange() != br {
+					rangeOk = false
+				}
+				rangeLegs++
+				rangeSites |= 16
+				if st.Advance() != nil {
+					rangeOk = false
+				}
+				if r := st.OutRange(); r.BegIdx != beg || r.NBElement != nb+1 {
+					rangeOk = false
+				}
+			}
+		}
+		if first > 0 {
+			p0 := first
+			f0 := svCanaryF(svN)
+			sa, _, err := c2.BBW_SMAOpenAndFill(fzC[:p0], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0)
+			if err != nil {
+				cloneOk = false
+				if diag == "" {
+					diag = `,"copyOpenReject":1`
+				}
+			} else {
+				va0 := sa.Value()
+				valueLegs++
+				if svBne(va0, f0[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				mid := (p0 + svN) / 2
+				forked := true
+				for t := p0; t < mid; t++ {
+					ua0, err := sa.Update(fzC[t])
+					if err != nil {
+						forked = false
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreRejected":%d`, t)
+						}
+						break
+					}
+					if svXtierNe(ua0, b0[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+				}
+				sb := sa.Clone()
+				if sb.Advance() != nil || sb.Advance() != nil {
+					forked = false
+					cloneOk = false
+					if diag == "" {
+						diag = `,"copyAdvanceRejected":1`
+					}
+				}
+				fk0 := make([]float64, svN)
+				if forked {
+					for t := mid; t < svN; t++ {
+						ub0, err := sb.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svXtierNe(ub0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk0[t] = ub0
+						vu0 := sb.Value()
+						valueLegs++
+						if svBne(vu0, ub0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if forked {
+					for t := mid; t < svN; t++ {
+						ua0, err := sa.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svBne(ua0, fk0[t]) || svXtierNe(ua0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						vu0 := sa.Value()
+						valueLegs++
+						if svBne(vu0, ua0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if cloneOk && forked {
+					cloneChecked = 1
+					cloneLegs++
+					rangeChecked = 1
+					rangeLegs++
+					rangeSites |= 8
+					if sa.OutRange() != br {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRangeSrc":1`
+						}
+					}
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRange":1`
+						}
+					}
+				}
+			}
+		}
+		if lb >= 1 && lb < svN {
+			_, _, err := c2.BBW_SMAOpen(fzC[:lb], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryWrongType":1`
+				}
+			}
+			f0 := svCanaryF(svN)
+			_, _, err = c2.BBW_SMAOpenAndFill(fzC[:lb], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0)
 			if err == nil {
 				allOk = false
 				if diag == "" {
@@ -73536,6 +75229,702 @@ func svPPO(s *server, p params) string {
 	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
 }
 
+func svPPO_EMA(s *server, p params) string {
+	svShape := p.i32("gen_shape", 0)
+	svSeed := p.i32("gen_seed", 0)
+	svN := min(max(int(p.i32("gen_n", 0)), 2), 256)
+	svK := int(p.i32("unstablePeriod", 0))
+	optInFastPeriod := int(p.i32("optInFastPeriod", 12))
+	optInSlowPeriod := int(p.i32("optInSlowPeriod", 26))
+	fzO, fzH, fzL, fzC, fzV, fzOI := make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN)
+	fuzzGen(svShape, svSeed, svN, fzO, fzH, fzL, fzC, fzV, fzOI)
+	b0 := make([]float64, svN)
+	legs := 0
+	roundMask := 0
+	allOk := true
+	peekAll := true
+	peekReps := 0
+	peekRejects := 0
+	peekRepAll := true
+	fillChecked := 0
+	fillOk := true
+	beg, nb := 0, 0
+	diag := ""
+	rangeChecked := 0
+	rangeOk := true
+	rangeLegs := 0
+	rangeSites := 0
+	valueChecked := 0
+	valueOk := true
+	valueLegs := 0
+	cloneChecked := 0
+	cloneOk := true
+	cloneLegs := 0
+	zsign := int64(0)
+	rounds := 1
+	svEv, svHash := -1, uint64(0)
+	for rd := 0; rd < rounds; rd++ {
+		core := *s.core
+		c2 := &core
+		if c2.SetUnstablePeriod(talib.FuncUnstId(5), svK) != nil {
+			return `{"error":"unstablePeriod out of range"}`
+		}
+		rc := 0
+		br, err := c2.PPO_EMA(0, svN-1, fzC, optInFastPeriod, optInSlowPeriod, b0)
+		if err != nil {
+			rc = retCodeOf(err)
+			beg, nb = 0, 0
+		} else {
+			beg, nb = br.BegIdx, br.NBElement
+		}
+		lb, lbErr := c2.PPO_EMALookback(optInFastPeriod, optInSlowPeriod)
+		if lbErr != nil {
+			lb = 1 << 30
+		}
+		if rc != 0 || nb == 0 {
+			_, _, oErr := c2.PPO_EMAOpen(fzC, optInFastPeriod, optInSlowPeriod)
+			openRejects := oErr != nil
+			return fmt.Sprintf(`{"retCode":%d,"legs":0,"nb":%d,"openRejects":%d,"ok":%d,"peek_ok":1}`, rc, nb, b2i(openRejects), b2i(openRejects))
+		}
+		svEv = int(c2.EMAVariation())
+		svHash = fuzzHashInit()
+		svHash = fuzzHashF64(svHash, b0[:nb])
+		svHash = fuzzHashFin(svHash)
+		fillChecked = 1
+		{
+			f0 := svCanaryF(svN)
+			fh, fr, err := c2.PPO_EMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				fillOk = false
+			} else {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 1
+				if fh.OutRange() != br {
+					rangeOk = false
+				}
+				if fr.BegIdx != beg || fr.NBElement != nb {
+					fillOk = false
+				} else {
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f0[i], b0[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f0[i], svCanary) {
+							fillOk = false
+						}
+					}
+				}
+			}
+			if _, _, err := c2.PPO_EMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, fzC); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+		}
+		pcs := []int{lb + 1, lb + 13, svN / 2, svN - 1}
+		sort.Ints(pcs)
+		first := -1
+		prevP := -1
+		for _, P := range pcs {
+			if P < lb+1 || P > svN-1 || P == prevP {
+				continue
+			}
+			prevP = P
+			if first < 0 {
+				first = P
+			}
+			st, v0, err := c2.PPO_EMAOpen(fzC[:P], optInFastPeriod, optInSlowPeriod)
+			if err != nil {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"openRejectP":%d`, P)
+				}
+				continue
+			}
+			legs++
+			roundMask |= 1 << rd
+			if svXtierNe(v0, b0[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"where":"open"`, P-1)
+				}
+			}
+			va0 := st.Value()
+			valueChecked = 1
+			valueLegs++
+			if svBne(va0, v0) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			for t := P; t < svN; t++ {
+				pk0, pkErr := st.Peek(fzC[t])
+				if pkErr != nil {
+					peekRejects++
+				}
+				if t%7 == 0 {
+					if _, err := st.Peek(fzC[t-1]); err != nil {
+						peekRejects++
+					}
+					rp0, rpErr := st.Peek(fzC[t])
+					if pkErr == nil && rpErr == nil {
+						peekReps++
+						if svBne(rp0, pk0) {
+							peekRepAll = false
+						}
+					} else {
+						peekRejects++
+					}
+				}
+				up0, err := st.Update(fzC[t])
+				if err != nil {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"updateRejected":%d`, t)
+					}
+					break
+				}
+				if pkErr == nil {
+					if svBne(pk0, up0) {
+						peekAll = false
+					}
+				}
+				if _, err := st.Peek(fzC[t-1]); err != nil {
+					peekRejects++
+				}
+				vu0 := st.Value()
+				valueLegs++
+				if svBne(vu0, up0) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svXtierNe(up0, b0[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b0[t-beg]), math.Float64bits(up0))
+					}
+				}
+			}
+			if allOk {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 2
+				if st.OutRange() != br {
+					rangeOk = false
+				}
+				rangeLegs++
+				rangeSites |= 16
+				if st.Advance() != nil {
+					rangeOk = false
+				}
+				if r := st.OutRange(); r.BegIdx != beg || r.NBElement != nb+1 {
+					rangeOk = false
+				}
+			}
+		}
+		if first > 0 {
+			p0 := first
+			f0 := svCanaryF(svN)
+			sa, _, err := c2.PPO_EMAOpenAndFill(fzC[:p0], optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				cloneOk = false
+				if diag == "" {
+					diag = `,"copyOpenReject":1`
+				}
+			} else {
+				va0 := sa.Value()
+				valueLegs++
+				if svBne(va0, f0[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				mid := (p0 + svN) / 2
+				forked := true
+				for t := p0; t < mid; t++ {
+					ua0, err := sa.Update(fzC[t])
+					if err != nil {
+						forked = false
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreRejected":%d`, t)
+						}
+						break
+					}
+					if svXtierNe(ua0, b0[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+				}
+				sb := sa.Clone()
+				if sb.Advance() != nil || sb.Advance() != nil {
+					forked = false
+					cloneOk = false
+					if diag == "" {
+						diag = `,"copyAdvanceRejected":1`
+					}
+				}
+				fk0 := make([]float64, svN)
+				if forked {
+					for t := mid; t < svN; t++ {
+						ub0, err := sb.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svXtierNe(ub0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk0[t] = ub0
+						vu0 := sb.Value()
+						valueLegs++
+						if svBne(vu0, ub0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if forked {
+					for t := mid; t < svN; t++ {
+						ua0, err := sa.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svBne(ua0, fk0[t]) || svXtierNe(ua0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						vu0 := sa.Value()
+						valueLegs++
+						if svBne(vu0, ua0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if cloneOk && forked {
+					cloneChecked = 1
+					cloneLegs++
+					rangeChecked = 1
+					rangeLegs++
+					rangeSites |= 8
+					if sa.OutRange() != br {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRangeSrc":1`
+						}
+					}
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRange":1`
+						}
+					}
+				}
+			}
+		}
+		if lb >= 1 && lb < svN {
+			_, _, err := c2.PPO_EMAOpen(fzC[:lb], optInFastPeriod, optInSlowPeriod)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryWrongType":1`
+				}
+			}
+			f0 := svCanaryF(svN)
+			_, _, err = c2.PPO_EMAOpenAndFill(fzC[:lb], optInFastPeriod, optInSlowPeriod, f0)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillWrongType":1`
+				}
+			}
+		}
+	}
+	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
+}
+
+func svPPO_SMA(s *server, p params) string {
+	svShape := p.i32("gen_shape", 0)
+	svSeed := p.i32("gen_seed", 0)
+	svN := min(max(int(p.i32("gen_n", 0)), 2), 256)
+	optInFastPeriod := int(p.i32("optInFastPeriod", 12))
+	optInSlowPeriod := int(p.i32("optInSlowPeriod", 26))
+	fzO, fzH, fzL, fzC, fzV, fzOI := make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN), make([]float64, svN)
+	fuzzGen(svShape, svSeed, svN, fzO, fzH, fzL, fzC, fzV, fzOI)
+	b0 := make([]float64, svN)
+	legs := 0
+	roundMask := 0
+	allOk := true
+	peekAll := true
+	peekReps := 0
+	peekRejects := 0
+	peekRepAll := true
+	fillChecked := 0
+	fillOk := true
+	beg, nb := 0, 0
+	diag := ""
+	rangeChecked := 0
+	rangeOk := true
+	rangeLegs := 0
+	rangeSites := 0
+	valueChecked := 0
+	valueOk := true
+	valueLegs := 0
+	cloneChecked := 0
+	cloneOk := true
+	cloneLegs := 0
+	zsign := int64(0)
+	rounds := 1
+	svEv, svHash := -1, uint64(0)
+	for rd := 0; rd < rounds; rd++ {
+		core := *s.core
+		c2 := &core
+		rc := 0
+		br, err := c2.PPO_SMA(0, svN-1, fzC, optInFastPeriod, optInSlowPeriod, b0)
+		if err != nil {
+			rc = retCodeOf(err)
+			beg, nb = 0, 0
+		} else {
+			beg, nb = br.BegIdx, br.NBElement
+		}
+		lb, lbErr := c2.PPO_SMALookback(optInFastPeriod, optInSlowPeriod)
+		if lbErr != nil {
+			lb = 1 << 30
+		}
+		if rc != 0 || nb == 0 {
+			_, _, oErr := c2.PPO_SMAOpen(fzC, optInFastPeriod, optInSlowPeriod)
+			openRejects := oErr != nil
+			return fmt.Sprintf(`{"retCode":%d,"legs":0,"nb":%d,"openRejects":%d,"ok":%d,"peek_ok":1}`, rc, nb, b2i(openRejects), b2i(openRejects))
+		}
+		svEv = int(c2.EMAVariation())
+		svHash = fuzzHashInit()
+		svHash = fuzzHashF64(svHash, b0[:nb])
+		svHash = fuzzHashFin(svHash)
+		fillChecked = 1
+		{
+			f0 := svCanaryF(svN)
+			fh, fr, err := c2.PPO_SMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				fillOk = false
+			} else {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 1
+				if fh.OutRange() != br {
+					rangeOk = false
+				}
+				if fr.BegIdx != beg || fr.NBElement != nb {
+					fillOk = false
+				} else {
+					for i := 0; i < nb; i++ {
+						if svXtierNe(f0[i], b0[i], &zsign) {
+							fillOk = false
+						}
+					}
+					for i := nb; i < svN; i++ {
+						if svBne(f0[i], svCanary) {
+							fillOk = false
+						}
+					}
+				}
+			}
+			if _, _, err := c2.PPO_SMAOpenAndFill(fzC, optInFastPeriod, optInSlowPeriod, fzC); !errors.Is(err, talib.BadParam) {
+				fillOk = false
+			}
+		}
+		pcs := []int{lb + 1, lb + 13, svN / 2, svN - 1}
+		sort.Ints(pcs)
+		first := -1
+		prevP := -1
+		for _, P := range pcs {
+			if P < lb+1 || P > svN-1 || P == prevP {
+				continue
+			}
+			prevP = P
+			if first < 0 {
+				first = P
+			}
+			st, v0, err := c2.PPO_SMAOpen(fzC[:P], optInFastPeriod, optInSlowPeriod)
+			if err != nil {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"openRejectP":%d`, P)
+				}
+				continue
+			}
+			legs++
+			roundMask |= 1 << rd
+			if svXtierNe(v0, b0[P-1-beg], &zsign) {
+				allOk = false
+				if diag == "" {
+					diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"where":"open"`, P-1)
+				}
+			}
+			va0 := st.Value()
+			valueChecked = 1
+			valueLegs++
+			if svBne(va0, v0) {
+				valueOk = false
+				if diag == "" {
+					diag = `,"valueAfterOpen":1`
+				}
+			}
+			for t := P; t < svN; t++ {
+				pk0, pkErr := st.Peek(fzC[t])
+				if pkErr != nil {
+					peekRejects++
+				}
+				if t%7 == 0 {
+					if _, err := st.Peek(fzC[t-1]); err != nil {
+						peekRejects++
+					}
+					rp0, rpErr := st.Peek(fzC[t])
+					if pkErr == nil && rpErr == nil {
+						peekReps++
+						if svBne(rp0, pk0) {
+							peekRepAll = false
+						}
+					} else {
+						peekRejects++
+					}
+				}
+				up0, err := st.Update(fzC[t])
+				if err != nil {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"updateRejected":%d`, t)
+					}
+					break
+				}
+				if pkErr == nil {
+					if svBne(pk0, up0) {
+						peekAll = false
+					}
+				}
+				if _, err := st.Peek(fzC[t-1]); err != nil {
+					peekRejects++
+				}
+				vu0 := st.Value()
+				valueLegs++
+				if svBne(vu0, up0) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterUpdate":1`
+					}
+				}
+				if svXtierNe(up0, b0[t-beg], &zsign) {
+					allOk = false
+					if diag == "" {
+						diag = fmt.Sprintf(`,"badBar":%d,"badOut":0,"batchv":"%016x","streamv":"%016x"`, t, math.Float64bits(b0[t-beg]), math.Float64bits(up0))
+					}
+				}
+			}
+			if allOk {
+				rangeChecked = 1
+				rangeLegs++
+				rangeSites |= 2
+				if st.OutRange() != br {
+					rangeOk = false
+				}
+				rangeLegs++
+				rangeSites |= 16
+				if st.Advance() != nil {
+					rangeOk = false
+				}
+				if r := st.OutRange(); r.BegIdx != beg || r.NBElement != nb+1 {
+					rangeOk = false
+				}
+			}
+		}
+		if first > 0 {
+			p0 := first
+			f0 := svCanaryF(svN)
+			sa, _, err := c2.PPO_SMAOpenAndFill(fzC[:p0], optInFastPeriod, optInSlowPeriod, f0)
+			if err != nil {
+				cloneOk = false
+				if diag == "" {
+					diag = `,"copyOpenReject":1`
+				}
+			} else {
+				va0 := sa.Value()
+				valueLegs++
+				if svBne(va0, f0[0]) {
+					valueOk = false
+					if diag == "" {
+						diag = `,"valueAfterFill":1`
+					}
+				}
+				mid := (p0 + svN) / 2
+				forked := true
+				for t := p0; t < mid; t++ {
+					ua0, err := sa.Update(fzC[t])
+					if err != nil {
+						forked = false
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreRejected":%d`, t)
+						}
+						break
+					}
+					if svXtierNe(ua0, b0[t-beg], &zsign) {
+						cloneOk = false
+						if diag == "" {
+							diag = fmt.Sprintf(`,"copyPreDiverged":%d`, t)
+						}
+					}
+				}
+				sb := sa.Clone()
+				if sb.Advance() != nil || sb.Advance() != nil {
+					forked = false
+					cloneOk = false
+					if diag == "" {
+						diag = `,"copyAdvanceRejected":1`
+					}
+				}
+				fk0 := make([]float64, svN)
+				if forked {
+					for t := mid; t < svN; t++ {
+						ub0, err := sb.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svXtierNe(ub0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						fk0[t] = ub0
+						vu0 := sb.Value()
+						valueLegs++
+						if svBne(vu0, ub0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if forked {
+					for t := mid; t < svN; t++ {
+						ua0, err := sa.Update(fzC[t])
+						if err != nil {
+							forked = false
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyRejected":%d`, t)
+							}
+							break
+						}
+						if svBne(ua0, fk0[t]) || svXtierNe(ua0, b0[t-beg], &zsign) {
+							cloneOk = false
+							if diag == "" {
+								diag = fmt.Sprintf(`,"copyDiverged":%d`, t)
+							}
+						}
+						vu0 := sa.Value()
+						valueLegs++
+						if svBne(vu0, ua0) {
+							valueOk = false
+							if diag == "" {
+								diag = `,"valueAfterUpdate":1`
+							}
+						}
+					}
+				}
+				if cloneOk && forked {
+					cloneChecked = 1
+					cloneLegs++
+					rangeChecked = 1
+					rangeLegs++
+					rangeSites |= 8
+					if sa.OutRange() != br {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRangeSrc":1`
+						}
+					}
+					if r := sb.OutRange(); r.BegIdx != beg || r.NBElement != nb+2 {
+						rangeOk = false
+						if diag == "" {
+							diag = `,"copyRange":1`
+						}
+					}
+				}
+			}
+		}
+		if lb >= 1 && lb < svN {
+			_, _, err := c2.PPO_SMAOpen(fzC[:lb], optInFastPeriod, optInSlowPeriod)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryWrongType":1`
+				}
+			}
+			f0 := svCanaryF(svN)
+			_, _, err = c2.PPO_SMAOpenAndFill(fzC[:lb], optInFastPeriod, optInSlowPeriod, f0)
+			if err == nil {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillAccepted":1`
+				}
+			} else if !errors.Is(err, talib.InsufficientHistory) {
+				allOk = false
+				if diag == "" {
+					diag = `,"shortHistoryFillWrongType":1`
+				}
+			}
+		}
+	}
+	return fmt.Sprintf(`{"retCode":0,"beg":%d,"nb":%d,"legs":%d,"fill_checked":%d,"fill_ok":%d,"range_checked":%d,"range_legs":%d,"range_sites":%d,"range_sites_all":27,"range_ok":%d,"value_checked":%d,"value_legs":%d,"value_ok":%d,"clone_checked":%d,"clone_legs":%d,"clone_ok":%d,"step_ok":%d,"ok":%d,"peek_ok":%d,"peek_reps":%d,"peek_rep_ok":%d,"peek_rejects":%d,"benign":%d,"round_mask":%d%s%s}`, beg, nb, legs, fillChecked, b2i(fillOk), rangeChecked, rangeLegs, rangeSites, b2i(rangeOk), valueChecked, valueLegs, b2i(valueOk), cloneChecked, cloneLegs, b2i(cloneOk), b2i(allOk), b2i(allOk && fillOk && rangeOk && valueOk && cloneOk), b2i(peekAll), peekReps, b2i(peekRepAll), peekRejects, zsign, roundMask, diag, svDigest(svEv, beg, nb, svHash))
+}
+
 func svPSO(s *server, p params) string {
 	svShape := p.i32("gen_shape", 0)
 	svSeed := p.i32("gen_seed", 0)
@@ -100588,6 +102977,358 @@ func rideAPO(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 	return r.emit()
 }
 
+func rideAPO_EMA(core *talib.Core, p params, endIdx int, inReal []float64, optInFastPeriod int, optInSlowPeriod int) string {
+	if !rideGate(p) {
+		return ""
+	}
+	r := newRide()
+	lb, lbErr := core.APO_EMALookback(optInFastPeriod, optInSlowPeriod)
+	if lbErr == nil {
+		r.lb = lb
+	}
+	navail := endIdx + 1
+	if len(inReal) < navail {
+		navail = len(inReal)
+	}
+	m := navail
+	if lbErr == nil {
+		m = 2*lb + 10
+	}
+	if m > navail {
+		m = navail
+	}
+	r.m = m
+	if m > rideMaxBars {
+		r.skip = 1
+		return r.emit()
+	}
+	if m < 1 {
+		r.skip = 2
+		return r.emit()
+	}
+	if lbErr == nil && m < lb+2 {
+		r.skip = 3
+		return r.emit()
+	}
+	if !rideFinite(inReal[:m]) {
+		r.skip = 4
+		return r.emit()
+	}
+	key := fuzzHashInit()
+	key = rideMixStr(key, "TA_APO_EMA")
+	key = rideMixU64(key, uint64(m))
+	key = rideMixU64(key, rideGen)
+	key = rideMixU64(key, uint64(p.i64("unstablePeriod", 0)))
+	key = rideMixU64(key, uint64(optInFastPeriod))
+	key = rideMixU64(key, uint64(optInSlowPeriod))
+	key = rideMixF64s(key, inReal[:m])
+	key = fuzzHashFin(key)
+	slot := key % rideSeenN
+	if e := rideSeen[slot]; e.key == key {
+		r.dedup = 1
+		r.openBars = e.open
+		r.fillBars = e.fill
+		return r.emit()
+	}
+	rb0 := make([]float64, m)
+	br, err := core.APO_EMA(0, m-1, inReal[:m], optInFastPeriod, optInSlowPeriod, rb0)
+	if err != nil {
+		r.rcBatch = retCodeOf(err)
+		r.rcOpen = rideCode(core.APO_EMAOpen(inReal[:m], optInFastPeriod, optInSlowPeriod))
+		fb0 := make([]float64, m)
+		r.rcFill = rideCode(core.APO_EMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0))
+		cmp := r.rcOpen == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		cmp = r.rcFill == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		return r.emit()
+	}
+	if lbErr != nil {
+		r.skip = 7
+		return r.emit()
+	}
+	beg, nb := br.BegIdx, br.NBElement
+	if nb == 0 {
+		r.skip = 5
+		return r.emit()
+	}
+	if beg != lb {
+		r.skip = 6
+		return r.emit()
+	}
+	st, u0, err := core.APO_EMAOpen(inReal[:lb+1], optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		r.ok = false
+		r.leg = 1
+		r.bar = lb
+	} else {
+		cmp := true
+		if cmp && svXtierNe(rb0[lb-beg], u0, &r.benign) {
+			cmp = false
+			r.out = 0
+			r.batch = math.Float64bits(rb0[lb-beg])
+			r.stream = math.Float64bits(u0)
+		}
+		if cmp {
+			r.openBars++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 1
+			r.bar = lb
+		}
+		for t := lb + 1; t < m; t++ {
+			u0, err := st.Update(inReal[t])
+			if err != nil {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			cmp := true
+			if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+				cmp = false
+				r.out = 0
+				r.batch = math.Float64bits(rb0[t-beg])
+				r.stream = math.Float64bits(u0)
+			}
+			if cmp {
+				r.openBars++
+			}
+			if !cmp {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+			}
+			if !r.ok {
+				break
+			}
+		}
+	}
+	if r.ok {
+		fb0 := make([]float64, m)
+		_, rng, err := core.APO_EMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0)
+		if err != nil {
+			r.ok = false
+			r.leg = 2
+		} else if rng.BegIdx != beg || rng.NBElement != nb {
+			r.ok = false
+			r.leg = 2
+		} else {
+			for k := 0; k < nb; k++ {
+				cmp := true
+				if cmp && svXtierNe(rb0[k], fb0[k], &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[k])
+					r.stream = math.Float64bits(fb0[k])
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = beg + k
+					break
+				}
+			}
+		}
+	}
+	if r.ok {
+		rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}
+	}
+	return r.emit()
+}
+
+func rideAPO_SMA(core *talib.Core, p params, endIdx int, inReal []float64, optInFastPeriod int, optInSlowPeriod int) string {
+	if !rideGate(p) {
+		return ""
+	}
+	r := newRide()
+	lb, lbErr := core.APO_SMALookback(optInFastPeriod, optInSlowPeriod)
+	if lbErr == nil {
+		r.lb = lb
+	}
+	navail := endIdx + 1
+	if len(inReal) < navail {
+		navail = len(inReal)
+	}
+	m := navail
+	if lbErr == nil {
+		m = 2*lb + 10
+	}
+	if m > navail {
+		m = navail
+	}
+	r.m = m
+	if m > rideMaxBars {
+		r.skip = 1
+		return r.emit()
+	}
+	if m < 1 {
+		r.skip = 2
+		return r.emit()
+	}
+	if lbErr == nil && m < lb+2 {
+		r.skip = 3
+		return r.emit()
+	}
+	if !rideFinite(inReal[:m]) {
+		r.skip = 4
+		return r.emit()
+	}
+	key := fuzzHashInit()
+	key = rideMixStr(key, "TA_APO_SMA")
+	key = rideMixU64(key, uint64(m))
+	key = rideMixU64(key, rideGen)
+	key = rideMixU64(key, uint64(p.i64("unstablePeriod", 0)))
+	key = rideMixU64(key, uint64(optInFastPeriod))
+	key = rideMixU64(key, uint64(optInSlowPeriod))
+	key = rideMixF64s(key, inReal[:m])
+	key = fuzzHashFin(key)
+	slot := key % rideSeenN
+	if e := rideSeen[slot]; e.key == key {
+		r.dedup = 1
+		r.openBars = e.open
+		r.fillBars = e.fill
+		return r.emit()
+	}
+	rb0 := make([]float64, m)
+	br, err := core.APO_SMA(0, m-1, inReal[:m], optInFastPeriod, optInSlowPeriod, rb0)
+	if err != nil {
+		r.rcBatch = retCodeOf(err)
+		r.rcOpen = rideCode(core.APO_SMAOpen(inReal[:m], optInFastPeriod, optInSlowPeriod))
+		fb0 := make([]float64, m)
+		r.rcFill = rideCode(core.APO_SMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0))
+		cmp := r.rcOpen == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		cmp = r.rcFill == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		return r.emit()
+	}
+	if lbErr != nil {
+		r.skip = 7
+		return r.emit()
+	}
+	beg, nb := br.BegIdx, br.NBElement
+	if nb == 0 {
+		r.skip = 5
+		return r.emit()
+	}
+	if beg != lb {
+		r.skip = 6
+		return r.emit()
+	}
+	st, u0, err := core.APO_SMAOpen(inReal[:lb+1], optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		r.ok = false
+		r.leg = 1
+		r.bar = lb
+	} else {
+		cmp := true
+		if cmp && svXtierNe(rb0[lb-beg], u0, &r.benign) {
+			cmp = false
+			r.out = 0
+			r.batch = math.Float64bits(rb0[lb-beg])
+			r.stream = math.Float64bits(u0)
+		}
+		if cmp {
+			r.openBars++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 1
+			r.bar = lb
+		}
+		for t := lb + 1; t < m; t++ {
+			u0, err := st.Update(inReal[t])
+			if err != nil {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			cmp := true
+			if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+				cmp = false
+				r.out = 0
+				r.batch = math.Float64bits(rb0[t-beg])
+				r.stream = math.Float64bits(u0)
+			}
+			if cmp {
+				r.openBars++
+			}
+			if !cmp {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+			}
+			if !r.ok {
+				break
+			}
+		}
+	}
+	if r.ok {
+		fb0 := make([]float64, m)
+		_, rng, err := core.APO_SMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0)
+		if err != nil {
+			r.ok = false
+			r.leg = 2
+		} else if rng.BegIdx != beg || rng.NBElement != nb {
+			r.ok = false
+			r.leg = 2
+		} else {
+			for k := 0; k < nb; k++ {
+				cmp := true
+				if cmp && svXtierNe(rb0[k], fb0[k], &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[k])
+					r.stream = math.Float64bits(fb0[k])
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = beg + k
+					break
+				}
+			}
+		}
+	}
+	if r.ok {
+		rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}
+	}
+	return r.emit()
+}
+
 func rideAROON(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []float64, optInTimePeriod int) string {
 	if !rideGate(p) {
 		return ""
@@ -102266,6 +105007,225 @@ func rideBBANDS(core *talib.Core, p params, endIdx int, inReal []float64, optInT
 	return r.emit()
 }
 
+func rideBBANDS_SMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTimePeriod int, optInNbDevUp float64, optInNbDevDn float64) string {
+	if !rideGate(p) {
+		return ""
+	}
+	r := newRide()
+	lb, lbErr := core.BBANDS_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	if lbErr == nil {
+		r.lb = lb
+	}
+	navail := endIdx + 1
+	if len(inReal) < navail {
+		navail = len(inReal)
+	}
+	m := navail
+	if lbErr == nil {
+		m = 2*lb + 10
+	}
+	if m > navail {
+		m = navail
+	}
+	r.m = m
+	if m > rideMaxBars {
+		r.skip = 1
+		return r.emit()
+	}
+	if m < 1 {
+		r.skip = 2
+		return r.emit()
+	}
+	if lbErr == nil && m < lb+2 {
+		r.skip = 3
+		return r.emit()
+	}
+	if !rideFinite(inReal[:m]) {
+		r.skip = 4
+		return r.emit()
+	}
+	key := fuzzHashInit()
+	key = rideMixStr(key, "TA_BBANDS_SMA")
+	key = rideMixU64(key, uint64(m))
+	key = rideMixU64(key, rideGen)
+	key = rideMixU64(key, uint64(p.i64("unstablePeriod", 0)))
+	key = rideMixU64(key, uint64(optInTimePeriod))
+	key = rideMixU64(key, math.Float64bits(optInNbDevUp))
+	key = rideMixU64(key, math.Float64bits(optInNbDevDn))
+	key = rideMixF64s(key, inReal[:m])
+	key = fuzzHashFin(key)
+	slot := key % rideSeenN
+	if e := rideSeen[slot]; e.key == key {
+		r.dedup = 1
+		r.openBars = e.open
+		r.fillBars = e.fill
+		return r.emit()
+	}
+	rb0 := make([]float64, m)
+	rb1 := make([]float64, m)
+	rb2 := make([]float64, m)
+	br, err := core.BBANDS_SMA(0, m-1, inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn, rb0, rb1, rb2)
+	if err != nil {
+		r.rcBatch = retCodeOf(err)
+		r.rcOpen = rideCode(core.BBANDS_SMAOpen(inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn))
+		fb0 := make([]float64, m)
+		fb1 := make([]float64, m)
+		fb2 := make([]float64, m)
+		r.rcFill = rideCode(core.BBANDS_SMAOpenAndFill(inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0, fb1, fb2))
+		cmp := r.rcOpen == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		cmp = r.rcFill == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		return r.emit()
+	}
+	if lbErr != nil {
+		r.skip = 7
+		return r.emit()
+	}
+	beg, nb := br.BegIdx, br.NBElement
+	if nb == 0 {
+		r.skip = 5
+		return r.emit()
+	}
+	if beg != lb {
+		r.skip = 6
+		return r.emit()
+	}
+	st, u0, u1, u2, err := core.BBANDS_SMAOpen(inReal[:lb+1], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	if err != nil {
+		r.ok = false
+		r.leg = 1
+		r.bar = lb
+	} else {
+		cmp := true
+		if cmp && svXtierNe(rb0[lb-beg], u0, &r.benign) {
+			cmp = false
+			r.out = 0
+			r.batch = math.Float64bits(rb0[lb-beg])
+			r.stream = math.Float64bits(u0)
+		}
+		if cmp && svXtierNe(rb1[lb-beg], u1, &r.benign) {
+			cmp = false
+			r.out = 1
+			r.batch = math.Float64bits(rb1[lb-beg])
+			r.stream = math.Float64bits(u1)
+		}
+		if cmp && svXtierNe(rb2[lb-beg], u2, &r.benign) {
+			cmp = false
+			r.out = 2
+			r.batch = math.Float64bits(rb2[lb-beg])
+			r.stream = math.Float64bits(u2)
+		}
+		if cmp {
+			r.openBars++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 1
+			r.bar = lb
+		}
+		for t := lb + 1; t < m; t++ {
+			u0, u1, u2, err := st.Update(inReal[t])
+			if err != nil {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			cmp := true
+			if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+				cmp = false
+				r.out = 0
+				r.batch = math.Float64bits(rb0[t-beg])
+				r.stream = math.Float64bits(u0)
+			}
+			if cmp && svXtierNe(rb1[t-beg], u1, &r.benign) {
+				cmp = false
+				r.out = 1
+				r.batch = math.Float64bits(rb1[t-beg])
+				r.stream = math.Float64bits(u1)
+			}
+			if cmp && svXtierNe(rb2[t-beg], u2, &r.benign) {
+				cmp = false
+				r.out = 2
+				r.batch = math.Float64bits(rb2[t-beg])
+				r.stream = math.Float64bits(u2)
+			}
+			if cmp {
+				r.openBars++
+			}
+			if !cmp {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+			}
+			if !r.ok {
+				break
+			}
+		}
+	}
+	if r.ok {
+		fb0 := make([]float64, m)
+		fb1 := make([]float64, m)
+		fb2 := make([]float64, m)
+		_, rng, err := core.BBANDS_SMAOpenAndFill(inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0, fb1, fb2)
+		if err != nil {
+			r.ok = false
+			r.leg = 2
+		} else if rng.BegIdx != beg || rng.NBElement != nb {
+			r.ok = false
+			r.leg = 2
+		} else {
+			for k := 0; k < nb; k++ {
+				cmp := true
+				if cmp && svXtierNe(rb0[k], fb0[k], &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[k])
+					r.stream = math.Float64bits(fb0[k])
+				}
+				if cmp && svXtierNe(rb1[k], fb1[k], &r.benign) {
+					cmp = false
+					r.out = 1
+					r.batch = math.Float64bits(rb1[k])
+					r.stream = math.Float64bits(fb1[k])
+				}
+				if cmp && svXtierNe(rb2[k], fb2[k], &r.benign) {
+					cmp = false
+					r.out = 2
+					r.batch = math.Float64bits(rb2[k])
+					r.stream = math.Float64bits(fb2[k])
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = beg + k
+					break
+				}
+			}
+		}
+	}
+	if r.ok {
+		rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}
+	}
+	return r.emit()
+}
+
 func rideBBW(core *talib.Core, p params, endIdx int, inReal []float64, optInTimePeriod int, optInNbDevUp float64, optInNbDevDn float64, optInMAType talib.MAType) string {
 	if !rideGate(p) {
 		return ""
@@ -102411,6 +105371,183 @@ func rideBBW(core *talib.Core, p params, endIdx int, inReal []float64, optInTime
 	if r.ok {
 		fb0 := make([]float64, m)
 		_, rng, err := core.BBWOpenAndFill(inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, fb0)
+		if err != nil {
+			r.ok = false
+			r.leg = 2
+		} else if rng.BegIdx != beg || rng.NBElement != nb {
+			r.ok = false
+			r.leg = 2
+		} else {
+			for k := 0; k < nb; k++ {
+				cmp := true
+				if cmp && svXtierNe(rb0[k], fb0[k], &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[k])
+					r.stream = math.Float64bits(fb0[k])
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = beg + k
+					break
+				}
+			}
+		}
+	}
+	if r.ok {
+		rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}
+	}
+	return r.emit()
+}
+
+func rideBBW_SMA(core *talib.Core, p params, endIdx int, inReal []float64, optInTimePeriod int, optInNbDevUp float64, optInNbDevDn float64) string {
+	if !rideGate(p) {
+		return ""
+	}
+	r := newRide()
+	lb, lbErr := core.BBW_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	if lbErr == nil {
+		r.lb = lb
+	}
+	navail := endIdx + 1
+	if len(inReal) < navail {
+		navail = len(inReal)
+	}
+	m := navail
+	if lbErr == nil {
+		m = 2*lb + 10
+	}
+	if m > navail {
+		m = navail
+	}
+	r.m = m
+	if m > rideMaxBars {
+		r.skip = 1
+		return r.emit()
+	}
+	if m < 1 {
+		r.skip = 2
+		return r.emit()
+	}
+	if lbErr == nil && m < lb+2 {
+		r.skip = 3
+		return r.emit()
+	}
+	if !rideFinite(inReal[:m]) {
+		r.skip = 4
+		return r.emit()
+	}
+	key := fuzzHashInit()
+	key = rideMixStr(key, "TA_BBW_SMA")
+	key = rideMixU64(key, uint64(m))
+	key = rideMixU64(key, rideGen)
+	key = rideMixU64(key, uint64(p.i64("unstablePeriod", 0)))
+	key = rideMixU64(key, uint64(optInTimePeriod))
+	key = rideMixU64(key, math.Float64bits(optInNbDevUp))
+	key = rideMixU64(key, math.Float64bits(optInNbDevDn))
+	key = rideMixF64s(key, inReal[:m])
+	key = fuzzHashFin(key)
+	slot := key % rideSeenN
+	if e := rideSeen[slot]; e.key == key {
+		r.dedup = 1
+		r.openBars = e.open
+		r.fillBars = e.fill
+		return r.emit()
+	}
+	rb0 := make([]float64, m)
+	br, err := core.BBW_SMA(0, m-1, inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn, rb0)
+	if err != nil {
+		r.rcBatch = retCodeOf(err)
+		r.rcOpen = rideCode(core.BBW_SMAOpen(inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn))
+		fb0 := make([]float64, m)
+		r.rcFill = rideCode(core.BBW_SMAOpenAndFill(inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0))
+		cmp := r.rcOpen == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		cmp = r.rcFill == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		return r.emit()
+	}
+	if lbErr != nil {
+		r.skip = 7
+		return r.emit()
+	}
+	beg, nb := br.BegIdx, br.NBElement
+	if nb == 0 {
+		r.skip = 5
+		return r.emit()
+	}
+	if beg != lb {
+		r.skip = 6
+		return r.emit()
+	}
+	st, u0, err := core.BBW_SMAOpen(inReal[:lb+1], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	if err != nil {
+		r.ok = false
+		r.leg = 1
+		r.bar = lb
+	} else {
+		cmp := true
+		if cmp && svXtierNe(rb0[lb-beg], u0, &r.benign) {
+			cmp = false
+			r.out = 0
+			r.batch = math.Float64bits(rb0[lb-beg])
+			r.stream = math.Float64bits(u0)
+		}
+		if cmp {
+			r.openBars++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 1
+			r.bar = lb
+		}
+		for t := lb + 1; t < m; t++ {
+			u0, err := st.Update(inReal[t])
+			if err != nil {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			cmp := true
+			if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+				cmp = false
+				r.out = 0
+				r.batch = math.Float64bits(rb0[t-beg])
+				r.stream = math.Float64bits(u0)
+			}
+			if cmp {
+				r.openBars++
+			}
+			if !cmp {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+			}
+			if !r.ok {
+				break
+			}
+		}
+	}
+	if r.ok {
+		fb0 := make([]float64, m)
+		_, rng, err := core.BBW_SMAOpenAndFill(inReal[:m], optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0)
 		if err != nil {
 			r.ok = false
 			r.leg = 2
@@ -132070,6 +135207,358 @@ func ridePPO(core *talib.Core, p params, endIdx int, inReal []float64, optInFast
 	return r.emit()
 }
 
+func ridePPO_EMA(core *talib.Core, p params, endIdx int, inReal []float64, optInFastPeriod int, optInSlowPeriod int) string {
+	if !rideGate(p) {
+		return ""
+	}
+	r := newRide()
+	lb, lbErr := core.PPO_EMALookback(optInFastPeriod, optInSlowPeriod)
+	if lbErr == nil {
+		r.lb = lb
+	}
+	navail := endIdx + 1
+	if len(inReal) < navail {
+		navail = len(inReal)
+	}
+	m := navail
+	if lbErr == nil {
+		m = 2*lb + 10
+	}
+	if m > navail {
+		m = navail
+	}
+	r.m = m
+	if m > rideMaxBars {
+		r.skip = 1
+		return r.emit()
+	}
+	if m < 1 {
+		r.skip = 2
+		return r.emit()
+	}
+	if lbErr == nil && m < lb+2 {
+		r.skip = 3
+		return r.emit()
+	}
+	if !rideFinite(inReal[:m]) {
+		r.skip = 4
+		return r.emit()
+	}
+	key := fuzzHashInit()
+	key = rideMixStr(key, "TA_PPO_EMA")
+	key = rideMixU64(key, uint64(m))
+	key = rideMixU64(key, rideGen)
+	key = rideMixU64(key, uint64(p.i64("unstablePeriod", 0)))
+	key = rideMixU64(key, uint64(optInFastPeriod))
+	key = rideMixU64(key, uint64(optInSlowPeriod))
+	key = rideMixF64s(key, inReal[:m])
+	key = fuzzHashFin(key)
+	slot := key % rideSeenN
+	if e := rideSeen[slot]; e.key == key {
+		r.dedup = 1
+		r.openBars = e.open
+		r.fillBars = e.fill
+		return r.emit()
+	}
+	rb0 := make([]float64, m)
+	br, err := core.PPO_EMA(0, m-1, inReal[:m], optInFastPeriod, optInSlowPeriod, rb0)
+	if err != nil {
+		r.rcBatch = retCodeOf(err)
+		r.rcOpen = rideCode(core.PPO_EMAOpen(inReal[:m], optInFastPeriod, optInSlowPeriod))
+		fb0 := make([]float64, m)
+		r.rcFill = rideCode(core.PPO_EMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0))
+		cmp := r.rcOpen == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		cmp = r.rcFill == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		return r.emit()
+	}
+	if lbErr != nil {
+		r.skip = 7
+		return r.emit()
+	}
+	beg, nb := br.BegIdx, br.NBElement
+	if nb == 0 {
+		r.skip = 5
+		return r.emit()
+	}
+	if beg != lb {
+		r.skip = 6
+		return r.emit()
+	}
+	st, u0, err := core.PPO_EMAOpen(inReal[:lb+1], optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		r.ok = false
+		r.leg = 1
+		r.bar = lb
+	} else {
+		cmp := true
+		if cmp && svXtierNe(rb0[lb-beg], u0, &r.benign) {
+			cmp = false
+			r.out = 0
+			r.batch = math.Float64bits(rb0[lb-beg])
+			r.stream = math.Float64bits(u0)
+		}
+		if cmp {
+			r.openBars++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 1
+			r.bar = lb
+		}
+		for t := lb + 1; t < m; t++ {
+			u0, err := st.Update(inReal[t])
+			if err != nil {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			cmp := true
+			if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+				cmp = false
+				r.out = 0
+				r.batch = math.Float64bits(rb0[t-beg])
+				r.stream = math.Float64bits(u0)
+			}
+			if cmp {
+				r.openBars++
+			}
+			if !cmp {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+			}
+			if !r.ok {
+				break
+			}
+		}
+	}
+	if r.ok {
+		fb0 := make([]float64, m)
+		_, rng, err := core.PPO_EMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0)
+		if err != nil {
+			r.ok = false
+			r.leg = 2
+		} else if rng.BegIdx != beg || rng.NBElement != nb {
+			r.ok = false
+			r.leg = 2
+		} else {
+			for k := 0; k < nb; k++ {
+				cmp := true
+				if cmp && svXtierNe(rb0[k], fb0[k], &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[k])
+					r.stream = math.Float64bits(fb0[k])
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = beg + k
+					break
+				}
+			}
+		}
+	}
+	if r.ok {
+		rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}
+	}
+	return r.emit()
+}
+
+func ridePPO_SMA(core *talib.Core, p params, endIdx int, inReal []float64, optInFastPeriod int, optInSlowPeriod int) string {
+	if !rideGate(p) {
+		return ""
+	}
+	r := newRide()
+	lb, lbErr := core.PPO_SMALookback(optInFastPeriod, optInSlowPeriod)
+	if lbErr == nil {
+		r.lb = lb
+	}
+	navail := endIdx + 1
+	if len(inReal) < navail {
+		navail = len(inReal)
+	}
+	m := navail
+	if lbErr == nil {
+		m = 2*lb + 10
+	}
+	if m > navail {
+		m = navail
+	}
+	r.m = m
+	if m > rideMaxBars {
+		r.skip = 1
+		return r.emit()
+	}
+	if m < 1 {
+		r.skip = 2
+		return r.emit()
+	}
+	if lbErr == nil && m < lb+2 {
+		r.skip = 3
+		return r.emit()
+	}
+	if !rideFinite(inReal[:m]) {
+		r.skip = 4
+		return r.emit()
+	}
+	key := fuzzHashInit()
+	key = rideMixStr(key, "TA_PPO_SMA")
+	key = rideMixU64(key, uint64(m))
+	key = rideMixU64(key, rideGen)
+	key = rideMixU64(key, uint64(p.i64("unstablePeriod", 0)))
+	key = rideMixU64(key, uint64(optInFastPeriod))
+	key = rideMixU64(key, uint64(optInSlowPeriod))
+	key = rideMixF64s(key, inReal[:m])
+	key = fuzzHashFin(key)
+	slot := key % rideSeenN
+	if e := rideSeen[slot]; e.key == key {
+		r.dedup = 1
+		r.openBars = e.open
+		r.fillBars = e.fill
+		return r.emit()
+	}
+	rb0 := make([]float64, m)
+	br, err := core.PPO_SMA(0, m-1, inReal[:m], optInFastPeriod, optInSlowPeriod, rb0)
+	if err != nil {
+		r.rcBatch = retCodeOf(err)
+		r.rcOpen = rideCode(core.PPO_SMAOpen(inReal[:m], optInFastPeriod, optInSlowPeriod))
+		fb0 := make([]float64, m)
+		r.rcFill = rideCode(core.PPO_SMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0))
+		cmp := r.rcOpen == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		cmp = r.rcFill == r.rcBatch
+		if cmp {
+			r.rej++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 3
+		}
+		return r.emit()
+	}
+	if lbErr != nil {
+		r.skip = 7
+		return r.emit()
+	}
+	beg, nb := br.BegIdx, br.NBElement
+	if nb == 0 {
+		r.skip = 5
+		return r.emit()
+	}
+	if beg != lb {
+		r.skip = 6
+		return r.emit()
+	}
+	st, u0, err := core.PPO_SMAOpen(inReal[:lb+1], optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		r.ok = false
+		r.leg = 1
+		r.bar = lb
+	} else {
+		cmp := true
+		if cmp && svXtierNe(rb0[lb-beg], u0, &r.benign) {
+			cmp = false
+			r.out = 0
+			r.batch = math.Float64bits(rb0[lb-beg])
+			r.stream = math.Float64bits(u0)
+		}
+		if cmp {
+			r.openBars++
+		}
+		if !cmp {
+			r.ok = false
+			r.leg = 1
+			r.bar = lb
+		}
+		for t := lb + 1; t < m; t++ {
+			u0, err := st.Update(inReal[t])
+			if err != nil {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+				break
+			}
+			cmp := true
+			if cmp && svXtierNe(rb0[t-beg], u0, &r.benign) {
+				cmp = false
+				r.out = 0
+				r.batch = math.Float64bits(rb0[t-beg])
+				r.stream = math.Float64bits(u0)
+			}
+			if cmp {
+				r.openBars++
+			}
+			if !cmp {
+				r.ok = false
+				r.leg = 1
+				r.bar = t
+			}
+			if !r.ok {
+				break
+			}
+		}
+	}
+	if r.ok {
+		fb0 := make([]float64, m)
+		_, rng, err := core.PPO_SMAOpenAndFill(inReal[:m], optInFastPeriod, optInSlowPeriod, fb0)
+		if err != nil {
+			r.ok = false
+			r.leg = 2
+		} else if rng.BegIdx != beg || rng.NBElement != nb {
+			r.ok = false
+			r.leg = 2
+		} else {
+			for k := 0; k < nb; k++ {
+				cmp := true
+				if cmp && svXtierNe(rb0[k], fb0[k], &r.benign) {
+					cmp = false
+					r.out = 0
+					r.batch = math.Float64bits(rb0[k])
+					r.stream = math.Float64bits(fb0[k])
+				}
+				if cmp {
+					r.fillBars++
+				}
+				if !cmp {
+					r.ok = false
+					r.leg = 2
+					r.bar = beg + k
+					break
+				}
+			}
+		}
+	}
+	if r.ok {
+		rideSeen[slot] = rideEntry{key, r.openBars, r.fillBars}
+	}
+	return r.emit()
+}
+
 func ridePSO(core *talib.Core, p params, endIdx int, inHigh []float64, inLow []float64, inClose []float64, optInFastK_Period int, optInEMAPeriod int) string {
 	if !rideGate(p) {
 		return ""
@@ -145596,6 +149085,122 @@ func bsAPO(r *benchRun) {
 	r.row("APO", nil, lb, hb, acc+float64(nb))
 }
 
+func bsAPO_EMA(r *benchRun) {
+	optInFastPeriod := benchInt(12)
+	optInSlowPeriod := benchInt(26)
+	lb, err := r.core.APO_EMALookback(optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		lb = -1
+	}
+	iters, mask := r.iters, r.mask&(benchFeedMax-1)
+	r.reserve(lb + iters)
+	rt0, f0 := r.rt[3], &r.feed[3]
+	acc, nb := 0.0, 0
+	for pass := range r.tb {
+		t := max(lb, 0)
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			rt0[t] = f0[it&mask]
+			o, _ := r.core.APO_EMA(t, t, rt0, optInFastPeriod, optInSlowPeriod, r.outR[0])
+			nb = o.NBElement
+			acc += r.outR[0][0]
+			t++
+		}
+		r.tb[pass] = time.Since(t0)
+	}
+	r.trackStart()
+	st, _, err := r.core.APO_EMAOpen(r.in[3], optInFastPeriod, optInSlowPeriod)
+	hb := r.trackEnd()
+	if err != nil {
+		r.row("APO_EMA", err, lb, 0, acc+float64(nb))
+		return
+	}
+	for pass := range r.tu {
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			v0, _ := st.Update(f0[it&mask])
+			acc += v0
+		}
+		r.tu[pass] = time.Since(t0)
+	}
+	blk := r.blk
+	for pass := range r.tp {
+		var tp time.Duration
+		for b := 0; b < r.nblk; b++ {
+			t0 := time.Now()
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Peek(f0[it&mask])
+				acc += v0
+			}
+			tp += time.Since(t0)
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Update(f0[it&mask])
+				acc += v0
+			}
+		}
+		r.tp[pass] = tp
+	}
+	r.row("APO_EMA", nil, lb, hb, acc+float64(nb))
+}
+
+func bsAPO_SMA(r *benchRun) {
+	optInFastPeriod := benchInt(12)
+	optInSlowPeriod := benchInt(26)
+	lb, err := r.core.APO_SMALookback(optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		lb = -1
+	}
+	iters, mask := r.iters, r.mask&(benchFeedMax-1)
+	r.reserve(lb + iters)
+	rt0, f0 := r.rt[3], &r.feed[3]
+	acc, nb := 0.0, 0
+	for pass := range r.tb {
+		t := max(lb, 0)
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			rt0[t] = f0[it&mask]
+			o, _ := r.core.APO_SMA(t, t, rt0, optInFastPeriod, optInSlowPeriod, r.outR[0])
+			nb = o.NBElement
+			acc += r.outR[0][0]
+			t++
+		}
+		r.tb[pass] = time.Since(t0)
+	}
+	r.trackStart()
+	st, _, err := r.core.APO_SMAOpen(r.in[3], optInFastPeriod, optInSlowPeriod)
+	hb := r.trackEnd()
+	if err != nil {
+		r.row("APO_SMA", err, lb, 0, acc+float64(nb))
+		return
+	}
+	for pass := range r.tu {
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			v0, _ := st.Update(f0[it&mask])
+			acc += v0
+		}
+		r.tu[pass] = time.Since(t0)
+	}
+	blk := r.blk
+	for pass := range r.tp {
+		var tp time.Duration
+		for b := 0; b < r.nblk; b++ {
+			t0 := time.Now()
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Peek(f0[it&mask])
+				acc += v0
+			}
+			tp += time.Since(t0)
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Update(f0[it&mask])
+				acc += v0
+			}
+		}
+		r.tp[pass] = tp
+	}
+	r.row("APO_SMA", nil, lb, hb, acc+float64(nb))
+}
+
 func bsAROON(r *benchRun) {
 	optInTimePeriod := benchInt(r.periodOr(14))
 	lb, err := r.core.AROONLookback(optInTimePeriod)
@@ -146141,6 +149746,73 @@ func bsBBANDS(r *benchRun) {
 	r.row("BBANDS", nil, lb, hb, acc+float64(nb))
 }
 
+func bsBBANDS_SMA(r *benchRun) {
+	optInTimePeriod := benchInt(r.periodOr(20))
+	optInNbDevUp := benchReal(2.000000000000000)
+	optInNbDevDn := benchReal(2.000000000000000)
+	lb, err := r.core.BBANDS_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	if err != nil {
+		lb = -1
+	}
+	iters, mask := r.iters, r.mask&(benchFeedMax-1)
+	r.reserve(lb + iters)
+	rt0, f0 := r.rt[3], &r.feed[3]
+	acc, nb := 0.0, 0
+	for pass := range r.tb {
+		t := max(lb, 0)
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			rt0[t] = f0[it&mask]
+			o, _ := r.core.BBANDS_SMA(t, t, rt0, optInTimePeriod, optInNbDevUp, optInNbDevDn, r.outR[0], r.outR[1], r.outR[2])
+			nb = o.NBElement
+			acc += r.outR[0][0]
+			acc += r.outR[1][0]
+			acc += r.outR[2][0]
+			t++
+		}
+		r.tb[pass] = time.Since(t0)
+	}
+	r.trackStart()
+	st, _, _, _, err := r.core.BBANDS_SMAOpen(r.in[3], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	hb := r.trackEnd()
+	if err != nil {
+		r.row("BBANDS_SMA", err, lb, 0, acc+float64(nb))
+		return
+	}
+	for pass := range r.tu {
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			v0, v1, v2, _ := st.Update(f0[it&mask])
+			acc += v0
+			acc += v1
+			acc += v2
+		}
+		r.tu[pass] = time.Since(t0)
+	}
+	blk := r.blk
+	for pass := range r.tp {
+		var tp time.Duration
+		for b := 0; b < r.nblk; b++ {
+			t0 := time.Now()
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, v1, v2, _ := st.Peek(f0[it&mask])
+				acc += v0
+				acc += v1
+				acc += v2
+			}
+			tp += time.Since(t0)
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, v1, v2, _ := st.Update(f0[it&mask])
+				acc += v0
+				acc += v1
+				acc += v2
+			}
+		}
+		r.tp[pass] = tp
+	}
+	r.row("BBANDS_SMA", nil, lb, hb, acc+float64(nb))
+}
+
 func bsBBW(r *benchRun) {
 	optInTimePeriod := benchInt(r.periodOr(20))
 	optInNbDevUp := benchReal(2.000000000000000)
@@ -146199,6 +149871,65 @@ func bsBBW(r *benchRun) {
 		r.tp[pass] = tp
 	}
 	r.row("BBW", nil, lb, hb, acc+float64(nb))
+}
+
+func bsBBW_SMA(r *benchRun) {
+	optInTimePeriod := benchInt(r.periodOr(20))
+	optInNbDevUp := benchReal(2.000000000000000)
+	optInNbDevDn := benchReal(2.000000000000000)
+	lb, err := r.core.BBW_SMALookback(optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	if err != nil {
+		lb = -1
+	}
+	iters, mask := r.iters, r.mask&(benchFeedMax-1)
+	r.reserve(lb + iters)
+	rt0, f0 := r.rt[3], &r.feed[3]
+	acc, nb := 0.0, 0
+	for pass := range r.tb {
+		t := max(lb, 0)
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			rt0[t] = f0[it&mask]
+			o, _ := r.core.BBW_SMA(t, t, rt0, optInTimePeriod, optInNbDevUp, optInNbDevDn, r.outR[0])
+			nb = o.NBElement
+			acc += r.outR[0][0]
+			t++
+		}
+		r.tb[pass] = time.Since(t0)
+	}
+	r.trackStart()
+	st, _, err := r.core.BBW_SMAOpen(r.in[3], optInTimePeriod, optInNbDevUp, optInNbDevDn)
+	hb := r.trackEnd()
+	if err != nil {
+		r.row("BBW_SMA", err, lb, 0, acc+float64(nb))
+		return
+	}
+	for pass := range r.tu {
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			v0, _ := st.Update(f0[it&mask])
+			acc += v0
+		}
+		r.tu[pass] = time.Since(t0)
+	}
+	blk := r.blk
+	for pass := range r.tp {
+		var tp time.Duration
+		for b := 0; b < r.nblk; b++ {
+			t0 := time.Now()
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Peek(f0[it&mask])
+				acc += v0
+			}
+			tp += time.Since(t0)
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Update(f0[it&mask])
+				acc += v0
+			}
+		}
+		r.tp[pass] = tp
+	}
+	r.row("BBW_SMA", nil, lb, hb, acc+float64(nb))
 }
 
 func bsBETA(r *benchRun) {
@@ -155913,6 +159644,122 @@ func bsPPO(r *benchRun) {
 	r.row("PPO", nil, lb, hb, acc+float64(nb))
 }
 
+func bsPPO_EMA(r *benchRun) {
+	optInFastPeriod := benchInt(12)
+	optInSlowPeriod := benchInt(26)
+	lb, err := r.core.PPO_EMALookback(optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		lb = -1
+	}
+	iters, mask := r.iters, r.mask&(benchFeedMax-1)
+	r.reserve(lb + iters)
+	rt0, f0 := r.rt[3], &r.feed[3]
+	acc, nb := 0.0, 0
+	for pass := range r.tb {
+		t := max(lb, 0)
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			rt0[t] = f0[it&mask]
+			o, _ := r.core.PPO_EMA(t, t, rt0, optInFastPeriod, optInSlowPeriod, r.outR[0])
+			nb = o.NBElement
+			acc += r.outR[0][0]
+			t++
+		}
+		r.tb[pass] = time.Since(t0)
+	}
+	r.trackStart()
+	st, _, err := r.core.PPO_EMAOpen(r.in[3], optInFastPeriod, optInSlowPeriod)
+	hb := r.trackEnd()
+	if err != nil {
+		r.row("PPO_EMA", err, lb, 0, acc+float64(nb))
+		return
+	}
+	for pass := range r.tu {
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			v0, _ := st.Update(f0[it&mask])
+			acc += v0
+		}
+		r.tu[pass] = time.Since(t0)
+	}
+	blk := r.blk
+	for pass := range r.tp {
+		var tp time.Duration
+		for b := 0; b < r.nblk; b++ {
+			t0 := time.Now()
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Peek(f0[it&mask])
+				acc += v0
+			}
+			tp += time.Since(t0)
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Update(f0[it&mask])
+				acc += v0
+			}
+		}
+		r.tp[pass] = tp
+	}
+	r.row("PPO_EMA", nil, lb, hb, acc+float64(nb))
+}
+
+func bsPPO_SMA(r *benchRun) {
+	optInFastPeriod := benchInt(12)
+	optInSlowPeriod := benchInt(26)
+	lb, err := r.core.PPO_SMALookback(optInFastPeriod, optInSlowPeriod)
+	if err != nil {
+		lb = -1
+	}
+	iters, mask := r.iters, r.mask&(benchFeedMax-1)
+	r.reserve(lb + iters)
+	rt0, f0 := r.rt[3], &r.feed[3]
+	acc, nb := 0.0, 0
+	for pass := range r.tb {
+		t := max(lb, 0)
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			rt0[t] = f0[it&mask]
+			o, _ := r.core.PPO_SMA(t, t, rt0, optInFastPeriod, optInSlowPeriod, r.outR[0])
+			nb = o.NBElement
+			acc += r.outR[0][0]
+			t++
+		}
+		r.tb[pass] = time.Since(t0)
+	}
+	r.trackStart()
+	st, _, err := r.core.PPO_SMAOpen(r.in[3], optInFastPeriod, optInSlowPeriod)
+	hb := r.trackEnd()
+	if err != nil {
+		r.row("PPO_SMA", err, lb, 0, acc+float64(nb))
+		return
+	}
+	for pass := range r.tu {
+		t0 := time.Now()
+		for it := 0; it < iters; it++ {
+			v0, _ := st.Update(f0[it&mask])
+			acc += v0
+		}
+		r.tu[pass] = time.Since(t0)
+	}
+	blk := r.blk
+	for pass := range r.tp {
+		var tp time.Duration
+		for b := 0; b < r.nblk; b++ {
+			t0 := time.Now()
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Peek(f0[it&mask])
+				acc += v0
+			}
+			tp += time.Since(t0)
+			for it := b * blk; it < (b+1)*blk; it++ {
+				v0, _ := st.Update(f0[it&mask])
+				acc += v0
+			}
+		}
+		r.tp[pass] = tp
+	}
+	r.row("PPO_SMA", nil, lb, hb, acc+float64(nb))
+}
+
 func bsPSO(r *benchRun) {
 	optInFastK_Period := benchInt(8)
 	optInEMAPeriod := benchInt(5)
@@ -159997,6 +163844,12 @@ func benchStreamAll(r *benchRun, filter string) {
 	if benchMatches(filter, "APO") {
 		bsAPO(r)
 	}
+	if benchMatches(filter, "APO_EMA") {
+		bsAPO_EMA(r)
+	}
+	if benchMatches(filter, "APO_SMA") {
+		bsAPO_SMA(r)
+	}
 	if benchMatches(filter, "AROON") {
 		bsAROON(r)
 	}
@@ -160024,8 +163877,14 @@ func benchStreamAll(r *benchRun, filter string) {
 	if benchMatches(filter, "BBANDS") {
 		bsBBANDS(r)
 	}
+	if benchMatches(filter, "BBANDS_SMA") {
+		bsBBANDS_SMA(r)
+	}
 	if benchMatches(filter, "BBW") {
 		bsBBW(r)
+	}
+	if benchMatches(filter, "BBW_SMA") {
+		bsBBW_SMA(r)
 	}
 	if benchMatches(filter, "BETA") {
 		bsBETA(r)
@@ -160503,6 +164362,12 @@ func benchStreamAll(r *benchRun, filter string) {
 	}
 	if benchMatches(filter, "PPO") {
 		bsPPO(r)
+	}
+	if benchMatches(filter, "PPO_EMA") {
+		bsPPO_EMA(r)
+	}
+	if benchMatches(filter, "PPO_SMA") {
+		bsPPO_SMA(r)
 	}
 	if benchMatches(filter, "PSO") {
 		bsPSO(r)

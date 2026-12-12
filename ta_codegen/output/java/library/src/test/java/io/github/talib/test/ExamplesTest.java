@@ -281,6 +281,30 @@ public class ExamplesTest {
         check("APO", allFinite(out, r.count()));
     }
 
+    static void apoEma() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.apoEma(0, series.length - 1, series, 12, 26, out);
+        if (!check("APO_EMA", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("APO_EMA", allFinite(out, r.count()));
+    }
+
+    static void apoSma() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.apoSma(0, series.length - 1, series, 12, 26, out);
+        if (!check("APO_SMA", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("APO_SMA", allFinite(out, r.count()));
+    }
+
     static void aroon() {
         double[] high = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
@@ -418,6 +442,24 @@ public class ExamplesTest {
         check("BBANDS", allFinite(upperBand, r.count()));
     }
 
+    static void bbandsSma() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] upperBand = new double[252];
+        double[] middleBand = new double[252];
+        double[] lowerBand = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.bbandsSma(0, series.length - 1, series, 20, 2.0, 2.0,
+                                    upperBand, middleBand, lowerBand);
+        if (!check("BBANDS_SMA", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d:%n", r.count(), r.begIdx());
+        System.out.printf(Locale.ROOT, "upperBand = [%.4f, ..., %.4f]%n", upperBand[0], upperBand[r.count() - 1]);
+        System.out.printf(Locale.ROOT, "middleBand = [%.4f, ..., %.4f]%n", middleBand[0], middleBand[r.count() - 1]);
+        System.out.printf(Locale.ROOT, "lowerBand = [%.4f, ..., %.4f]%n", lowerBand[0], lowerBand[r.count() - 1]);
+        check("BBANDS_SMA", allFinite(upperBand, r.count()));
+    }
+
     static void bbw() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -428,6 +470,18 @@ public class ExamplesTest {
         if (!check("BBW", r.count() > 2)) return;
         System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
         check("BBW", allFinite(out, r.count()));
+    }
+
+    static void bbwSma() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.bbwSma(0, series.length - 1, series, 20, 2.0, 2.0, out);
+        if (!check("BBW_SMA", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("BBW_SMA", allFinite(out, r.count()));
     }
 
     static void beta() {
@@ -2887,6 +2941,30 @@ public class ExamplesTest {
         check("PPO", allFinite(out, r.count()));
     }
 
+    static void ppoEma() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.ppoEma(0, series.length - 1, series, 12, 26, out);
+        if (!check("PPO_EMA", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("PPO_EMA", allFinite(out, r.count()));
+    }
+
+    static void ppoSma() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.ppoSma(0, series.length - 1, series, 12, 26, out);
+        if (!check("PPO_SMA", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("PPO_SMA", allFinite(out, r.count()));
+    }
+
     static void pso() {
         double[] high = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
@@ -3841,6 +3919,8 @@ public class ExamplesTest {
         alma();
         ao();
         apo();
+        apoEma();
+        apoSma();
         aroon();
         aroonosc();
         asi();
@@ -3850,7 +3930,9 @@ public class ExamplesTest {
         avgdev();
         avgprice();
         bbands();
+        bbandsSma();
         bbw();
+        bbwSma();
         beta();
         bop();
         cci();
@@ -4010,6 +4092,8 @@ public class ExamplesTest {
         plusDi();
         plusDm();
         ppo();
+        ppoEma();
+        ppoSma();
         pso();
         psy();
         pvi();

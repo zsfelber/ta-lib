@@ -1472,6 +1472,122 @@ fn legs_APO(r: &mut Report) {
     r.legs_done("APO", 1);
 }
 
+const V_APO_EMA: &[(&str, i32, i32)] = &[
+    ("defaults", i32::MIN, i32::MIN),
+    ("minimums", 2i32, 2i32),
+];
+
+fn sub_APO_EMA(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInFastPeriod, optInSlowPeriod) in V_APO_EMA {
+        let Ok(lb) = core.apo_ema_lookback(optInFastPeriod, optInSlowPeriod) else { continue; };
+        r.control("APO_EMA", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_ema_impl(0, lb, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("APO_EMA", label); continue; }
+        r.quiet("APO_EMA", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_ema_impl(0, lb - 1, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_APO_EMA(r: &mut Report) {
+    let core = Core::new();
+    let optInFastPeriod = i32::MIN;
+    let optInSlowPeriod = i32::MIN;
+    let Ok(lb) = core.apo_ema_lookback(optInFastPeriod, optInSlowPeriod) else { r.no_legs("APO_EMA"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("APO_EMA", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_ema_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("APO_EMA", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_ema_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("APO_EMA", 1);
+}
+
+const V_APO_SMA: &[(&str, i32, i32)] = &[
+    ("defaults", i32::MIN, i32::MIN),
+    ("minimums", 2i32, 2i32),
+];
+
+fn sub_APO_SMA(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInFastPeriod, optInSlowPeriod) in V_APO_SMA {
+        let Ok(lb) = core.apo_sma_lookback(optInFastPeriod, optInSlowPeriod) else { continue; };
+        r.control("APO_SMA", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_sma_impl(0, lb, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("APO_SMA", label); continue; }
+        r.quiet("APO_SMA", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_sma_impl(0, lb - 1, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_APO_SMA(r: &mut Report) {
+    let core = Core::new();
+    let optInFastPeriod = i32::MIN;
+    let optInSlowPeriod = i32::MIN;
+    let Ok(lb) = core.apo_sma_lookback(optInFastPeriod, optInSlowPeriod) else { r.no_legs("APO_SMA"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("APO_SMA", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_sma_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("APO_SMA", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.apo_sma_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("APO_SMA", 1);
+}
+
 const V_AROON: &[(&str, i32)] = &[
     ("defaults", i32::MIN),
     ("minimums", 2i32),
@@ -2193,6 +2309,73 @@ fn legs_BBANDS(r: &mut Report) {
     r.legs_done("BBANDS", 1);
 }
 
+const V_BBANDS_SMA: &[(&str, i32, f64, f64)] = &[
+    ("defaults", i32::MIN, Core::REAL_DEFAULT, Core::REAL_DEFAULT),
+    ("minimums", 2i32, -3e37f64, -3e37f64),
+];
+
+fn sub_BBANDS_SMA(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod, optInNbDevUp, optInNbDevDn) in V_BBANDS_SMA {
+        let Ok(lb) = core.bbands_sma_lookback(optInTimePeriod, optInNbDevUp, optInNbDevDn) else { continue; };
+        r.control("BBANDS_SMA", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealUpperBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealMiddleBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealLowerBand: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbands_sma_impl(0, lb, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("BBANDS_SMA", label); continue; }
+        r.quiet("BBANDS_SMA", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealUpperBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealMiddleBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealLowerBand: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbands_sma_impl(0, lb - 1, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_BBANDS_SMA(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let optInNbDevUp = Core::REAL_DEFAULT;
+    let optInNbDevDn = Core::REAL_DEFAULT;
+    let Ok(lb) = core.bbands_sma_lookback(optInTimePeriod, optInNbDevUp, optInNbDevDn) else { r.no_legs("BBANDS_SMA"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outRealUpperBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealMiddleBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealLowerBand: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("BBANDS_SMA", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbands_sma_impl(startIdx, endIdx, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outRealUpperBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealMiddleBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealLowerBand: Vec<f64> = vec![Default::default(); 5];
+        r.leg("BBANDS_SMA", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbands_sma_impl(startIdx, endIdx, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("BBANDS_SMA", 1);
+}
+
 const V_BBW: &[(&str, i32, f64, f64, MAType)] = &[
     ("defaults", i32::MIN, Core::REAL_DEFAULT, Core::REAL_DEFAULT, MAType::DEFAULT),
     ("minimums", 2i32, -3e37f64, -3e37f64, MAType::DEFAULT),
@@ -2285,6 +2468,65 @@ fn legs_BBW(r: &mut Report) {
         }));
     }
     r.legs_done("BBW", 1);
+}
+
+const V_BBW_SMA: &[(&str, i32, f64, f64)] = &[
+    ("defaults", i32::MIN, Core::REAL_DEFAULT, Core::REAL_DEFAULT),
+    ("minimums", 2i32, -3e37f64, -3e37f64),
+];
+
+fn sub_BBW_SMA(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod, optInNbDevUp, optInNbDevDn) in V_BBW_SMA {
+        let Ok(lb) = core.bbw_sma_lookback(optInTimePeriod, optInNbDevUp, optInNbDevDn) else { continue; };
+        r.control("BBW_SMA", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbw_sma_impl(0, lb, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("BBW_SMA", label); continue; }
+        r.quiet("BBW_SMA", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbw_sma_impl(0, lb - 1, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_BBW_SMA(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let optInNbDevUp = Core::REAL_DEFAULT;
+    let optInNbDevDn = Core::REAL_DEFAULT;
+    let Ok(lb) = core.bbw_sma_lookback(optInTimePeriod, optInNbDevUp, optInNbDevDn) else { r.no_legs("BBW_SMA"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("BBW_SMA", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbw_sma_impl(startIdx, endIdx, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("BBW_SMA", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.bbw_sma_impl(startIdx, endIdx, &inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("BBW_SMA", 1);
 }
 
 const V_BETA: &[(&str, i32)] = &[
@@ -16090,6 +16332,122 @@ fn legs_PPO(r: &mut Report) {
     r.legs_done("PPO", 1);
 }
 
+const V_PPO_EMA: &[(&str, i32, i32)] = &[
+    ("defaults", i32::MIN, i32::MIN),
+    ("minimums", 2i32, 2i32),
+];
+
+fn sub_PPO_EMA(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInFastPeriod, optInSlowPeriod) in V_PPO_EMA {
+        let Ok(lb) = core.ppo_ema_lookback(optInFastPeriod, optInSlowPeriod) else { continue; };
+        r.control("PPO_EMA", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_ema_impl(0, lb, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("PPO_EMA", label); continue; }
+        r.quiet("PPO_EMA", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_ema_impl(0, lb - 1, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_PPO_EMA(r: &mut Report) {
+    let core = Core::new();
+    let optInFastPeriod = i32::MIN;
+    let optInSlowPeriod = i32::MIN;
+    let Ok(lb) = core.ppo_ema_lookback(optInFastPeriod, optInSlowPeriod) else { r.no_legs("PPO_EMA"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("PPO_EMA", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_ema_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("PPO_EMA", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_ema_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("PPO_EMA", 1);
+}
+
+const V_PPO_SMA: &[(&str, i32, i32)] = &[
+    ("defaults", i32::MIN, i32::MIN),
+    ("minimums", 2i32, 2i32),
+];
+
+fn sub_PPO_SMA(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInFastPeriod, optInSlowPeriod) in V_PPO_SMA {
+        let Ok(lb) = core.ppo_sma_lookback(optInFastPeriod, optInSlowPeriod) else { continue; };
+        r.control("PPO_SMA", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_sma_impl(0, lb, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("PPO_SMA", label); continue; }
+        r.quiet("PPO_SMA", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_sma_impl(0, lb - 1, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_PPO_SMA(r: &mut Report) {
+    let core = Core::new();
+    let optInFastPeriod = i32::MIN;
+    let optInSlowPeriod = i32::MIN;
+    let Ok(lb) = core.ppo_sma_lookback(optInFastPeriod, optInSlowPeriod) else { r.no_legs("PPO_SMA"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("PPO_SMA", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_sma_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("PPO_SMA", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ppo_sma_impl(startIdx, endIdx, &inReal, optInFastPeriod, optInSlowPeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("PPO_SMA", 1);
+}
+
 const V_PSO: &[(&str, i32, i32)] = &[
     ("defaults", i32::MIN, i32::MIN),
     ("minimums", 1i32, 1i32),
@@ -20968,6 +21326,8 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("ALMA", sub_ALMA, legs_ALMA),
     ("AO", sub_AO, legs_AO),
     ("APO", sub_APO, legs_APO),
+    ("APO_EMA", sub_APO_EMA, legs_APO_EMA),
+    ("APO_SMA", sub_APO_SMA, legs_APO_SMA),
     ("AROON", sub_AROON, legs_AROON),
     ("AROONOSC", sub_AROONOSC, legs_AROONOSC),
     ("ASI", sub_ASI, legs_ASI),
@@ -20977,7 +21337,9 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("AVGDEV", sub_AVGDEV, legs_AVGDEV),
     ("AVGPRICE", sub_AVGPRICE, legs_AVGPRICE),
     ("BBANDS", sub_BBANDS, legs_BBANDS),
+    ("BBANDS_SMA", sub_BBANDS_SMA, legs_BBANDS_SMA),
     ("BBW", sub_BBW, legs_BBW),
+    ("BBW_SMA", sub_BBW_SMA, legs_BBW_SMA),
     ("BETA", sub_BETA, legs_BETA),
     ("BOP", sub_BOP, legs_BOP),
     ("CCI", sub_CCI, legs_CCI),
@@ -21137,6 +21499,8 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("PLUS_DI", sub_PLUS_DI, legs_PLUS_DI),
     ("PLUS_DM", sub_PLUS_DM, legs_PLUS_DM),
     ("PPO", sub_PPO, legs_PPO),
+    ("PPO_EMA", sub_PPO_EMA, legs_PPO_EMA),
+    ("PPO_SMA", sub_PPO_SMA, legs_PPO_SMA),
     ("PSO", sub_PSO, legs_PSO),
     ("PSY", sub_PSY, legs_PSY),
     ("PVI", sub_PVI, legs_PVI),
@@ -21243,7 +21607,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 250, "probe count");
+    assert_eq!(PROBES.len(), 256, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

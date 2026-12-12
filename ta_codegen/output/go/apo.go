@@ -35,12 +35,6 @@
 
 package talib
 
-import "math"
-
-// float64(x*y) and float64(<literal>) round where C rounds: without the
-// conversion Go may fuse a product into a multiply-add, or fold a constant
-// expression exactly, and the last bit then differs from C's.
-
 func (c *Core) apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType int32) int32 {
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
@@ -93,182 +87,21 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 		return Success
 	}
 	if optInMAType == int32(MATypeSMA) {
-		var _fastTotal float64
-		var _slowTotal float64
-		var _fastValue float64
-		var _slowValue float64
-		var _i int32
-		var _j int32
-		var _outIdx int32
-		var _fastStart int32
-		var _slowStart int32
-		var _fastTrailing int32
-		var _slowTrailing int32
-		if optInSlowPeriod < optInFastPeriod {
-			tempInteger = optInSlowPeriod
-			optInSlowPeriod = optInFastPeriod
-			optInFastPeriod = tempInteger
+		_X0, _E0 := c.APO_SMA(int(startIdx), int(endIdx), inReal, int(optInFastPeriod), int(optInSlowPeriod), outReal)
+		if _E0 != nil {
+			return _E0.(RetCode)
 		}
-		_fastStart = optInFastPeriod - 1
-		if _fastStart < startIdx {
-			_fastStart = startIdx
-		}
-		_slowStart = optInSlowPeriod - 1
-		if _slowStart < startIdx {
-			_slowStart = startIdx
-		}
-		_fastTrailing = _fastStart - (optInFastPeriod - 1)
-		_fastTotal = 0.0
-		_j = _fastTrailing
-		if _n0 := int(_fastStart) - int(_j); _n0 > 0 {
-			_r2 := inReal[_j:][:_n0]
-			for _k1 := range _r2 {
-				_fastTotal += _r2[_k1]
-			}
-		}
-		_slowTrailing = _slowStart - (optInSlowPeriod - 1)
-		_slowTotal = 0.0
-		_j = _slowTrailing
-		if _n3 := int(_slowStart) - int(_j); _n3 > 0 {
-			_r5 := inReal[_j:][:_n3]
-			for _k4 := range _r5 {
-				_slowTotal += _r5[_k4]
-			}
-		}
-		_i = _fastStart
-		if _n6 := int(_slowStart) - int(_i); _n6 > 0 {
-			_r8 := inReal[_i:][:_n6]
-			_r9 := inReal[_fastTrailing:][:_n6]
-			for _k7 := range _r8 {
-				_fastTotal += _r8[_k7]
-				_fastTotal -= _r9[_k7]
-			}
-			_fastTrailing += int32(_n6)
-		}
-		_outIdx = 0
-		_i = _slowStart
-		if _n10 := int(endIdx) - int(_i) + 1; _n10 > 0 {
-			_r12 := inReal[_i:][:_n10]
-			_r13 := inReal[_fastTrailing:][:_n10]
-			_r14 := inReal[_slowTrailing:][:_n10]
-			_r15 := outReal[_outIdx:][:_n10]
-			for _k11 := range _r12 {
-				_fastTotal += _r12[_k11]
-				_fastValue = _fastTotal
-				_fastTotal -= _r13[_k11]
-				_slowTotal += _r12[_k11]
-				_slowValue = _slowTotal
-				_slowTotal -= _r14[_k11]
-				_r15[_k11] = _fastValue/float64(optInFastPeriod) - _slowValue/float64(optInSlowPeriod)
-			}
-			_outIdx += int32(_n10)
-		}
-		*outBegIdx = _slowStart
-		*outNBElement = _outIdx
+		*outBegIdx = int32(_X0.BegIdx)
+		*outNBElement = int32(_X0.NBElement)
 		return Success
 	}
 	if optInMAType == int32(MATypeEMA) {
-		var _eFastK float64
-		var _eSlowK float64
-		var _eFast float64
-		var _eSlow float64
-		var _eX float64
-		var _eFastBeta float64
-		var _eSlowBeta float64
-		var _eN int32
-		var _eToday int32
-		var _eFastToday int32
-		var _eSlowToday int32
-		var _eSlowStart int32
-		var _eOutIdx int32
-		if optInSlowPeriod < optInFastPeriod {
-			tempInteger = optInSlowPeriod
-			optInSlowPeriod = optInFastPeriod
-			optInFastPeriod = tempInteger
+		_X1, _E1 := c.APO_EMA(int(startIdx), int(endIdx), inReal, int(optInFastPeriod), int(optInSlowPeriod), outReal)
+		if _E1 != nil {
+			return _E1.(RetCode)
 		}
-		_eFastBeta = float64(optInFastPeriod-1) / float64(optInFastPeriod+1)
-		_eFastK = 1.0 - _eFastBeta
-		if _eFastBeta < 0.5 {
-			_eFastBeta = 1.0 - _eFastK
-		}
-		_eSlowBeta = float64(optInSlowPeriod-1) / float64(optInSlowPeriod+1)
-		_eSlowK = 1.0 - _eSlowBeta
-		if _eSlowBeta < 0.5 {
-			_eSlowBeta = 1.0 - _eSlowK
-		}
-		_eFastToday = c.emaLookback(optInFastPeriod)
-		if _eFastToday < startIdx {
-			_eFastToday = startIdx
-		}
-		_eFastToday -= c.emaLookback(optInFastPeriod)
-		_eSlowStart = c.emaLookback(optInSlowPeriod)
-		if _eSlowStart < startIdx {
-			_eSlowStart = startIdx
-		}
-		_eSlowToday = _eSlowStart - c.emaLookback(optInSlowPeriod)
-		if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
-			_eFast = inReal[0]
-			_eSlow = inReal[0]
-			_eToday = 1
-			if _n16 := int(_eSlowStart) - int(_eToday) + 1; _n16 > 0 {
-				_r18 := inReal[_eToday:][:_n16]
-				for _k17 := range _r18 {
-					_eX = _r18[_k17]
-					_eFast = math.FMA(_eFastBeta, _eFast, float64(_eFastK*_eX))
-					_eSlow = math.FMA(_eSlowBeta, _eSlow, float64(_eSlowK*_eX))
-				}
-			}
-		} else {
-			_eFast = 0.0
-			_eN = 0
-			if _n19 := int(optInFastPeriod) - int(_eN); _n19 > 0 {
-				_r21 := inReal[_eFastToday:][:_n19]
-				for _k20 := range _r21 {
-					_eFast += _r21[_k20]
-				}
-				_eFastToday += int32(_n19)
-			}
-			_eFast = _eFast / float64(optInFastPeriod)
-			if _n22 := int(_eSlowStart) - int(_eFastToday) + 1; _n22 > 0 {
-				_r24 := inReal[_eFastToday:][:_n22]
-				for _k23 := range _r24 {
-					_eFast = math.FMA(_eFastBeta, _eFast, float64(_eFastK*_r24[_k23]))
-				}
-			}
-			_eSlow = 0.0
-			_eN = 0
-			if _n25 := int(optInSlowPeriod) - int(_eN); _n25 > 0 {
-				_r27 := inReal[_eSlowToday:][:_n25]
-				for _k26 := range _r27 {
-					_eSlow += _r27[_k26]
-				}
-				_eSlowToday += int32(_n25)
-			}
-			_eSlow = _eSlow / float64(optInSlowPeriod)
-			if _n28 := int(_eSlowStart) - int(_eSlowToday) + 1; _n28 > 0 {
-				_r30 := inReal[_eSlowToday:][:_n28]
-				for _k29 := range _r30 {
-					_eSlow = math.FMA(_eSlowBeta, _eSlow, float64(_eSlowK*_r30[_k29]))
-				}
-			}
-		}
-		_eOutIdx = 0
-		outReal[_eOutIdx] = _eFast - _eSlow
-		_eOutIdx += 1
-		_eToday = _eSlowStart + 1
-		if _n31 := int(endIdx) - int(_eToday) + 1; _n31 > 0 {
-			_r33 := inReal[_eToday:][:_n31]
-			_r34 := outReal[_eOutIdx:][:_n31]
-			for _k32 := range _r33 {
-				_eX = _r33[_k32]
-				_eFast = math.FMA(_eFastBeta, _eFast, float64(_eFastK*_eX))
-				_eSlow = math.FMA(_eSlowBeta, _eSlow, float64(_eSlowK*_eX))
-				_r34[_k32] = _eFast - _eSlow
-			}
-			_eOutIdx += int32(_n31)
-		}
-		*outBegIdx = _eSlowStart
-		*outNBElement = _eOutIdx
+		*outBegIdx = int32(_X1.BegIdx)
+		*outNBElement = int32(_X1.NBElement)
 		return Success
 	}
 	tempBuffer = make([]float64, endIdx-startIdx+1)
@@ -277,23 +110,23 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 		optInSlowPeriod = optInFastPeriod
 		optInFastPeriod = tempInteger
 	}
-	_X35, _E35 := c.MA(int(startIdx), int(endIdx), inReal, int(optInFastPeriod), MAType(optInMAType), tempBuffer)
-	if _E35 != nil {
-		return _E35.(RetCode)
+	_X2, _E2 := c.MA(int(startIdx), int(endIdx), inReal, int(optInFastPeriod), MAType(optInMAType), tempBuffer)
+	if _E2 != nil {
+		return _E2.(RetCode)
 	}
-	fastNb = int32(_X35.NBElement)
-	_X36, _E36 := c.MA(int(startIdx), int(endIdx), inReal, int(optInSlowPeriod), MAType(optInMAType), outReal)
-	if _E36 != nil {
-		return _E36.(RetCode)
+	fastNb = int32(_X2.NBElement)
+	_X3, _E3 := c.MA(int(startIdx), int(endIdx), inReal, int(optInSlowPeriod), MAType(optInMAType), outReal)
+	if _E3 != nil {
+		return _E3.(RetCode)
 	}
-	*outBegIdx = int32(_X36.BegIdx)
-	*outNBElement = int32(_X36.NBElement)
+	*outBegIdx = int32(_X3.BegIdx)
+	*outNBElement = int32(_X3.NBElement)
 	offset = fastNb - *outNBElement
 	i = 0
-	if _n37 := int(*outNBElement) - int(i); _n37 > 0 {
-		_r39 := outReal[i:][:_n37]
-		for _k38 := range _r39 {
-			_r39[_k38] = tempBuffer[i+int32(_k38)+offset] - _r39[_k38]
+	if _n4 := int(*outNBElement) - int(i); _n4 > 0 {
+		_r6 := outReal[i:][:_n4]
+		for _k5 := range _r6 {
+			_r6[_k5] = tempBuffer[i+int32(_k5)+offset] - _r6[_k5]
 		}
 	}
 	return Success

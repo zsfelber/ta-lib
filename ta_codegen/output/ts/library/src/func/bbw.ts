@@ -54,6 +54,7 @@ import { fma } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
 import { bbandsLookbackPositional } from './bbands.ts';
+import { bbwSmaPositional } from './bbwSma.ts';
 import { MaStream, maOpenAndFillInternal, maPositional } from './ma.ts';
 import { VarStream, varOpenAndFillInternal, varPositional } from './var.ts';
 
@@ -155,163 +156,11 @@ export function bbwImpl(
   } else if (optInMAType < MATypes.Min || optInMAType > MATypes.Max) {
     return RetCode.BAD_PARAM;
   }
+  /* Use the same fused SMA recurrence in batch and streaming mode. */
   if (optInMAType === MAType.SMA) {
-    /* Keep the middle band's divide in the recurrence, where the running
-     * sums' dependency chain hides it; everything downstream of the
-     * variance, the square root included, belongs in the tile pass, where
-     * it vectorizes.
-     */
-    const _mid = new Float64Array(256);
-    let maTotal = 0;
-    let shift = 0;
-    let varTotal1 = 0;
-    let varTotal2 = 0;
-    let meanValue1 = 0;
-    let variance = 0;
-    let _invPeriod = 0;
-    let _tempReal = 0;
-    let _peakTotal2 = 0;
-    let _i = 0;
-    let _j = 0;
-    let _k = 0;
-    let _outIdx = 0;
-    let _tileBase = 0;
-    let _tileEnd = 0;
-    let _trailingIdx = 0;
-    let _windowStart = 0;
-    let _lookbackTotal = 0;
-    let _barsSinceReseed = 0;
-    _lookbackTotal = optInTimePeriod - 1;
-    if (startIdx < _lookbackTotal) {
-      startIdx = _lookbackTotal;
-    }
-    if (startIdx > endIdx) {
-      outBegIdx.value = 0;
-      outNBElement.value = 0;
-      return RetCode.SUCCESS;
-    }
-    _invPeriod = 1.0 / optInTimePeriod;
-    _trailingIdx = startIdx - _lookbackTotal;
-    shift = inReal[_trailingIdx];
-    maTotal = 0.0;
-    varTotal1 = 0.0;
-    varTotal2 = 0.0;
-    for (_j = _trailingIdx; _j < startIdx; _j += 1) {
-      maTotal += inReal[_j];
-      _tempReal = inReal[_j] - shift;
-      varTotal1 += _tempReal;
-      _tempReal *= _tempReal;
-      varTotal2 += _tempReal;
-    }
-    _i = startIdx;
-    _outIdx = 0;
-    _barsSinceReseed = ((32 * optInTimePeriod) | 0);
-    _peakTotal2 = varTotal2;
-    do {
-      if (endIdx - _i > 255) {
-        _tileEnd = _i + 255;
-      } else {
-        _tileEnd = endIdx;
-      }
-      _tileBase = _outIdx;
-      do {
-        maTotal += inReal[_i];
-        _tempReal = inReal[_i] - shift;
-        varTotal1 += _tempReal;
-        _tempReal *= _tempReal;
-        varTotal2 += _tempReal;
-        _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-        meanValue1 = varTotal1 * _invPeriod;
-        variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-        _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;
-        maTotal -= inReal[_trailingIdx];
-        _tempReal = inReal[_trailingIdx] - shift;
-        varTotal1 -= _tempReal;
-        _tempReal *= _tempReal;
-        varTotal2 -= _tempReal;
-        _trailingIdx += 1;
-        _barsSinceReseed -= 1;
-        if (variance < 1e-6 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0) {
-          _barsSinceReseed = ((32 * optInTimePeriod) | 0);
-          _windowStart = _i - _lookbackTotal;
-          _tempReal = 0.0;
-          for (_j = _windowStart; _j <= _i; _j += 1) {
-            _tempReal += inReal[_j];
-          }
-          shift = _tempReal * _invPeriod;
-          varTotal1 = 0.0;
-          varTotal2 = 0.0;
-          for (_j = _windowStart; _j <= _i; _j += 1) {
-            _tempReal = inReal[_j] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-          }
-          meanValue1 = varTotal1 * _invPeriod;
-          variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-          if (variance < 1e-6 * (varTotal2 * _invPeriod)) {
-            shift = inReal[_i];
-            varTotal1 = 0.0;
-            varTotal2 = 0.0;
-            for (_j = _windowStart; _j <= _i; _j += 1) {
-              _tempReal = inReal[_j] - shift;
-              varTotal1 += _tempReal;
-              _tempReal *= _tempReal;
-              varTotal2 += _tempReal;
-            }
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-          }
-          _peakTotal2 = varTotal2;
-          if (variance < 1e-12 * (varTotal2 * _invPeriod)) {
-            variance = 0.0;
-          }
-          _tempReal = inReal[_windowStart] - shift;
-          varTotal1 -= _tempReal;
-          _tempReal *= _tempReal;
-          varTotal2 -= _tempReal;
-        }
-        /* outReal may be inReal: at startIdx == optInTimePeriod-1 this
-         * slot is the first one the rebuild above reads.
-         */
-        outReal[_outIdx] = variance;
-        _outIdx += 1;
-        _i += 1;
-      } while (_i <= _tileEnd);
-      /* Each band is rounded as TA_BBANDS rounds it and the width is taken
-       * from the two rounded bands, then scaled after the divide, which
-       * keeps BBW bit-identical to ((upper - lower) / middle) * 100 over
-       * TA_BBANDS' outputs.
-       *
-       * Store, then overwrite: gcc keeps a guarded or selected quotient
-       * scalar under -ftrapping-math, and says nothing.
-       */
-      if (optInNbDevUp === optInNbDevDn) {
-        for (_k = 0; _k < _outIdx - _tileBase; _k += 1) {
-          middle = _mid[_k];
-          tempReal = Math.sqrt(outReal[_tileBase + _k]) * optInNbDevUp;
-          upper = middle + tempReal;
-          lower = middle - tempReal;
-          outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-          if (middle === 0.0) {
-            outReal[_tileBase + _k] = 0.0;
-          }
-        }
-      } else {
-        for (_k = 0; _k < _outIdx - _tileBase; _k += 1) {
-          middle = _mid[_k];
-          deviation = Math.sqrt(outReal[_tileBase + _k]);
-          upper = fma(deviation, optInNbDevUp, middle);
-          lower = middle - deviation * optInNbDevDn;
-          outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-          if (middle === 0.0) {
-            outReal[_tileBase + _k] = 0.0;
-          }
-        }
-      }
-    } while (_i <= endIdx);
-    outNBElement.value = _outIdx;
-    outBegIdx.value = startIdx;
+    const _xr0 = bbwSmaPositional(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outReal, core);
+    outBegIdx.value = _xr0.begIdx;
+    outNBElement.value = _xr0.count;
     return RetCode.SUCCESS;
   }
   if (bbwLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, (optInMAType as MAType), core) > endIdx) {
@@ -321,15 +170,15 @@ export function bbwImpl(
   }
   tempBuffer = new Float64Array(endIdx - startIdx + 1);
   /* Before the variance: it may be written over inReal. */
-  const _xr0 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer, core);
-  maBegIdx.value = _xr0.begIdx;
-  maNbElement.value = _xr0.count;
+  const _xr1 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer, core);
+  maBegIdx.value = _xr1.begIdx;
+  maNbElement.value = _xr1.count;
   /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
    * the variance's shift and reseed schedule are anchored on its start.
    */
-  const _xr1 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
-  outBegIdx.value = _xr1.begIdx;
-  outNBElement.value = _xr1.count;
+  const _xr2 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
+  outBegIdx.value = _xr2.begIdx;
+  outNBElement.value = _xr2.count;
   offset = maNbElement.value - outNBElement.value;
   if (optInNbDevUp === optInNbDevDn) {
     for (i = 0; i < outNBElement.value; i += 1) {
@@ -855,6 +704,7 @@ function bbwOpenImpl(
     return RetCode.INSUFFICIENT_HISTORY;
   }
   const sc_outReal = outStride === 1 ? outReal : new Float64Array(historyLen);
+  /* Use the same fused SMA recurrence in batch and streaming mode. */
   if (bbwLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, (optInMAType as MAType), core) > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;

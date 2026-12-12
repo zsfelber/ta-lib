@@ -53,6 +53,8 @@ extern const TA_FuncDef TA_DEF_ALLIGATOR;
 extern const TA_FuncDef TA_DEF_ALMA;
 extern const TA_FuncDef TA_DEF_AO;
 extern const TA_FuncDef TA_DEF_APO;
+extern const TA_FuncDef TA_DEF_APO_EMA;
+extern const TA_FuncDef TA_DEF_APO_SMA;
 extern const TA_FuncDef TA_DEF_AROON;
 extern const TA_FuncDef TA_DEF_AROONOSC;
 extern const TA_FuncDef TA_DEF_ASI;
@@ -62,7 +64,9 @@ extern const TA_FuncDef TA_DEF_ATR;
 extern const TA_FuncDef TA_DEF_AVGDEV;
 extern const TA_FuncDef TA_DEF_AVGPRICE;
 extern const TA_FuncDef TA_DEF_BBANDS;
+extern const TA_FuncDef TA_DEF_BBANDS_SMA;
 extern const TA_FuncDef TA_DEF_BBW;
+extern const TA_FuncDef TA_DEF_BBW_SMA;
 extern const TA_FuncDef TA_DEF_BETA;
 extern const TA_FuncDef TA_DEF_BOP;
 extern const TA_FuncDef TA_DEF_CCI;
@@ -222,6 +226,8 @@ extern const TA_FuncDef TA_DEF_PERCENTRANK;
 extern const TA_FuncDef TA_DEF_PLUS_DI;
 extern const TA_FuncDef TA_DEF_PLUS_DM;
 extern const TA_FuncDef TA_DEF_PPO;
+extern const TA_FuncDef TA_DEF_PPO_EMA;
+extern const TA_FuncDef TA_DEF_PPO_SMA;
 extern const TA_FuncDef TA_DEF_PSO;
 extern const TA_FuncDef TA_DEF_PSY;
 extern const TA_FuncDef TA_DEF_PVI;
@@ -331,6 +337,7 @@ const TA_FuncDef *TA_PerGroupFunc_2[] = {
 &TA_DEF_ALLIGATOR,
 &TA_DEF_ALMA,
 &TA_DEF_BBANDS,
+&TA_DEF_BBANDS_SMA,
 &TA_DEF_CE,
 &TA_DEF_CKSP,
 &TA_DEF_CPR,
@@ -373,6 +380,7 @@ const TA_FuncDef *TA_PerGroupFunc_3[] = {
 &TA_DEF_ADR,
 &TA_DEF_ATR,
 &TA_DEF_BBW,
+&TA_DEF_BBW_SMA,
 &TA_DEF_CVI,
 &TA_DEF_MASSI,
 &TA_DEF_NATR,
@@ -392,6 +400,8 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_ADXR,
 &TA_DEF_AO,
 &TA_DEF_APO,
+&TA_DEF_APO_EMA,
+&TA_DEF_APO_SMA,
 &TA_DEF_AROON,
 &TA_DEF_AROONOSC,
 &TA_DEF_ASI,
@@ -430,6 +440,8 @@ const TA_FuncDef *TA_PerGroupFunc_4[] = {
 &TA_DEF_PLUS_DI,
 &TA_DEF_PLUS_DM,
 &TA_DEF_PPO,
+&TA_DEF_PPO_EMA,
+&TA_DEF_PPO_SMA,
 &TA_DEF_PSO,
 &TA_DEF_PSY,
 &TA_DEF_QSTICK,

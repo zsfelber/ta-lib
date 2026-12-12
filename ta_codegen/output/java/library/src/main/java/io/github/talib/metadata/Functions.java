@@ -209,6 +209,8 @@ public final class Functions {
       put(m, f_ALMA());
       put(m, f_AO());
       put(m, f_APO());
+      put(m, f_APO_EMA());
+      put(m, f_APO_SMA());
       put(m, f_AROON());
       put(m, f_AROONOSC());
       put(m, f_ASI());
@@ -218,7 +220,9 @@ public final class Functions {
       put(m, f_AVGDEV());
       put(m, f_AVGPRICE());
       put(m, f_BBANDS());
+      put(m, f_BBANDS_SMA());
       put(m, f_BBW());
+      put(m, f_BBW_SMA());
       put(m, f_BETA());
       put(m, f_BOP());
       put(m, f_CCI());
@@ -378,6 +382,8 @@ public final class Functions {
       put(m, f_PLUS_DI());
       put(m, f_PLUS_DM());
       put(m, f_PPO());
+      put(m, f_PPO_EMA());
+      put(m, f_PPO_SMA());
       put(m, f_PSO());
       put(m, f_PSY());
       put(m, f_PVI());
@@ -716,6 +722,48 @@ public final class Functions {
          ));
    }
 
+   private static FuncInfo f_APO_EMA() {
+      return new FuncInfo(
+         "APO_EMA", "Momentum Indicators", "Absolute Price Oscillator with exponential moving averages", 0x02000000,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
+               "Fast Period", "Period of the fast EMA", 12.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
+               "Slow Period", "Period of the slow EMA", 26.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_APO_SMA() {
+      return new FuncInfo(
+         "APO_SMA", "Momentum Indicators", "Absolute Price Oscillator with simple moving averages", 0x02000000,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
+               "Fast Period", "Period of the fast SMA", 12.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
+               "Slow Period", "Period of the slow SMA", 26.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
    private static FuncInfo f_AROON() {
       return new FuncInfo(
          "AROON", "Momentum Indicators", "Aroon", 0x02000000,
@@ -869,6 +917,33 @@ public final class Functions {
          ));
    }
 
+   private static FuncInfo f_BBANDS_SMA() {
+      return new FuncInfo(
+         "BBANDS_SMA", "Overlap Studies", "Bollinger Bands with a simple moving average", 0x03000000,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 20.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
+               "Deviations up", "Deviation multiplier for upper band", 2.0,
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
+            new OptInputInfo(
+               OptInputType.REAL_RANGE, "optInNbDevDn", 0x00000000,
+               "Deviations down", "Deviation multiplier for lower band", 2.0,
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
+            new OutputInfo(OutputType.REAL, "outRealMiddleBand", 0x00000001),
+            new OutputInfo(OutputType.REAL, "outRealLowerBand", 0x00001000)
+         ));
+   }
+
    private static FuncInfo f_BBW() {
       return new FuncInfo(
          "BBW", "Volatility Indicators", "Bollinger BandWidth", 0x02000008,
@@ -892,6 +967,31 @@ public final class Functions {
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
                new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_BBW_SMA() {
+      return new FuncInfo(
+         "BBW_SMA", "Volatility Indicators", "Bollinger BandWidth with a simple moving average", 0x02000008,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 20.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
+               "Deviations up", "Deviation multiplier for upper band", 2.0,
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
+            new OptInputInfo(
+               OptInputType.REAL_RANGE, "optInNbDevDn", 0x00000000,
+               "Deviations down", "Deviation multiplier for lower band", 2.0,
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3525,6 +3625,48 @@ public final class Functions {
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 1.0,
                new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_PPO_EMA() {
+      return new FuncInfo(
+         "PPO_EMA", "Momentum Indicators", "Percentage oscillator with exponential moving averages", 0x02000008,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
+               "Fast Period", "Period of the fast EMA", 12.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
+               "Slow Period", "Period of the slow EMA", 26.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_PPO_SMA() {
+      return new FuncInfo(
+         "PPO_SMA", "Momentum Indicators", "Percentage oscillator with simple moving averages", 0x02000008,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
+               "Fast Period", "Period of the fast SMA", 12.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
+               "Slow Period", "Period of the slow SMA", 26.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)

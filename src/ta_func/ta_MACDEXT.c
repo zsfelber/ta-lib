@@ -124,6 +124,7 @@ TA_LIB_API TA_RetCode TA_MACDEXT( int    startIdx,
                                   double        outMACDSignal[],
                                   double        outMACDHist[] )
 {
+   int fastPathMode;
    double *slowMABuffer;
    double *fastMABuffer;
    TA_RetCode retCode;
@@ -180,21 +181,22 @@ TA_LIB_API TA_RetCode TA_MACDEXT( int    startIdx,
    if( outMACD == outMACDSignal || outMACD == outMACDHist || outMACDSignal == outMACDHist )
       return TA_BAD_PARAM;
 
-   if( optInFastMAType == TA_MAType_EMA && optInSlowMAType == TA_MAType_EMA && optInSignalMAType == TA_MAType_EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 )
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
+   if( fastPathMode )
    {
-      /* An all-EMA MACDEXT computes exactly what MACD computes. Delegate
-       * to its single-pass implementation. Period 1 stays on the generic
-       * path: ma() copies the input for it instead of running an EMA
-       * recursion.
-       *
-       * This block is a batch-only specialization: the generator strips it
-       * from the streaming tier, which composes the general three-MA path for
-       * every parameter value. The two agreeing bit for bit is not assumed --
-       * stream_verify's multi-enum diagonal selects all-EMA and holds this
-       * block to the composed path (issue #181). Keep the comment INSIDE the
-       * block: above it, the stream inherits it and reads as if it delegated.
-       */
-      return TA_MACD(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,optInSignalPeriod,outBegIdx,outNBElement,outMACD,outMACDSignal,outMACDHist);
+      if( optInFastMAType == TA_MAType_EMA && optInSlowMAType == TA_MAType_EMA && optInSignalMAType == TA_MAType_EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 )
+      {
+         /* An all-EMA MACDEXT computes exactly what MACD computes. Delegate
+          * to its single-pass implementation. Period 1 stays on the generic
+          * path: ma() copies the input for it instead of running an EMA
+          * recursion.
+          *
+          * The streaming dispatcher uses the same MACD implementation when the
+          * optional fast paths are enabled; otherwise it composes three MAs.
+          */
+         return TA_MACD(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,optInSignalPeriod,outBegIdx,outNBElement,outMACD,outMACDSignal,outMACDHist);
+      }
    }
    /* Make sure slow is really slower than
     * the fast period! if not, swap...
@@ -331,6 +333,7 @@ TA_RetCode TA_S_MACDEXT( int    startIdx,
                          double        outMACDSignal[],
                          double        outMACDHist[] )
 {
+   int fastPathMode;
    double *slowMABuffer;
    double *fastMABuffer;
    TA_RetCode retCode;
@@ -387,9 +390,14 @@ TA_RetCode TA_S_MACDEXT( int    startIdx,
    if( outMACD == outMACDSignal || outMACD == outMACDHist || outMACDSignal == outMACDHist )
       return TA_BAD_PARAM;
 
-   if( optInFastMAType == TA_MAType_EMA && optInSlowMAType == TA_MAType_EMA && optInSignalMAType == TA_MAType_EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 )
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
+   if( fastPathMode )
    {
-      return TA_S_MACD(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,optInSignalPeriod,outBegIdx,outNBElement,outMACD,outMACDSignal,outMACDHist);
+      if( optInFastMAType == TA_MAType_EMA && optInSlowMAType == TA_MAType_EMA && optInSignalMAType == TA_MAType_EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2 )
+      {
+         return TA_S_MACD(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,optInSignalPeriod,outBegIdx,outNBElement,outMACD,outMACDSignal,outMACDHist);
+      }
    }
    if( optInSlowPeriod < optInFastPeriod )
    {
@@ -498,6 +506,9 @@ struct TA_MACDEXT_Stream {
    TA_MAType optInSlowMAType;
    int optInSignalPeriod;
    TA_MAType optInSignalMAType;
+   int fastPathMode;
+   int fastPathArm;
+   void *fastPathSub;
    TA_MA_Stream *sub0;
    TA_MA_Stream *sub1;
    TA_MA_Stream *sub2;
@@ -539,6 +550,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MACDEXT_OpenBody( struct TA_MACDEXT_Stream *
 {
    struct TA_MACDEXT_Stream *sp;
    int endIdx;
+   int fastPathMode;
    int dummyBegIdx;
    int dummyNBElement;
    TA_RetCode subRc;
@@ -553,6 +565,34 @@ static TA_OPEN_INLINE TA_RetCode TA_MACDEXT_OpenBody( struct TA_MACDEXT_Stream *
    int lagNb2;
 
    endIdx = historyLen - 1;
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
+   if( fastPathMode && (optInFastMAType == TA_MAType_EMA && optInSlowMAType == TA_MAType_EMA && optInSignalMAType == TA_MAType_EMA && optInFastPeriod >= 2 && optInSlowPeriod >= 2 && optInSignalPeriod >= 2) )
+   {
+      TA_MACD_Stream *sub = NULL;
+      TA_RetCode rc;
+      if( outStride )
+         rc = TA_MACD_OpenAndFillInternal( &sub, inReal, startIdx, historyLen, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist );
+      else
+      {
+         rc = TA_MACD_OpenInternal( &sub, inReal, startIdx, historyLen, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist );
+         if( rc == TA_SUCCESS ) rc = TA_MACD_OutRange( sub, outBegIdx, outNBElement );
+      }
+      if( rc != TA_SUCCESS ) { TA_MACD_Close( sub ); return rc; }
+      sp = (struct TA_MACDEXT_Stream *)TA_Malloc( sizeof(*sp) );
+      if( !sp ) { TA_MACD_Close( sub ); return TA_ALLOC_ERR; }
+      memset( sp, 0, sizeof(*sp) );
+      sp->fastPathMode = fastPathMode;
+      sp->fastPathArm = 1;
+      sp->fastPathSub = sub;
+      sp->outRangeBegIdx = *outBegIdx;
+      sp->outRangeCount = *outNBElement;
+      sp->cur_outMACD = outMACD[(*outNBElement - 1) * outStride];
+      sp->cur_outMACDSignal = outMACDSignal[(*outNBElement - 1) * outStride];
+      sp->cur_outMACDHist = outMACDHist[(*outNBElement - 1) * outStride];
+      *stream = sp;
+      return TA_SUCCESS;
+   }
    dummyBegIdx = 0;
    dummyNBElement = 0;
    subRc = TA_SUCCESS;
@@ -820,6 +860,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MACDEXT_OpenBody( struct TA_MACDEXT_Stream *
       if( !outStride ) TA_Free( sc_outMACD );
       if( !outStride ) TA_Free( sc_outMACDSignal );
       if( !outStride ) TA_Free( sc_outMACDHist );
+      sp->fastPathMode = fastPathMode;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outMACD = outMACD[(*outNBElement - 1) * outStride];
@@ -943,6 +984,21 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Update( TA_MACDEXT_Stream *stream, double inRea
       return TA_OUT_OF_RANGE_END_INDEX;
    if( !outMACD || !outMACDSignal || !outMACDHist ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_MACD_Update( (TA_MACD_Stream *)stream->fastPathSub, inReal, outMACD, outMACDSignal, outMACDHist );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outMACD = *outMACD;
+      stream->cur_outMACDSignal = *outMACDSignal;
+      stream->cur_outMACDHist = *outMACDHist;
+      stream->outRangeCount++;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
    retCode = TA_MACDEXT_StepImpl( stream, inReal, outMACD, outMACDSignal, outMACDHist );
    if( retCode != TA_SUCCESS ) return retCode;
    stream->cur_outMACD = *outMACD;
@@ -962,6 +1018,17 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Peek( const TA_MACDEXT_Stream *stream, double i
 
    if( !stream || !outMACD || !outMACDSignal || !outMACDHist ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_MACD_Peek( (const TA_MACD_Stream *)stream->fastPathSub, inReal, outMACD, outMACDSignal, outMACDHist );
+      if( rc != TA_SUCCESS ) return rc;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
 
    /* Pipeline the new bar through the sub-streams (batch tail order). */
    {
@@ -989,6 +1056,11 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Peek( const TA_MACDEXT_Stream *stream, double i
 TA_LIB_API TA_RetCode TA_MACDEXT_Close( TA_MACDEXT_Stream *stream )
 {
    if( !stream ) return TA_SUCCESS;
+   switch( stream->fastPathArm )
+   {
+   case 1: TA_MACD_Close( (TA_MACD_Stream *)stream->fastPathSub ); break;
+   default: break;
+   }
    TA_MA_Close( stream->sub0 );
    TA_MA_Close( stream->sub1 );
    TA_MA_Close( stream->sub2 );
@@ -1002,6 +1074,7 @@ TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const do
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMACD ) return TA_BAD_PARAM;
@@ -1035,7 +1108,22 @@ TA_RetCode TA_MACDEXT_UpdateManyInternal( struct TA_MACDEXT_Stream *stream, cons
    double *bulk_output_outMACDSignal = outMACDSignal;
    double *bulk_output_outMACDHist = outMACDHist;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_MACD_UpdateManyInternal( (TA_MACD_Stream *)stream->fastPathSub, inReal, nbBars, outMACD, outMACDSignal, outMACDHist );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outMACD = outMACD[nbBars - 1];
+      stream->cur_outMACDSignal = outMACDSignal[nbBars - 1];
+      stream->cur_outMACDHist = outMACDHist[nbBars - 1];
+      stream->outRangeCount += nbBars;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
    bulk_state_cur_outMACD = sp->cur_outMACD;
    bulk_state_cur_outMACDHist = sp->cur_outMACDHist;
    bulk_state_cur_outMACDSignal = sp->cur_outMACDSignal;
@@ -1086,6 +1174,7 @@ TA_RetCode TA_MACDEXT_UpdateManyInternal( struct TA_MACDEXT_Stream *stream, cons
 TA_LIB_API TA_RetCode TA_MACDEXT_Value( const TA_MACDEXT_Stream *stream, double *outMACD, double *outMACDSignal, double *outMACDHist )
 {
    if( !stream || !outMACD || !outMACDSignal || !outMACDHist ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    *outMACD = stream->cur_outMACD;
    *outMACDSignal = stream->cur_outMACDSignal;
    *outMACDHist = stream->cur_outMACDHist;
@@ -1095,6 +1184,7 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Value( const TA_MACDEXT_Stream *stream, double 
 TA_LIB_API TA_RetCode TA_MACDEXT_OutRange( const TA_MACDEXT_Stream *stream, int *outBegIdx, int *outNBElement )
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
    *outNBElement = stream->outRangeCount;
    return TA_SUCCESS;
@@ -1103,8 +1193,14 @@ TA_LIB_API TA_RetCode TA_MACDEXT_OutRange( const TA_MACDEXT_Stream *stream, int 
 TA_LIB_API TA_RetCode TA_MACDEXT_Advance( TA_MACDEXT_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
+   switch( stream->fastPathArm )
+   {
+   case 1: { TA_RetCode rc = TA_MACD_Advance( (TA_MACD_Stream *)stream->fastPathSub ); if( rc != TA_SUCCESS ) return rc; break; }
+   default: break;
+   }
    stream->outRangeCount++;
    return TA_SUCCESS;
 }
@@ -1116,12 +1212,14 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Clone( const TA_MACDEXT_Stream *stream, TA_MACD
    if( !clone ) return TA_BAD_PARAM;
    *clone = NULL;
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    sp = (struct TA_MACDEXT_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
    sp->sub0 = NULL;
    sp->sub1 = NULL;
    sp->sub2 = NULL;
+   sp->fastPathSub = NULL;
    if( stream->sub0 )
    { TA_RetCode subRc = TA_MA_Clone( stream->sub0, &sp->sub0 );
      if( subRc != TA_SUCCESS ) { TA_MACDEXT_Close( sp ); return subRc; } }
@@ -1131,6 +1229,19 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Clone( const TA_MACDEXT_Stream *stream, TA_MACD
    if( stream->sub2 )
    { TA_RetCode subRc = TA_MA_Clone( stream->sub2, &sp->sub2 );
      if( subRc != TA_SUCCESS ) { TA_MACDEXT_Close( sp ); return subRc; } }
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_MACD_Stream *sub = NULL;
+      TA_RetCode rc = TA_MACD_Clone( (const TA_MACD_Stream *)stream->fastPathSub, &sub );
+      sp->fastPathSub = sub;
+      if( rc != TA_SUCCESS ) { TA_MACDEXT_Close( sp ); return rc; }
+      break;
+   }
+   default: break;
+   }
+
    *clone = sp;
    return TA_SUCCESS;
 }

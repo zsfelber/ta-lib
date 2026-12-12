@@ -39,19 +39,19 @@ import { test } from 'node:test';
 import {
   MAType, accbands, accbandsOpen, accbandsOpenAndFill, alligator, alligatorOpen,
   alligatorOpenAndFill, alma, almaOpen, almaOpenAndFill, bbands, bbandsOpen,
-  bbandsOpenAndFill, ce, ceOpen, ceOpenAndFill, cksp, ckspOpen, ckspOpenAndFill,
-  cpr, cprOpen, cprOpenAndFill, dema, demaOpen, demaOpenAndFill, donchian,
-  donchianOpen, donchianOpenAndFill, ema, emaOpen, emaOpenAndFill, frama,
-  framaOpen, framaOpenAndFill, hma, hmaOpen, hmaOpenAndFill, htTrendline,
-  htTrendlineOpen, htTrendlineOpenAndFill, ichimoku, ichimokuOpen,
-  ichimokuOpenAndFill, kama, kamaOpen, kamaOpenAndFill, kc, kcOpen,
-  kcOpenAndFill, ma, maOpen, maOpenAndFill, maenv, maenvOpen, maenvOpenAndFill,
-  mama, mamaOpen, mamaOpenAndFill, mavp, mavpOpen, mavpOpenAndFill, mcgd,
-  mcgdOpen, mcgdOpenAndFill, midpoint, midpointOpen, midpointOpenAndFill,
-  midprice, midpriceOpen, midpriceOpenAndFill, rma, rmaOpen, rmaOpenAndFill,
-  sar, sarOpen, sarOpenAndFill, sarext, sarextOpen, sarextOpenAndFill, sma,
-  smaOpen, smaOpenAndFill, ssf, ssfOpen, ssfOpenAndFill, supertrend,
-  supertrendOpen, supertrendOpenAndFill, swakButter, swakButterOpen,
+  bbandsOpenAndFill, bbandsSma, bbandsSmaOpen, bbandsSmaOpenAndFill, ce, ceOpen,
+  ceOpenAndFill, cksp, ckspOpen, ckspOpenAndFill, cpr, cprOpen, cprOpenAndFill,
+  dema, demaOpen, demaOpenAndFill, donchian, donchianOpen, donchianOpenAndFill,
+  ema, emaOpen, emaOpenAndFill, frama, framaOpen, framaOpenAndFill, hma,
+  hmaOpen, hmaOpenAndFill, htTrendline, htTrendlineOpen, htTrendlineOpenAndFill,
+  ichimoku, ichimokuOpen, ichimokuOpenAndFill, kama, kamaOpen, kamaOpenAndFill,
+  kc, kcOpen, kcOpenAndFill, ma, maOpen, maOpenAndFill, maenv, maenvOpen,
+  maenvOpenAndFill, mama, mamaOpen, mamaOpenAndFill, mavp, mavpOpen,
+  mavpOpenAndFill, mcgd, mcgdOpen, mcgdOpenAndFill, midpoint, midpointOpen,
+  midpointOpenAndFill, midprice, midpriceOpen, midpriceOpenAndFill, rma,
+  rmaOpen, rmaOpenAndFill, sar, sarOpen, sarOpenAndFill, sarext, sarextOpen,
+  sarextOpenAndFill, sma, smaOpen, smaOpenAndFill, ssf, ssfOpen, ssfOpenAndFill,
+  supertrend, supertrendOpen, supertrendOpenAndFill, swakButter, swakButterOpen,
   swakButterOpenAndFill, swakGauss, swakGaussOpen, swakGaussOpenAndFill, t3,
   t3Open, t3OpenAndFill, tema, temaOpen, temaOpenAndFill, trima, trimaOpen,
   trimaOpenAndFill, vidya, vidyaOpen, vidyaOpenAndFill, vwma, vwmaOpen,
@@ -343,6 +343,71 @@ test('BBANDS: bbandsOpenAndFill example', () => {
     nbDevDn: 2,
     maType: MAType.SMA,
   });
+  assert.deepEqual([begIdx, outUpperBand.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, outUpperBand.length], [batch.begIdx, batch.outUpperBand.length]);
+  assert.ok(outUpperBand.length > 0);
+  for (let k = 0; k < outUpperBand.length; k++) {
+    assert.ok(Object.is(outUpperBand[k], batch.outUpperBand[k]));
+    assert.ok(Object.is(outMiddleBand[k], batch.outMiddleBand[k]));
+    assert.ok(Object.is(outLowerBand[k], batch.outLowerBand[k]));
+  }
+});
+
+test('BBANDS_SMA: bbandsSma example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const {
+    begIdx,
+    outUpperBand,
+    outMiddleBand,
+    outLowerBand,
+  } = bbandsSma(series, { timePeriod: 20, nbDevUp: 2, nbDevDn: 2 });
+  console.log(outUpperBand.length + ' values from bar ' + begIdx + ':');
+  console.log('outUpperBand = [' + outUpperBand[0]?.toFixed(4) + ', ..., ' + outUpperBand[outUpperBand.length - 1]?.toFixed(4) + ']');
+  console.log('outMiddleBand = [' + outMiddleBand[0]?.toFixed(4) + ', ..., ' + outMiddleBand[outMiddleBand.length - 1]?.toFixed(4) + ']');
+  console.log('outLowerBand = [' + outLowerBand[0]?.toFixed(4) + ', ..., ' + outLowerBand[outLowerBand.length - 1]?.toFixed(4) + ']');
+
+  const count = outUpperBand.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.equal(outMiddleBand.length, count);
+  assert.equal(outLowerBand.length, count);
+  assert.ok(outUpperBand.every(Number.isFinite));
+});
+
+test('BBANDS_SMA: bbandsSmaOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = bbandsSmaOpen(series, {
+    timePeriod: 20,
+    nbDevUp: 2,
+    nbDevDn: 2,
+  });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked.outUpperBand, updated.outUpperBand));
+  assert.ok(Object.is(peeked.outMiddleBand, updated.outMiddleBand));
+  assert.ok(Object.is(peeked.outLowerBand, updated.outLowerBand));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('BBANDS_SMA: bbandsSmaOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const {
+    stream,
+    begIdx,
+    outUpperBand,
+    outMiddleBand,
+    outLowerBand,
+  } = bbandsSmaOpenAndFill(series, { timePeriod: 20, nbDevUp: 2, nbDevDn: 2 });
+  // outUpperBand[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = bbandsSma(series, { timePeriod: 20, nbDevUp: 2, nbDevDn: 2 });
   assert.deepEqual([begIdx, outUpperBand.length], [range.begIdx, range.count]);
   assert.deepEqual([begIdx, outUpperBand.length], [batch.begIdx, batch.outUpperBand.length]);
   assert.ok(outUpperBand.length > 0);

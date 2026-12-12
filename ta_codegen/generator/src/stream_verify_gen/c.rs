@@ -420,6 +420,18 @@ fn sv_ptr_roles(
             if let Some(model) = &cp.producer {
                 sv_model_ptrs(model, &mut roles, &mut phases);
             }
+            let fast_paths = crate::streaming::delegated_fast_paths(&resolved, lookup);
+            if !fast_paths.is_empty() {
+                roles.insert(
+                    "fastPathSub".to_string(),
+                    SvPtr::DispatchSub {
+                        tag: "fastPathArm".to_string(),
+                        arms: fast_paths.iter().enumerate()
+                            .map(|(i, path)| ((i + 1).to_string(), path.callee.to_uppercase()))
+                            .collect(),
+                    },
+                );
+            }
             for (i, sub) in cp.subs.iter().enumerate() {
                 roles.insert(format!("sub{i}"), SvPtr::Sub { callee: sub.callee.to_uppercase() });
             }

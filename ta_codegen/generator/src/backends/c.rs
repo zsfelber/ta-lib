@@ -1034,9 +1034,21 @@ fn gen_func_inner(
     };
     let selected = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
     let body: &[Statement] = &selected;
+    let fast_paths = if name_override.is_none() {
+        crate::streaming::delegated_fast_paths(func, registry)
+    } else {
+        Vec::new()
+    };
+    let has_fast_paths = body.iter().any(|stmt| {
+        matches!(stmt, Statement::If { condition, .. }
+            if fast_paths.iter().any(|path| path.condition == *condition))
+    });
 
     // Declare local variables from body (deduplicated)
     let mut declared_vars: Vec<String> = Vec::new();
+    if has_fast_paths {
+        out.push_str("   int fastPathMode;\n");
+    }
     for stmt in body {
         emit_c_var_decls(stmt, &mut out, &mut declared_vars);
     }
@@ -1145,6 +1157,11 @@ fn gen_func_inner(
         out.push('\n');
     }
 
+    if has_fast_paths {
+        out.push_str("   fastPathMode = TA_FastPathMode();\n");
+        out.push_str("   if( fastPathMode < 0 ) return TA_BAD_PARAM;\n");
+    }
+
     // Now that any sentinel has been substituted, derive the private extra params.
     if sp_private_init {
         for (param_name, init_expr) in &func.private_param_init {
@@ -1248,14 +1265,22 @@ fn gen_func_inner(
                     }
                 }
                 _ => {
+                    let is_fast_path = matches!(stmt, Statement::If { condition, .. }
+                        if fast_paths.iter().any(|path| path.condition == *condition));
+                    if is_fast_path {
+                        out.push_str("   if( fastPathMode )\n   {\n");
+                    }
                     out.push_str(&render_stmt(
                         stmt,
-                        3,
+                        if is_fast_path { 6 } else { 3 },
                         ctx,
                         enums,
                         registry,
                         helpers,
                     ));
+                    if is_fast_path {
+                        out.push_str("   }\n");
+                    }
                 }
             }
         }

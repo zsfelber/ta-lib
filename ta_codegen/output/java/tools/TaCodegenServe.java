@@ -10989,179 +10989,17 @@ class Core {
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.SMA ) {
-             /* SMA fast path: the fast window is the newest optInFastPeriod bars of the
-              * slow one, so ONE pass over the input serves both moving averages - two
-              * running sums, no intermediate buffer and no allocation, where the general
-              * path below makes two passes and allocates the fast MA in full.
-              *
-              * Bit-identical to that path. Each sum sees exactly the add/subtract
-              * sequence TA_SMA gives it at its own period, starting from its own first
-              * output bar - which is why the fast sum is walked alone over the bars the
-              * slow MA does not reach (its running total is path-dependent, so arriving
-              * at the first output bar by a shorter route would change the low bits) -
-              * and each quotient is formed as sma.c forms it: the total AFTER adding the
-              * new bar and BEFORE dropping the trailing one, divided by the period.
-              *
-              * inReal may alias outReal, as it may in the general path. outReal[_outIdx]
-              * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
-              * indices, and both trailing bars are read before that write, so no bar is
-              * overwritten before its last read.
-              *
-              * Every read is inside [0, endIdx]: the guard above leaves the slow
-              * lookback no greater than endIdx, and the public tier rejects
-              * endIdx < startIdx, so _slowStart <= endIdx and the seeding loops stop
-              * one bar below it. There is nothing left for an empty-output arm to
-              * catch, which is why this path has none.
-              */
-             double _fastTotal;
-             double _slowTotal;
-             double _fastValue;
-             double _slowValue;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _fastStart;
-             int _slowStart;
-             int _fastTrailing;
-             int _slowTrailing;
-             /* Make sure slow is really slower than the fast period! if not, swap... */
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _fastStart = optInFastPeriod - 1;
-             if( _fastStart < startIdx ) {
-                _fastStart = startIdx;
-             }
-             _slowStart = optInSlowPeriod - 1;
-             if( _slowStart < startIdx ) {
-                _slowStart = startIdx;
-             }
-             _fastTrailing = _fastStart - (optInFastPeriod - 1);
-             _fastTotal = 0.0;
-             for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-                _fastTotal += inReal[_j];
-             }
-             _slowTrailing = _slowStart - (optInSlowPeriod - 1);
-             _slowTotal = 0.0;
-             for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-                _slowTotal += inReal[_j];
-             }
-             /* The bars the fast MA has and the slow one does not: advance the fast sum
-              * alone. No output, but the sum must arrive at _slowStart along the same
-              * path TA_SMA would have taken.
-              */
-             for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-                _fastTotal += inReal[_i];
-                _fastTotal -= inReal[_fastTrailing];
-                _fastTrailing += 1;
-             }
-             _outIdx = 0;
-             for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-                _fastTotal += inReal[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= inReal[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += inReal[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= inReal[_slowTrailing];
-                _slowTrailing += 1;
-                outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-                _outIdx += 1;
-             }
-             outBegIdx.value = _slowStart;
-             outNBElement.value = _outIdx;
+             /* Share the fused SMA recurrence with its streaming implementation. */
+             OutRange _xr0 = apoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.EMA ) {
-             /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-              * the general path only while each EMA is seeded on the bar TA_EMA seeds
-              * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-              * starts earlier than the slow one, and a shared seed bar would change
-              * every output.
-              */
-             double _eFastK;
-             double _eSlowK;
-             double _eFast;
-             double _eSlow;
-             double _eX;
-             double _eFastBeta;
-             double _eSlowBeta;
-             int _eN;
-             int _eToday;
-             int _eFastToday;
-             int _eSlowToday;
-             int _eSlowStart;
-             int _eOutIdx;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-             _eFastK = 1.0 - _eFastBeta;
-             if( _eFastBeta < 0.5 ) {
-                _eFastBeta = 1.0 - _eFastK;
-             }
-             _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-             _eSlowK = 1.0 - _eSlowBeta;
-             if( _eSlowBeta < 0.5 ) {
-                _eSlowBeta = 1.0 - _eSlowK;
-             }
-             _eFastToday = emaLookback(optInFastPeriod);
-             if( _eFastToday < startIdx ) {
-                _eFastToday = startIdx;
-             }
-             _eFastToday -= emaLookback(optInFastPeriod);
-             _eSlowStart = emaLookback(optInSlowPeriod);
-             if( _eSlowStart < startIdx ) {
-                _eSlowStart = startIdx;
-             }
-             _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-             /* The first-bar seed: both EMA start on inReal[0], as each does in
-              * the general path, so the two stay bit-identical.
-              */
-             if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-                _eFast = inReal[0];
-                _eSlow = inReal[0];
-                _eToday = 1;
-                while( _eToday <= _eSlowStart ) {
-                   _eX = inReal[_eToday++];
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                }
-             } else {
-                _eFast = 0.0;
-                for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-                   _eFast += inReal[_eFastToday++];
-                }
-                _eFast = _eFast / optInFastPeriod;
-                while( _eFastToday <= _eSlowStart ) {
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
-                }
-                _eSlow = 0.0;
-                for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-                   _eSlow += inReal[_eSlowToday++];
-                }
-                _eSlow = _eSlow / optInSlowPeriod;
-                while( _eSlowToday <= _eSlowStart ) {
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
-                }
-             }
-             _eOutIdx = 0;
-             outReal[_eOutIdx] = _eFast - _eSlow;
-             _eOutIdx += 1;
-             _eToday = _eSlowStart + 1;
-             while( _eToday <= endIdx ) {
-                _eX = inReal[_eToday++];
-                _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                outReal[_eOutIdx] = _eFast - _eSlow;
-                _eOutIdx += 1;
-             }
-             outBegIdx.value = _eSlowStart;
-             outNBElement.value = _eOutIdx;
+             /* Share the fused EMA recurrence with its streaming implementation. */
+             OutRange _xr1 = apoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
              return RetCode.SUCCESS ;
           }
           /* Allocate an intermediate buffer. */
@@ -11176,14 +11014,14 @@ class Core {
              optInFastPeriod = tempInteger;
           }
           /* Calculate the fast MA into the tempBuffer. */
-          OutRange _xr0 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr0.begIdx();
-          fastNb.value = _xr0.count();
+          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr2.begIdx();
+          fastNb.value = _xr2.count();
           retCode = RetCode.SUCCESS;
           /* Calculate the slow MA into the output. */
-          OutRange _xr1 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
            * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
@@ -11238,141 +11076,15 @@ class Core {
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.SMA ) {
-             double _fastTotal;
-             double _slowTotal;
-             double _fastValue;
-             double _slowValue;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _fastStart;
-             int _slowStart;
-             int _fastTrailing;
-             int _slowTrailing;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _fastStart = optInFastPeriod - 1;
-             if( _fastStart < startIdx ) {
-                _fastStart = startIdx;
-             }
-             _slowStart = optInSlowPeriod - 1;
-             if( _slowStart < startIdx ) {
-                _slowStart = startIdx;
-             }
-             _fastTrailing = _fastStart - (optInFastPeriod - 1);
-             _fastTotal = 0.0;
-             for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-                _fastTotal += (double)inReal[_j];
-             }
-             _slowTrailing = _slowStart - (optInSlowPeriod - 1);
-             _slowTotal = 0.0;
-             for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-                _slowTotal += (double)inReal[_j];
-             }
-             for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-                _fastTotal += (double)inReal[_i];
-                _fastTotal -= (double)inReal[_fastTrailing];
-                _fastTrailing += 1;
-             }
-             _outIdx = 0;
-             for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-                _fastTotal += (double)inReal[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= (double)inReal[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += (double)inReal[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= (double)inReal[_slowTrailing];
-                _slowTrailing += 1;
-                outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-                _outIdx += 1;
-             }
-             outBegIdx.value = _slowStart;
-             outNBElement.value = _outIdx;
+             OutRange _xr0 = apoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.EMA ) {
-             double _eFastK;
-             double _eSlowK;
-             double _eFast;
-             double _eSlow;
-             double _eX;
-             double _eFastBeta;
-             double _eSlowBeta;
-             int _eN;
-             int _eToday;
-             int _eFastToday;
-             int _eSlowToday;
-             int _eSlowStart;
-             int _eOutIdx;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-             _eFastK = 1.0 - _eFastBeta;
-             if( _eFastBeta < 0.5 ) {
-                _eFastBeta = 1.0 - _eFastK;
-             }
-             _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-             _eSlowK = 1.0 - _eSlowBeta;
-             if( _eSlowBeta < 0.5 ) {
-                _eSlowBeta = 1.0 - _eSlowK;
-             }
-             _eFastToday = emaLookback(optInFastPeriod);
-             if( _eFastToday < startIdx ) {
-                _eFastToday = startIdx;
-             }
-             _eFastToday -= emaLookback(optInFastPeriod);
-             _eSlowStart = emaLookback(optInSlowPeriod);
-             if( _eSlowStart < startIdx ) {
-                _eSlowStart = startIdx;
-             }
-             _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-             if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-                _eFast = (double)inReal[0];
-                _eSlow = (double)inReal[0];
-                _eToday = 1;
-                while( _eToday <= _eSlowStart ) {
-                   _eX = (double)inReal[_eToday++];
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                }
-             } else {
-                _eFast = 0.0;
-                for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-                   _eFast += (double)inReal[_eFastToday++];
-                }
-                _eFast = _eFast / optInFastPeriod;
-                while( _eFastToday <= _eSlowStart ) {
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
-                }
-                _eSlow = 0.0;
-                for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-                   _eSlow += (double)inReal[_eSlowToday++];
-                }
-                _eSlow = _eSlow / optInSlowPeriod;
-                while( _eSlowToday <= _eSlowStart ) {
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
-                }
-             }
-             _eOutIdx = 0;
-             outReal[_eOutIdx] = _eFast - _eSlow;
-             _eOutIdx += 1;
-             _eToday = _eSlowStart + 1;
-             while( _eToday <= endIdx ) {
-                _eX = (double)inReal[_eToday++];
-                _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                outReal[_eOutIdx] = _eFast - _eSlow;
-                _eOutIdx += 1;
-             }
-             outBegIdx.value = _eSlowStart;
-             outNBElement.value = _eOutIdx;
+             OutRange _xr1 = apoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
              return RetCode.SUCCESS ;
           }
           tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
@@ -11381,13 +11093,13 @@ class Core {
              optInSlowPeriod = optInFastPeriod;
              optInFastPeriod = tempInteger;
           }
-          OutRange _xr0 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr0.begIdx();
-          fastNb.value = _xr0.count();
+          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr2.begIdx();
+          fastNb.value = _xr2.count();
           retCode = RetCode.SUCCESS;
-          OutRange _xr1 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           offset = fastNb.value - outNBElement.value;
           for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -11895,6 +11607,1556 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return apoOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *  CP       Copilot (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  121226 CP     Extract the fused EMA oscillator from APO.
+     */
+
+       /**
+        * Number of leading input bars {@link Core#apoEma} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int apoEmaLookback( int optInFastPeriod, int optInSlowPeriod )
+       {
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return -1;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return -1;
+          }
+          return emaLookback(Math.max(optInSlowPeriod, optInFastPeriod)) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#apoEma}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int apoEmaDisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx )
+       {
+          if( apoEmaLookback( optInFastPeriod, optInSlowPeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode apoEmaImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastK;
+          double slowK;
+          double fast;
+          double slow;
+          double x;
+          double fastBeta;
+          double slowBeta;
+          int n;
+          int today;
+          int fastToday;
+          int slowToday;
+          int slowStart;
+          int outIdx;
+          int tempInteger;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+          fastK = 1.0 - fastBeta;
+          if( fastBeta < 0.5 ) {
+             fastBeta = 1.0 - fastK;
+          }
+          slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+          slowK = 1.0 - slowBeta;
+          if( slowBeta < 0.5 ) {
+             slowBeta = 1.0 - slowK;
+          }
+          fastToday = emaLookback(optInFastPeriod);
+          if( fastToday < startIdx ) {
+             fastToday = startIdx;
+          }
+          fastToday -= emaLookback(optInFastPeriod);
+          slowStart = emaLookback(optInSlowPeriod);
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          slowToday = slowStart - emaLookback(optInSlowPeriod);
+          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+             fast = inReal[0];
+             slow = inReal[0];
+             today = 1;
+             while( today <= slowStart ) {
+                x = inReal[today++];
+                fast = Math.fma(fastBeta, fast, fastK * x);
+                slow = Math.fma(slowBeta, slow, slowK * x);
+             }
+          } else {
+             fast = 0.0;
+             for( n = 0; n < optInFastPeriod; n += 1 ) {
+                fast += inReal[fastToday++];
+             }
+             fast = fast / optInFastPeriod;
+             while( fastToday <= slowStart ) {
+                fast = Math.fma(fastBeta, fast, fastK * inReal[fastToday++]);
+             }
+             slow = 0.0;
+             for( n = 0; n < optInSlowPeriod; n += 1 ) {
+                slow += inReal[slowToday++];
+             }
+             slow = slow / optInSlowPeriod;
+             while( slowToday <= slowStart ) {
+                slow = Math.fma(slowBeta, slow, slowK * inReal[slowToday++]);
+             }
+          }
+          outIdx = 0;
+          outReal[outIdx] = fast - slow;
+          outIdx += 1;
+          today = slowStart + 1;
+          while( today <= endIdx ) {
+             x = inReal[today++];
+             fast = Math.fma(fastBeta, fast, fastK * x);
+             slow = Math.fma(slowBeta, slow, slowK * x);
+             outReal[outIdx] = fast - slow;
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode apoEmaImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastK;
+          double slowK;
+          double fast;
+          double slow;
+          double x;
+          double fastBeta;
+          double slowBeta;
+          int n;
+          int today;
+          int fastToday;
+          int slowToday;
+          int slowStart;
+          int outIdx;
+          int tempInteger;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+          fastK = 1.0 - fastBeta;
+          if( fastBeta < 0.5 ) {
+             fastBeta = 1.0 - fastK;
+          }
+          slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+          slowK = 1.0 - slowBeta;
+          if( slowBeta < 0.5 ) {
+             slowBeta = 1.0 - slowK;
+          }
+          fastToday = emaLookback(optInFastPeriod);
+          if( fastToday < startIdx ) {
+             fastToday = startIdx;
+          }
+          fastToday -= emaLookback(optInFastPeriod);
+          slowStart = emaLookback(optInSlowPeriod);
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          slowToday = slowStart - emaLookback(optInSlowPeriod);
+          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+             fast = (double)inReal[0];
+             slow = (double)inReal[0];
+             today = 1;
+             while( today <= slowStart ) {
+                x = (double)inReal[today++];
+                fast = Math.fma(fastBeta, fast, fastK * x);
+                slow = Math.fma(slowBeta, slow, slowK * x);
+             }
+          } else {
+             fast = 0.0;
+             for( n = 0; n < optInFastPeriod; n += 1 ) {
+                fast += (double)inReal[fastToday++];
+             }
+             fast = fast / optInFastPeriod;
+             while( fastToday <= slowStart ) {
+                fast = Math.fma(fastBeta, fast, fastK * (double)inReal[fastToday++]);
+             }
+             slow = 0.0;
+             for( n = 0; n < optInSlowPeriod; n += 1 ) {
+                slow += (double)inReal[slowToday++];
+             }
+             slow = slow / optInSlowPeriod;
+             while( slowToday <= slowStart ) {
+                slow = Math.fma(slowBeta, slow, slowK * (double)inReal[slowToday++]);
+             }
+          }
+          outIdx = 0;
+          outReal[outIdx] = fast - slow;
+          outIdx += 1;
+          today = slowStart + 1;
+          while( today <= endIdx ) {
+             x = (double)inReal[today++];
+             fast = Math.fma(fastBeta, fast, fastK * x);
+             slow = Math.fma(slowBeta, slow, slowK * x);
+             outReal[outIdx] = fast - slow;
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Absolute Price Oscillator using exponential moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/apo_ema">ta-lib.org/functions/apo_ema</a>.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#apoEmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Source data series.
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Fast EMA minus slow EMA. Must hold at least
+        *        {@code endIdx - max(startIdx, apoEmaLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#apo
+        * @see Core#ema
+        * @see Core#macd
+        */
+       public OutRange apoEma( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("APO_EMA", startIdx, endIdx);
+          int guardStart = clampedStart("APO_EMA", startIdx, apoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("APO_EMA", "inReal", inReal, guardInLen);
+          requireLength("APO_EMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = apoEmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("APO_EMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Absolute Price Oscillator using exponential moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/apo_ema">ta-lib.org/functions/apo_ema</a>.
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#apoEmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Source data series.
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Fast EMA minus slow EMA. Must hold at least
+        *        {@code endIdx - max(startIdx, apoEmaLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#apo
+        * @see Core#ema
+        * @see Core#macd
+        */
+       public OutRange apoEma( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("APO_EMA", startIdx, endIdx);
+          int guardStart = clampedStart("APO_EMA", startIdx, apoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("APO_EMA", "inReal", inReal, guardInLen);
+          requireLength("APO_EMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = apoEmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("APO_EMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live APO_EMA stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#apoEma} over the same series.
+        * Open with {@link Core#apoEmaOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class ApoEmaStream {
+          private Core core;
+          private int optInFastPeriod;
+          private int optInSlowPeriod;
+          private double fastK;
+          private double slowK;
+          private double fast;
+          private double slow;
+          private double fastBeta;
+          private double slowBeta;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private ApoEmaStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#apoEma} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("APO_EMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private ApoEmaStream( ApoEmaStream other ) {
+             this.core = other.core;
+             this.optInFastPeriod = other.optInFastPeriod;
+             this.optInSlowPeriod = other.optInSlowPeriod;
+             this.fastK = other.fastK;
+             this.slowK = other.slowK;
+             this.fast = other.fast;
+             this.slow = other.slow;
+             this.fastBeta = other.fastBeta;
+             this.slowBeta = other.slowBeta;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("APO_EMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("APO_EMA update", "inReal");
+             core.apoEmaStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("APO_EMA peek", "inReal");
+             ApoEmaStream sp = this;
+             double x;
+             double cur_outReal;
+             double fast = sp.fast;
+             double slow = sp.slow;
+             x = inReal;
+             fast = Math.fma(sp.fastBeta, fast, sp.fastK * x);
+             slow = Math.fma(sp.slowBeta, slow, sp.slowK * x);
+             cur_outReal = fast - slow;
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public ApoEmaStream clone() {
+             return new ApoEmaStream(this);
+          }
+       }
+       private void apoEmaStepImpl( ApoEmaStream sp, double inReal )
+       {
+          double x;
+          x = inReal;
+          sp.fast = Math.fma(sp.fastBeta, sp.fast, sp.fastK * x);
+          sp.slow = Math.fma(sp.slowBeta, sp.slow, sp.slowK * x);
+          sp.cur_outReal = sp.fast - sp.slow;
+       }
+       private RetCode apoEmaOpenImpl( ApoEmaStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double fastK;
+          double slowK;
+          double fast;
+          double slow;
+          double x = 0;
+          double fastBeta;
+          double slowBeta;
+          int n = 0;
+          int today;
+          int fastToday;
+          int slowToday;
+          int slowStart;
+          int outIdx;
+          int tempInteger = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+          fastK = 1.0 - fastBeta;
+          if( fastBeta < 0.5 ) {
+             fastBeta = 1.0 - fastK;
+          }
+          slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+          slowK = 1.0 - slowBeta;
+          if( slowBeta < 0.5 ) {
+             slowBeta = 1.0 - slowK;
+          }
+          fastToday = emaLookback(optInFastPeriod);
+          if( fastToday < startIdx ) {
+             fastToday = startIdx;
+          }
+          fastToday -= emaLookback(optInFastPeriod);
+          slowStart = emaLookback(optInSlowPeriod);
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          slowToday = slowStart - emaLookback(optInSlowPeriod);
+          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+             fast = inReal[0];
+             slow = inReal[0];
+             today = 1;
+             while( today <= slowStart ) {
+                x = inReal[today++];
+                fast = Math.fma(fastBeta, fast, fastK * x);
+                slow = Math.fma(slowBeta, slow, slowK * x);
+             }
+          } else {
+             fast = 0.0;
+             for( n = 0; n < optInFastPeriod; n += 1 ) {
+                fast += inReal[fastToday++];
+             }
+             fast = fast / optInFastPeriod;
+             while( fastToday <= slowStart ) {
+                fast = Math.fma(fastBeta, fast, fastK * inReal[fastToday++]);
+             }
+             slow = 0.0;
+             for( n = 0; n < optInSlowPeriod; n += 1 ) {
+                slow += inReal[slowToday++];
+             }
+             slow = slow / optInSlowPeriod;
+             while( slowToday <= slowStart ) {
+                slow = Math.fma(slowBeta, slow, slowK * inReal[slowToday++]);
+             }
+          }
+          outIdx = 0;
+          outReal[outIdx * outStride] = fast - slow;
+          outIdx += 1;
+          today = slowStart + 1;
+          while( today <= endIdx ) {
+             x = inReal[today++];
+             fast = Math.fma(fastBeta, fast, fastK * x);
+             slow = Math.fma(slowBeta, slow, slowK * x);
+             outReal[outIdx * outStride] = fast - slow;
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInFastPeriod = optInFastPeriod;
+          sp.optInSlowPeriod = optInSlowPeriod;
+          sp.fastK = fastK;
+          sp.slowK = slowK;
+          sp.fast = fast;
+          sp.slow = slow;
+          sp.fastBeta = fastBeta;
+          sp.slowBeta = slowBeta;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* apoEmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       ApoEmaStream apoEmaOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          ApoEmaStream sp = new ApoEmaStream(this);
+          RetCode retCode = apoEmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("APO_EMA openAndFill", inReal.length, startIdx, apoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("APO_EMA openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind apoEmaOpen (composition seam). */
+       ApoEmaStream apoEmaOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
+       {
+          ApoEmaStream sp = new ApoEmaStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = apoEmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("APO_EMA open", inReal.length, startIdx, apoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("APO_EMA open", retCode);
+       }
+       /**
+        * Open a live APO_EMA stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#apoEma} at that bar.
+        * <p>The history must hold at least {@code apoEmaLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public ApoEmaStream apoEmaOpen( double inReal[], int optInFastPeriod, int optInSlowPeriod )
+       {
+          requireArgument("APO_EMA open", "inReal", inReal);
+          requireHistory("APO_EMA open", inReal.length);
+          return apoEmaOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod);
+       }
+       /**
+        * {@link Core#apoEmaOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#apoEma} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link ApoEmaStream#outRange()}.
+        */
+       public ApoEmaStream apoEmaOpenAndFill( double inReal[], int optInFastPeriod, int optInSlowPeriod, double outReal[] )
+       {
+          requireArgument("APO_EMA openAndFill", "inReal", inReal);
+          requireHistory("APO_EMA openAndFill", inReal.length);
+          int guardOutLen = openFillCount("APO_EMA openAndFill", inReal.length, apoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          requireLength("APO_EMA openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("APO_EMA openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return apoEmaOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *  CP       Copilot (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  121226 CP     Extract the fused SMA oscillator from APO.
+     */
+
+       /**
+        * Number of leading input bars {@link Core#apoSma} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int apoSmaLookback( int optInFastPeriod, int optInSlowPeriod )
+       {
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return -1;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return -1;
+          }
+          return smaLookback(Math.max(optInSlowPeriod, optInFastPeriod)) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#apoSma}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int apoSmaDisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx )
+       {
+          if( apoSmaLookback( optInFastPeriod, optInSlowPeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode apoSmaImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastTotal;
+          double slowTotal;
+          double fastValue;
+          double slowValue;
+          int i;
+          int j;
+          int outIdx;
+          int fastStart;
+          int slowStart;
+          int fastTrailing;
+          int slowTrailing;
+          int tempInteger;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastStart = optInFastPeriod - 1;
+          if( fastStart < startIdx ) {
+             fastStart = startIdx;
+          }
+          slowStart = optInSlowPeriod - 1;
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          fastTrailing = fastStart - (optInFastPeriod - 1);
+          fastTotal = 0.0;
+          for( j = fastTrailing; j < fastStart; j += 1 ) {
+             fastTotal += inReal[j];
+          }
+          slowTrailing = slowStart - (optInSlowPeriod - 1);
+          slowTotal = 0.0;
+          for( j = slowTrailing; j < slowStart; j += 1 ) {
+             slowTotal += inReal[j];
+          }
+          for( i = fastStart; i < slowStart; i += 1 ) {
+             fastTotal += inReal[i];
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+          }
+          outIdx = 0;
+          for( i = slowStart; i <= endIdx; i += 1 ) {
+             fastTotal += inReal[i];
+             fastValue = fastTotal;
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+             slowTotal += inReal[i];
+             slowValue = slowTotal;
+             slowTotal -= inReal[slowTrailing];
+             slowTrailing += 1;
+             outReal[outIdx] = fastValue / (double)optInFastPeriod - slowValue / (double)optInSlowPeriod;
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode apoSmaImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastTotal;
+          double slowTotal;
+          double fastValue;
+          double slowValue;
+          int i;
+          int j;
+          int outIdx;
+          int fastStart;
+          int slowStart;
+          int fastTrailing;
+          int slowTrailing;
+          int tempInteger;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastStart = optInFastPeriod - 1;
+          if( fastStart < startIdx ) {
+             fastStart = startIdx;
+          }
+          slowStart = optInSlowPeriod - 1;
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          fastTrailing = fastStart - (optInFastPeriod - 1);
+          fastTotal = 0.0;
+          for( j = fastTrailing; j < fastStart; j += 1 ) {
+             fastTotal += (double)inReal[j];
+          }
+          slowTrailing = slowStart - (optInSlowPeriod - 1);
+          slowTotal = 0.0;
+          for( j = slowTrailing; j < slowStart; j += 1 ) {
+             slowTotal += (double)inReal[j];
+          }
+          for( i = fastStart; i < slowStart; i += 1 ) {
+             fastTotal += (double)inReal[i];
+             fastTotal -= (double)inReal[fastTrailing];
+             fastTrailing += 1;
+          }
+          outIdx = 0;
+          for( i = slowStart; i <= endIdx; i += 1 ) {
+             fastTotal += (double)inReal[i];
+             fastValue = fastTotal;
+             fastTotal -= (double)inReal[fastTrailing];
+             fastTrailing += 1;
+             slowTotal += (double)inReal[i];
+             slowValue = slowTotal;
+             slowTotal -= (double)inReal[slowTrailing];
+             slowTrailing += 1;
+             outReal[outIdx] = fastValue / (double)optInFastPeriod - slowValue / (double)optInSlowPeriod;
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Absolute Price Oscillator using simple moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/apo_sma">ta-lib.org/functions/apo_sma</a>.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#apoSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Source data series.
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Fast SMA minus slow SMA. Must hold at least
+        *        {@code endIdx - max(startIdx, apoSmaLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#apo
+        * @see Core#sma
+        */
+       public OutRange apoSma( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("APO_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("APO_SMA", startIdx, apoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("APO_SMA", "inReal", inReal, guardInLen);
+          requireLength("APO_SMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = apoSmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("APO_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Absolute Price Oscillator using simple moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/apo_sma">ta-lib.org/functions/apo_sma</a>.
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#apoSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Source data series.
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Fast SMA minus slow SMA. Must hold at least
+        *        {@code endIdx - max(startIdx, apoSmaLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#apo
+        * @see Core#sma
+        */
+       public OutRange apoSma( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("APO_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("APO_SMA", startIdx, apoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("APO_SMA", "inReal", inReal, guardInLen);
+          requireLength("APO_SMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = apoSmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("APO_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live APO_SMA stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#apoSma} over the same series.
+        * Open with {@link Core#apoSmaOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class ApoSmaStream {
+          private Core core;
+          private int optInFastPeriod;
+          private int optInSlowPeriod;
+          private double fastTotal;
+          private double slowTotal;
+          private int ringPos_fastTrailing;
+          private int ringCap_fastTrailing;
+          private double[] ring_fastTrailing_inReal;
+          private int ringPos_slowTrailing;
+          private int ringCap_slowTrailing;
+          private double[] ring_slowTrailing_inReal;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private ApoSmaStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#apoSma} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("APO_SMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private ApoSmaStream( ApoSmaStream other ) {
+             this.core = other.core;
+             this.optInFastPeriod = other.optInFastPeriod;
+             this.optInSlowPeriod = other.optInSlowPeriod;
+             this.fastTotal = other.fastTotal;
+             this.slowTotal = other.slowTotal;
+             this.ringPos_fastTrailing = other.ringPos_fastTrailing;
+             this.ringCap_fastTrailing = other.ringCap_fastTrailing;
+             this.ring_fastTrailing_inReal = other.ring_fastTrailing_inReal.clone();
+             this.ringPos_slowTrailing = other.ringPos_slowTrailing;
+             this.ringCap_slowTrailing = other.ringCap_slowTrailing;
+             this.ring_slowTrailing_inReal = other.ring_slowTrailing_inReal.clone();
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("APO_SMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("APO_SMA update", "inReal");
+             core.apoSmaStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("APO_SMA peek", "inReal");
+             ApoSmaStream sp = this;
+             double fastValue;
+             double slowValue;
+             double cur_outReal;
+             double fastTotal = sp.fastTotal;
+             double slowTotal = sp.slowTotal;
+             int pkSlot0 = -1;
+             double pkVal0 = 0.0;
+             int pkSlot1 = -1;
+             double pkVal1 = 0.0;
+             if( sp.ringCap_fastTrailing == 0 ) {
+                pkSlot0 = 0;
+                pkVal0 = inReal;
+             }
+             if( sp.ringCap_slowTrailing == 0 ) {
+                pkSlot1 = 0;
+                pkVal1 = inReal;
+             }
+             fastTotal += inReal;
+             fastValue = fastTotal;
+             fastTotal -= (sp.ringPos_fastTrailing != pkSlot0) ? sp.ring_fastTrailing_inReal[sp.ringPos_fastTrailing] : pkVal0;
+             slowTotal += inReal;
+             slowValue = slowTotal;
+             slowTotal -= (sp.ringPos_slowTrailing != pkSlot1) ? sp.ring_slowTrailing_inReal[sp.ringPos_slowTrailing] : pkVal1;
+             cur_outReal = fastValue / (double)sp.optInFastPeriod - slowValue / (double)sp.optInSlowPeriod;
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public ApoSmaStream clone() {
+             return new ApoSmaStream(this);
+          }
+       }
+       private void apoSmaStepImpl( ApoSmaStream sp, double inReal )
+       {
+          double fastValue;
+          double slowValue;
+          int ringPosL_fastTrailing;
+          int ringPosL_slowTrailing;
+          if( sp.ringCap_fastTrailing == 0 ) {
+             sp.ring_fastTrailing_inReal[0] = inReal;
+          }
+          if( sp.ringCap_slowTrailing == 0 ) {
+             sp.ring_slowTrailing_inReal[0] = inReal;
+          }
+          sp.fastTotal += inReal;
+          fastValue = sp.fastTotal;
+          sp.fastTotal -= sp.ring_fastTrailing_inReal[sp.ringPos_fastTrailing];
+          sp.slowTotal += inReal;
+          slowValue = sp.slowTotal;
+          sp.slowTotal -= sp.ring_slowTrailing_inReal[sp.ringPos_slowTrailing];
+          sp.cur_outReal = fastValue / (double)sp.optInFastPeriod - slowValue / (double)sp.optInSlowPeriod;
+          ringPosL_fastTrailing = sp.ringPos_fastTrailing;
+          sp.ring_fastTrailing_inReal[ringPosL_fastTrailing] = inReal;
+          ringPosL_fastTrailing = ringPosL_fastTrailing + 1;
+          ringPosL_fastTrailing = ringPosL_fastTrailing & (ringPosL_fastTrailing - sp.ringCap_fastTrailing >> 31);
+          sp.ringPos_fastTrailing = ringPosL_fastTrailing;
+          ringPosL_slowTrailing = sp.ringPos_slowTrailing;
+          sp.ring_slowTrailing_inReal[ringPosL_slowTrailing] = inReal;
+          ringPosL_slowTrailing = ringPosL_slowTrailing + 1;
+          ringPosL_slowTrailing = ringPosL_slowTrailing & (ringPosL_slowTrailing - sp.ringCap_slowTrailing >> 31);
+          sp.ringPos_slowTrailing = ringPosL_slowTrailing;
+       }
+       private RetCode apoSmaOpenImpl( ApoSmaStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double fastTotal;
+          double slowTotal;
+          double fastValue = 0;
+          double slowValue = 0;
+          int i;
+          int j;
+          int outIdx;
+          int fastStart;
+          int slowStart;
+          int fastTrailing;
+          int slowTrailing;
+          int tempInteger = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastStart = optInFastPeriod - 1;
+          if( fastStart < startIdx ) {
+             fastStart = startIdx;
+          }
+          slowStart = optInSlowPeriod - 1;
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          fastTrailing = fastStart - (optInFastPeriod - 1);
+          fastTotal = 0.0;
+          for( j = fastTrailing; j < fastStart; j += 1 ) {
+             fastTotal += inReal[j];
+          }
+          slowTrailing = slowStart - (optInSlowPeriod - 1);
+          slowTotal = 0.0;
+          for( j = slowTrailing; j < slowStart; j += 1 ) {
+             slowTotal += inReal[j];
+          }
+          for( i = fastStart; i < slowStart; i += 1 ) {
+             fastTotal += inReal[i];
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+          }
+          outIdx = 0;
+          for( i = slowStart; i <= endIdx; i += 1 ) {
+             fastTotal += inReal[i];
+             fastValue = fastTotal;
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+             slowTotal += inReal[i];
+             slowValue = slowTotal;
+             slowTotal -= inReal[slowTrailing];
+             slowTrailing += 1;
+             outReal[outIdx * outStride] = fastValue / (double)optInFastPeriod - slowValue / (double)optInSlowPeriod;
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          /* Capture the live batch state into the handle. */
+          int cap_fastTrailing = i - fastTrailing;
+          if( cap_fastTrailing < 0 || cap_fastTrailing > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int allocN_fastTrailing = (cap_fastTrailing > 0)? cap_fastTrailing : 1;
+          double[] capRing_fastTrailing_inReal = new double[allocN_fastTrailing];
+          System.arraycopy(inReal, historyLen - cap_fastTrailing, capRing_fastTrailing_inReal, 0, cap_fastTrailing);
+          int cap_slowTrailing = i - slowTrailing;
+          if( cap_slowTrailing < 0 || cap_slowTrailing > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int allocN_slowTrailing = (cap_slowTrailing > 0)? cap_slowTrailing : 1;
+          double[] capRing_slowTrailing_inReal = new double[allocN_slowTrailing];
+          System.arraycopy(inReal, historyLen - cap_slowTrailing, capRing_slowTrailing_inReal, 0, cap_slowTrailing);
+          sp.optInFastPeriod = optInFastPeriod;
+          sp.optInSlowPeriod = optInSlowPeriod;
+          sp.fastTotal = fastTotal;
+          sp.slowTotal = slowTotal;
+          sp.ringPos_fastTrailing = 0;
+          sp.ringCap_fastTrailing = cap_fastTrailing;
+          sp.ring_fastTrailing_inReal = capRing_fastTrailing_inReal;
+          sp.ringPos_slowTrailing = 0;
+          sp.ringCap_slowTrailing = cap_slowTrailing;
+          sp.ring_slowTrailing_inReal = capRing_slowTrailing_inReal;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* apoSmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       ApoSmaStream apoSmaOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          ApoSmaStream sp = new ApoSmaStream(this);
+          RetCode retCode = apoSmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("APO_SMA openAndFill", inReal.length, startIdx, apoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("APO_SMA openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind apoSmaOpen (composition seam). */
+       ApoSmaStream apoSmaOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
+       {
+          ApoSmaStream sp = new ApoSmaStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = apoSmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("APO_SMA open", inReal.length, startIdx, apoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("APO_SMA open", retCode);
+       }
+       /**
+        * Open a live APO_SMA stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#apoSma} at that bar.
+        * <p>The history must hold at least {@code apoSmaLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public ApoSmaStream apoSmaOpen( double inReal[], int optInFastPeriod, int optInSlowPeriod )
+       {
+          requireArgument("APO_SMA open", "inReal", inReal);
+          requireHistory("APO_SMA open", inReal.length);
+          return apoSmaOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod);
+       }
+       /**
+        * {@link Core#apoSmaOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#apoSma} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link ApoSmaStream#outRange()}.
+        */
+       public ApoSmaStream apoSmaOpenAndFill( double inReal[], int optInFastPeriod, int optInSlowPeriod, double outReal[] )
+       {
+          requireArgument("APO_SMA openAndFill", "inReal", inReal);
+          requireHistory("APO_SMA openAndFill", inReal.length);
+          int guardOutLen = openFillCount("APO_SMA openAndFill", inReal.length, apoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          requireLength("APO_SMA openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("APO_SMA openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return apoSmaOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
        }
     /* List of contributors:
      *
@@ -17704,187 +18966,11 @@ class Core {
           if( outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == outRealLowerBand ) {
              return RetCode.BAD_PARAM ;
           }
+          /* The fused SMA implementation is shared with its streaming API. */
           if( optInMAType == MAType.SMA ) {
-             /* SMA fast path: the middle band (SMA) and the standard deviation share one
-              * pass over the window below. Bit-identical to the general MA + STDDEV path
-              * (which the stream composes for every MA type).
-              *
-              * Identify TWO temporary buffers among the outputs so the calculation
-              * needs no memory allocation; whenever possible make tempBuffer1 be the
-              * middle band output, saving one copy operation.
-              */
-             if( inReal == outRealUpperBand ) {
-                tempBuffer1 = outRealMiddleBand;
-                tempBuffer2 = outRealLowerBand;
-             } else if( inReal == outRealLowerBand ) {
-                tempBuffer1 = outRealMiddleBand;
-                tempBuffer2 = outRealUpperBand;
-             } else if( inReal == outRealMiddleBand ) {
-                tempBuffer1 = outRealLowerBand;
-                tempBuffer2 = outRealUpperBand;
-             } else {
-                tempBuffer1 = outRealMiddleBand;
-                tempBuffer2 = outRealUpperBand;
-             }
-             /* Check that the caller is not doing tricky things.
-              * (like using the input buffer in two output!)
-              */
-             if( tempBuffer1 == inReal || tempBuffer2 == inReal ) {
-                return RetCode.BAD_PARAM ;
-             }
-             /* One pass with two independent recurrences: the SMA running sum (maTotal,
-              * mean -> tempBuffer1, bit-identical to TA_MA(SMA)) and the shifted-data
-              * variance (-> tempBuffer2, bit-identical to TA_STDDEV/TA_VAR - see var.c).
-              * The variance carries its own shift and reseed; the SMA sum is untouched by
-              * it. tempBuffer1/2 never alias inReal (checked above).
-              */
-             double maTotal;
-             double shift;
-             double varTotal1;
-             double varTotal2;
-             double meanValue1;
-             double variance;
-             double _invPeriod;
-             double _tempReal;
-             double _peakTotal2;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _trailingIdx;
-             int _windowStart;
-             int _lookbackTotal;
-             int _barsSinceReseed;
-             _lookbackTotal = optInTimePeriod - 1;
-             if( startIdx < _lookbackTotal ) {
-                startIdx = _lookbackTotal;
-             }
-             if( startIdx > endIdx ) {
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-                return RetCode.SUCCESS ;
-             }
-             _invPeriod = 1.0 / (double)optInTimePeriod;
-             _trailingIdx = startIdx - _lookbackTotal;
-             shift = inReal[_trailingIdx];
-             maTotal = 0.0;
-             varTotal1 = 0.0;
-             varTotal2 = 0.0;
-             for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
-                maTotal += inReal[_j];
-                _tempReal = inReal[_j] - shift;
-                varTotal1 += _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 += _tempReal;
-             }
-             _i = startIdx;
-             _outIdx = 0;
-             _barsSinceReseed = 32 * optInTimePeriod;
-             _peakTotal2 = varTotal2;
-             do {
-                maTotal += inReal[_i];
-                _tempReal = inReal[_i] - shift;
-                varTotal1 += _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 += _tempReal;
-                _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-                meanValue1 = varTotal1 * _invPeriod;
-                variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
-                maTotal -= inReal[_trailingIdx];
-                _tempReal = inReal[_trailingIdx] - shift;
-                varTotal1 -= _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 -= _tempReal;
-                _trailingIdx += 1;
-                _barsSinceReseed -= 1;
-                if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
-                   _barsSinceReseed = 32 * optInTimePeriod;
-                   _windowStart = _i - _lookbackTotal;
-                   _tempReal = 0.0;
-                   for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                      _tempReal += inReal[_j];
-                   }
-                   shift = _tempReal * _invPeriod;
-                   varTotal1 = 0.0;
-                   varTotal2 = 0.0;
-                   for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                      _tempReal = inReal[_j] - shift;
-                      varTotal1 += _tempReal;
-                      _tempReal *= _tempReal;
-                      varTotal2 += _tempReal;
-                   }
-                   meanValue1 = varTotal1 * _invPeriod;
-                   variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                   if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                      shift = inReal[_i];
-                      varTotal1 = 0.0;
-                      varTotal2 = 0.0;
-                      for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                         _tempReal = inReal[_j] - shift;
-                         varTotal1 += _tempReal;
-                         _tempReal *= _tempReal;
-                         varTotal2 += _tempReal;
-                      }
-                      meanValue1 = varTotal1 * _invPeriod;
-                      variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                   }
-                   _peakTotal2 = varTotal2;
-                   /* The floor from var.c, verbatim: it owns the sign, so the
-                    * square root below can be unconditional.
-                    */
-                   if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
-                      variance = 0.0;
-                   }
-                   _tempReal = inReal[_windowStart] - shift;
-                   varTotal1 -= _tempReal;
-                   _tempReal *= _tempReal;
-                   varTotal2 -= _tempReal;
-                }
-                /* The TA_EPSILON test that used to stand here compared a SQUARED
-                 * quantity to a fixed 1e-14 and flattened all three bands onto each
-                 * other for any finely quoted series (#243). What replaces it skips
-                 * the root ONLY where the answer is already known, because the
-                 * rebuild above has made it exactly 0 -- worth doing because
-                 * this root, unlike stddev.c's, sits in the fused loop with a
-                 * carried dependency and cannot vectorize, so running it on flat
-                 * input cost 1.59x.
-                 *
-                 * `!= 0.0` and not `> 0.0`: the two differ only on NaN, and `> 0.0`
-                 * sends it to the false arm, which would emit a zero-width band
-                 * where stddev.c, BBANDS' own non-SMA paths and BBANDS_Open all
-                 * return NaN. Reaching it needs a squared deviation to overflow
-                 * (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
-                 * declared domain can tell the two apart -- but there is no reason
-                 * to buy the disagreement, and `!= 0.0` is what this is for.
-                 */
-                tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
-                _outIdx += 1;
-                _i += 1;
-             } while( _i <= endIdx );
-             outNBElement.value = _outIdx;
-             outBegIdx.value = startIdx;
-             /* Copy the MA calculation into the middle band ouput, unless
-              * the calculation was done into it already!
-              */
-             if( tempBuffer1 != outRealMiddleBand ) {
-                System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
-             }
-             /* Now do a tight loop to calculate the upper/lower band at the same time. */
-             if( optInNbDevUp == optInNbDevDn ) {
-                for( i = 0; i < outNBElement.value; i += 1 ) {
-                   tempReal = tempBuffer2[i] * optInNbDevUp;
-                   tempReal2 = outRealMiddleBand[i];
-                   outRealUpperBand[i] = tempReal2 + tempReal;
-                   outRealLowerBand[i] = tempReal2 - tempReal;
-                }
-             } else {
-                for( i = 0; i < outNBElement.value; i += 1 ) {
-                   tempReal = tempBuffer2[i];
-                   tempReal2 = outRealMiddleBand[i];
-                   outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
-                   outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
-                }
-             }
+             OutRange _xr0 = bbandsSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           /* General path (every MA type other than SMA): the middle band is the moving
@@ -17915,9 +19001,9 @@ class Core {
           tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
           tempBuffer2 = new double[(int)((endIdx - startIdx + 1) * 1)];
           /* Calculate the middle band moving average. */
-          OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
-          outBegIdx.value = _xr0.begIdx();
-          outNBElement.value = _xr0.count();
+          OutRange _xr1 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+          outBegIdx.value = _xr1.begIdx();
+          outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
           if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
@@ -17926,9 +19012,9 @@ class Core {
           /* Remember where the moving average begins, to realign it below. */
           maBegIdx = outBegIdx.value;
           /* Calculate the Standard Deviation into tempBuffer2. */
-          OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr2 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+          outBegIdx.value = _xr2.begIdx();
+          outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
           /* When the standard deviation (lookback optInTimePeriod-1) clamps to a later
            * begIdx than the moving average did - as with TA_MAType_MAMA (constant
@@ -18011,145 +19097,9 @@ class Core {
              return RetCode.BAD_PARAM ;
           }
           if( optInMAType == MAType.SMA ) {
-             if( false ) {
-                tempBuffer1 = outRealMiddleBand;
-                tempBuffer2 = outRealLowerBand;
-             } else if( false ) {
-                tempBuffer1 = outRealMiddleBand;
-                tempBuffer2 = outRealUpperBand;
-             } else if( false ) {
-                tempBuffer1 = outRealLowerBand;
-                tempBuffer2 = outRealUpperBand;
-             } else {
-                tempBuffer1 = outRealMiddleBand;
-                tempBuffer2 = outRealUpperBand;
-             }
-             if( false || false ) {
-                return RetCode.BAD_PARAM ;
-             }
-             double maTotal;
-             double shift;
-             double varTotal1;
-             double varTotal2;
-             double meanValue1;
-             double variance;
-             double _invPeriod;
-             double _tempReal;
-             double _peakTotal2;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _trailingIdx;
-             int _windowStart;
-             int _lookbackTotal;
-             int _barsSinceReseed;
-             _lookbackTotal = optInTimePeriod - 1;
-             if( startIdx < _lookbackTotal ) {
-                startIdx = _lookbackTotal;
-             }
-             if( startIdx > endIdx ) {
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-                return RetCode.SUCCESS ;
-             }
-             _invPeriod = 1.0 / (double)optInTimePeriod;
-             _trailingIdx = startIdx - _lookbackTotal;
-             shift = (double)inReal[_trailingIdx];
-             maTotal = 0.0;
-             varTotal1 = 0.0;
-             varTotal2 = 0.0;
-             for( _j = _trailingIdx; _j < startIdx; _j += 1 ) {
-                maTotal += (double)inReal[_j];
-                _tempReal = (double)inReal[_j] - shift;
-                varTotal1 += _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 += _tempReal;
-             }
-             _i = startIdx;
-             _outIdx = 0;
-             _barsSinceReseed = 32 * optInTimePeriod;
-             _peakTotal2 = varTotal2;
-             do {
-                maTotal += (double)inReal[_i];
-                _tempReal = (double)inReal[_i] - shift;
-                varTotal1 += _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 += _tempReal;
-                _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-                meanValue1 = varTotal1 * _invPeriod;
-                variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
-                maTotal -= (double)inReal[_trailingIdx];
-                _tempReal = (double)inReal[_trailingIdx] - shift;
-                varTotal1 -= _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 -= _tempReal;
-                _trailingIdx += 1;
-                _barsSinceReseed -= 1;
-                if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
-                   _barsSinceReseed = 32 * optInTimePeriod;
-                   _windowStart = _i - _lookbackTotal;
-                   _tempReal = 0.0;
-                   for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                      _tempReal += (double)inReal[_j];
-                   }
-                   shift = _tempReal * _invPeriod;
-                   varTotal1 = 0.0;
-                   varTotal2 = 0.0;
-                   for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                      _tempReal = (double)inReal[_j] - shift;
-                      varTotal1 += _tempReal;
-                      _tempReal *= _tempReal;
-                      varTotal2 += _tempReal;
-                   }
-                   meanValue1 = varTotal1 * _invPeriod;
-                   variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                   if( variance < 0.000001 * (varTotal2 * _invPeriod) ) {
-                      shift = (double)inReal[_i];
-                      varTotal1 = 0.0;
-                      varTotal2 = 0.0;
-                      for( _j = _windowStart; _j <= _i; _j += 1 ) {
-                         _tempReal = (double)inReal[_j] - shift;
-                         varTotal1 += _tempReal;
-                         _tempReal *= _tempReal;
-                         varTotal2 += _tempReal;
-                      }
-                      meanValue1 = varTotal1 * _invPeriod;
-                      variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                   }
-                   _peakTotal2 = varTotal2;
-                   if( variance < 0.000000000001 * (varTotal2 * _invPeriod) ) {
-                      variance = 0.0;
-                   }
-                   _tempReal = (double)inReal[_windowStart] - shift;
-                   varTotal1 -= _tempReal;
-                   _tempReal *= _tempReal;
-                   varTotal2 -= _tempReal;
-                }
-                tempBuffer2[_outIdx] = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
-                _outIdx += 1;
-                _i += 1;
-             } while( _i <= endIdx );
-             outNBElement.value = _outIdx;
-             outBegIdx.value = startIdx;
-             if( tempBuffer1 != outRealMiddleBand ) {
-                System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
-             }
-             if( optInNbDevUp == optInNbDevDn ) {
-                for( i = 0; i < outNBElement.value; i += 1 ) {
-                   tempReal = tempBuffer2[i] * optInNbDevUp;
-                   tempReal2 = outRealMiddleBand[i];
-                   outRealUpperBand[i] = tempReal2 + tempReal;
-                   outRealLowerBand[i] = tempReal2 - tempReal;
-                }
-             } else {
-                for( i = 0; i < outNBElement.value; i += 1 ) {
-                   tempReal = tempBuffer2[i];
-                   tempReal2 = outRealMiddleBand[i];
-                   outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
-                   outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
-                }
-             }
+             OutRange _xr0 = bbandsSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           if( bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) > endIdx ) {
@@ -18159,18 +19109,18 @@ class Core {
           }
           tempBuffer1 = new double[(int)((endIdx - startIdx + 1) * 1)];
           tempBuffer2 = new double[(int)((endIdx - startIdx + 1) * 1)];
-          OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
-          outBegIdx.value = _xr0.begIdx();
-          outNBElement.value = _xr0.count();
+          OutRange _xr1 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer1);
+          outBegIdx.value = _xr1.begIdx();
+          outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
           if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return retCode ;
           }
           maBegIdx = outBegIdx.value;
-          OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr2 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+          outBegIdx.value = _xr2.begIdx();
+          outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
           if( outBegIdx.value > maBegIdx ) {
              shiftIdx = outBegIdx.value - maBegIdx;
@@ -18656,6 +19606,7 @@ class Core {
           double[] sc_outRealMiddleBand = outStride == 1 ? outRealMiddleBand : new double[historyLen];
           double[] sc_outRealLowerBand = outStride == 1 ? outRealLowerBand : new double[historyLen];
           int lagNb0 = 0;
+          /* The fused SMA implementation is shared with its streaming API. */
           /* General path (every MA type other than SMA): the middle band is the moving
            * average and the deviation is the standard deviation of the input, combined
            * at the same bar. Two intermediate buffers are allocated so the input may
@@ -18831,6 +19782,1195 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return bbandsOpenAndFillInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *  CP       Copilot (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  121226 CP     Extract the fused SMA and variance calculation from BBANDS.
+     */
+
+       /**
+        * Number of leading input bars {@link Core#bbandsSma} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInTimePeriod Periods for the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Standard-deviation multiplier for the upper band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Standard-deviation multiplier for the lower band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int bbandsSmaLookback( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return -1;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return -1;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return -1;
+          }
+          return optInTimePeriod - 1 ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#bbandsSma}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Periods for the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Standard-deviation multiplier for the upper band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Standard-deviation multiplier for the lower band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int bbandsSmaDisplayShift( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, int outputIdx )
+       {
+          if( bbandsSmaLookback( optInTimePeriod, optInNbDevUp, optInNbDevDn ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 3 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode bbandsSmaImpl( int startIdx,
+                              int endIdx,
+                              double inReal[],
+                              int optInTimePeriod,
+                              double optInNbDevUp,
+                              double optInNbDevDn,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outRealUpperBand[],
+                              double outRealMiddleBand[],
+                              double outRealLowerBand[] )
+       {
+          double maTotal;
+          double shift;
+          double varTotal1;
+          double varTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double tempReal;
+          double peakTotal2;
+          double middle;
+          double deviation;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart;
+          int lookbackTotal;
+          int barsSinceReseed;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == outRealLowerBand ) {
+             return RetCode.BAD_PARAM ;
+          }
+          /* As in BBANDS' original SMA path, one input cannot be two outputs. */
+          if( inReal == outRealUpperBand && inReal == outRealMiddleBand || inReal == outRealUpperBand && inReal == outRealLowerBand || inReal == outRealMiddleBand && inReal == outRealLowerBand ) {
+             return RetCode.BAD_PARAM ;
+          }
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          trailingIdx = startIdx - lookbackTotal;
+          shift = inReal[trailingIdx];
+          maTotal = 0.0;
+          varTotal1 = 0.0;
+          varTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             maTotal += inReal[j];
+             tempReal = inReal[j] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = varTotal2;
+          do {
+             maTotal += inReal[i];
+             tempReal = inReal[i] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * invPeriod;
+             variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / optInTimePeriod;
+             maTotal -= inReal[trailingIdx];
+             tempReal = inReal[trailingIdx] - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * invPeriod;
+                variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * invPeriod;
+                   variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                peakTotal2 = varTotal2;
+                if( variance < 0.000000000001 * (varTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = inReal[windowStart] - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             deviation = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+             if( optInNbDevUp == optInNbDevDn ) {
+                tempReal = deviation * optInNbDevUp;
+                outRealUpperBand[outIdx] = middle + tempReal;
+                outRealLowerBand[outIdx] = middle - tempReal;
+             } else {
+                outRealUpperBand[outIdx] = Math.fma(deviation, optInNbDevUp, middle);
+                outRealLowerBand[outIdx] = middle - deviation * optInNbDevDn;
+             }
+             outRealMiddleBand[outIdx] = middle;
+             outIdx += 1;
+             i += 1;
+          } while( i <= endIdx );
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode bbandsSmaImpl( int startIdx,
+                              int endIdx,
+                              float inReal[],
+                              int optInTimePeriod,
+                              double optInNbDevUp,
+                              double optInNbDevDn,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outRealUpperBand[],
+                              double outRealMiddleBand[],
+                              double outRealLowerBand[] )
+       {
+          double maTotal;
+          double shift;
+          double varTotal1;
+          double varTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double tempReal;
+          double peakTotal2;
+          double middle;
+          double deviation;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart;
+          int lookbackTotal;
+          int barsSinceReseed;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == outRealLowerBand ) {
+             return RetCode.BAD_PARAM ;
+          }
+          if( false && false || false && false || false && false ) {
+             return RetCode.BAD_PARAM ;
+          }
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          trailingIdx = startIdx - lookbackTotal;
+          shift = (double)inReal[trailingIdx];
+          maTotal = 0.0;
+          varTotal1 = 0.0;
+          varTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             maTotal += (double)inReal[j];
+             tempReal = (double)inReal[j] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = varTotal2;
+          do {
+             maTotal += (double)inReal[i];
+             tempReal = (double)inReal[i] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * invPeriod;
+             variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / optInTimePeriod;
+             maTotal -= (double)inReal[trailingIdx];
+             tempReal = (double)inReal[trailingIdx] - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += (double)inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = (double)inReal[j] - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * invPeriod;
+                variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * invPeriod) ) {
+                   shift = (double)inReal[i];
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = (double)inReal[j] - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * invPeriod;
+                   variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                peakTotal2 = varTotal2;
+                if( variance < 0.000000000001 * (varTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = (double)inReal[windowStart] - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             deviation = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+             if( optInNbDevUp == optInNbDevDn ) {
+                tempReal = deviation * optInNbDevUp;
+                outRealUpperBand[outIdx] = middle + tempReal;
+                outRealLowerBand[outIdx] = middle - tempReal;
+             } else {
+                outRealUpperBand[outIdx] = Math.fma(deviation, optInNbDevUp, middle);
+                outRealLowerBand[outIdx] = middle - deviation * optInNbDevDn;
+             }
+             outRealMiddleBand[outIdx] = middle;
+             outIdx += 1;
+             i += 1;
+          } while( i <= endIdx );
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Bollinger Bands centered on a simple moving average.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/bbands_sma">ta-lib.org/functions/bbands_sma</a>.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#bbandsSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input data series.
+        * @param optInTimePeriod Periods for the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Standard-deviation multiplier for the upper band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Standard-deviation multiplier for the lower band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outRealUpperBand Middle band plus nbDevUp standard deviations. Must
+        *        hold at least {@code endIdx - max(startIdx, bbandsSmaLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @param outRealMiddleBand The simple moving average. Must hold at least
+        *        {@code endIdx - max(startIdx, bbandsSmaLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outRealLowerBand Middle band minus nbDevDn standard deviations.
+        *        Must hold at least
+        *        {@code endIdx - max(startIdx, bbandsSmaLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#bbands
+        * @see Core#sma
+        * @see Core#stddev
+        */
+       public OutRange bbandsSma( int startIdx,
+                                  int endIdx,
+                                  double inReal[],
+                                  int optInTimePeriod,
+                                  double optInNbDevUp,
+                                  double optInNbDevDn,
+                                  double outRealUpperBand[],
+                                  double outRealMiddleBand[],
+                                  double outRealLowerBand[] )
+       {
+          requireIndexRange("BBANDS_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("BBANDS_SMA", startIdx, bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("BBANDS_SMA", "inReal", inReal, guardInLen);
+          requireLength("BBANDS_SMA", "outRealUpperBand", outRealUpperBand, guardOutLen);
+          requireLength("BBANDS_SMA", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+          requireLength("BBANDS_SMA", "outRealLowerBand", outRealLowerBand, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = bbandsSmaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("BBANDS_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Bollinger Bands centered on a simple moving average.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/bbands_sma">ta-lib.org/functions/bbands_sma</a>.
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#bbandsSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input data series.
+        * @param optInTimePeriod Periods for the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Standard-deviation multiplier for the upper band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Standard-deviation multiplier for the lower band
+        *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
+        * @param outRealUpperBand Middle band plus nbDevUp standard deviations. Must
+        *        hold at least {@code endIdx - max(startIdx, bbandsSmaLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @param outRealMiddleBand The simple moving average. Must hold at least
+        *        {@code endIdx - max(startIdx, bbandsSmaLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outRealLowerBand Middle band minus nbDevDn standard deviations.
+        *        Must hold at least
+        *        {@code endIdx - max(startIdx, bbandsSmaLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#bbands
+        * @see Core#sma
+        * @see Core#stddev
+        */
+       public OutRange bbandsSma( int startIdx,
+                                  int endIdx,
+                                  float inReal[],
+                                  int optInTimePeriod,
+                                  double optInNbDevUp,
+                                  double optInNbDevDn,
+                                  double outRealUpperBand[],
+                                  double outRealMiddleBand[],
+                                  double outRealLowerBand[] )
+       {
+          requireIndexRange("BBANDS_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("BBANDS_SMA", startIdx, bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("BBANDS_SMA", "inReal", inReal, guardInLen);
+          requireLength("BBANDS_SMA", "outRealUpperBand", outRealUpperBand, guardOutLen);
+          requireLength("BBANDS_SMA", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+          requireLength("BBANDS_SMA", "outRealLowerBand", outRealLowerBand, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = bbandsSmaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("BBANDS_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live BBANDS_SMA stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#bbandsSma} over the same series.
+        * Open with {@link Core#bbandsSmaOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class BbandsSmaStream {
+          private Core core;
+          private int optInTimePeriod;
+          private double optInNbDevUp;
+          private double optInNbDevDn;
+          private double maTotal;
+          private double shift;
+          private double varTotal1;
+          private double varTotal2;
+          private double invPeriod;
+          private double peakTotal2;
+          private int trailingIdx;
+          private int lookbackTotal;
+          private int barsSinceReseed;
+          private int j;
+          private int windowStart;
+          private int i;
+          private int xMask;
+          private double[] x_inReal;
+          private double cur_outRealUpperBand;
+          private double cur_outRealMiddleBand;
+          private double cur_outRealLowerBand;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private BbandsSmaStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#bbandsSma} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value(BbandsSmaOut)} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("BBANDS_SMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private BbandsSmaStream( BbandsSmaStream other ) {
+             this.core = other.core;
+             this.optInTimePeriod = other.optInTimePeriod;
+             this.optInNbDevUp = other.optInNbDevUp;
+             this.optInNbDevDn = other.optInNbDevDn;
+             this.maTotal = other.maTotal;
+             this.shift = other.shift;
+             this.varTotal1 = other.varTotal1;
+             this.varTotal2 = other.varTotal2;
+             this.invPeriod = other.invPeriod;
+             this.peakTotal2 = other.peakTotal2;
+             this.trailingIdx = other.trailingIdx;
+             this.lookbackTotal = other.lookbackTotal;
+             this.barsSinceReseed = other.barsSinceReseed;
+             this.j = other.j;
+             this.windowStart = other.windowStart;
+             this.i = other.i;
+             this.xMask = other.xMask;
+             this.x_inReal = other.x_inReal.clone();
+             this.cur_outRealUpperBand = other.cur_outRealUpperBand;
+             this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
+             this.cur_outRealLowerBand = other.cur_outRealLowerBand;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, writing the new current values into the {@code out} the CALLER owns.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value(BbandsSmaOut)} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public void update( double inReal, BbandsSmaOut out ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("BBANDS_SMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+             requireArgument("BBANDS_SMA update", "out", out);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("BBANDS_SMA update", "inReal");
+             core.bbandsSmaStepImpl(this, inReal);
+             this.outRangeCount++;
+             out.realUpperBand = this.cur_outRealUpperBand;
+             out.realMiddleBand = this.cur_outRealMiddleBand;
+             out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outRealUpperBand receives that output for each accepted bar
+             * @param outRealMiddleBand receives that output for each accepted bar
+             * @param outRealLowerBand receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             BbandsSmaOut out = new BbandsSmaOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outRealUpperBand[i] = out.realUpperBand;
+                outRealMiddleBand[i] = out.realMiddleBand;
+                outRealLowerBand[i] = out.realLowerBand;
+             }
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would write — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public void peek( double inReal, BbandsSmaOut out ) {
+             requireArgument("BBANDS_SMA peek", "out", out);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("BBANDS_SMA peek", "inReal");
+             BbandsSmaStream sp = this;
+             double meanValue1;
+             double variance;
+             double tempReal;
+             double middle;
+             double deviation;
+             int barsSinceReseed = sp.barsSinceReseed;
+             double cur_outRealLowerBand;
+             double cur_outRealMiddleBand;
+             double cur_outRealUpperBand;
+             int j;
+             double maTotal = sp.maTotal;
+             double peakTotal2 = sp.peakTotal2;
+             double shift = sp.shift;
+             int trailingIdx = sp.trailingIdx;
+             double varTotal1 = sp.varTotal1;
+             double varTotal2 = sp.varTotal2;
+             int windowStart;
+             int pkSlot0;
+             double pkVal0;
+             pkSlot0 = sp.i & sp.xMask;
+             pkVal0 = inReal;
+             maTotal += ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+             tempReal = (((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0) - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * sp.invPeriod;
+             variance = varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / sp.optInTimePeriod;
+             maTotal -= ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
+             tempReal = (((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0) - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0 ) {
+                windowStart = sp.i - sp.lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= sp.i; j += 1 ) {
+                   tempReal += ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+                }
+                shift = tempReal * sp.invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= sp.i; j += 1 ) {
+                   tempReal = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * sp.invPeriod;
+                variance = varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * sp.invPeriod) ) {
+                   shift = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= sp.i; j += 1 ) {
+                      tempReal = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * sp.invPeriod;
+                   variance = varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+                }
+                if( variance < 0.000000000001 * (varTotal2 * sp.invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = (((windowStart & sp.xMask) != pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0) - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             deviation = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+             if( sp.optInNbDevUp == sp.optInNbDevDn ) {
+                tempReal = deviation * sp.optInNbDevUp;
+                cur_outRealUpperBand = middle + tempReal;
+                cur_outRealLowerBand = middle - tempReal;
+             } else {
+                cur_outRealUpperBand = Math.fma(deviation, sp.optInNbDevUp, middle);
+                cur_outRealLowerBand = middle - deviation * sp.optInNbDevDn;
+             }
+             cur_outRealMiddleBand = middle;
+             out.realUpperBand = cur_outRealUpperBand;
+             out.realMiddleBand = cur_outRealMiddleBand;
+             out.realLowerBand = cur_outRealLowerBand;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} wrote.
+           * A pure field read; {@code peek} does not change it. Overwrites {@code out}.
+           */
+          public void value( BbandsSmaOut out ) {
+             requireArgument("BBANDS_SMA value", "out", out);
+             out.realUpperBand = this.cur_outRealUpperBand;
+             out.realMiddleBand = this.cur_outRealMiddleBand;
+             out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public BbandsSmaStream clone() {
+             return new BbandsSmaStream(this);
+          }
+       }
+
+       /**
+        * The outputs of one BBANDS_SMA bar, written by the stream into an object the
+        * CALLER owns. Allocate one and reuse it: {@code update}, {@code peek}
+        * and {@code value} overwrite its fields, so the sink itself costs
+        * nothing per bar.
+        *
+        * <p><b>Its contents are only valid until the next call that writes it.</b>
+        * It is a mutable buffer, not a reading: a reference kept past that call,
+        * or one put in a collection, sees the value change underneath it. Copy the
+        * fields out if the reading has to outlive the call.
+        *
+        * <p>Deliberately no {@code equals} or {@code hashCode}: a mutable type
+        * with value equality breaks the {@code HashMap}/{@code HashSet}
+        * invariant the moment a reused instance becomes a key. Compare the fields.
+        */
+       public static final class BbandsSmaOut {
+          /** Middle band plus nbDevUp standard deviations. */
+          public double realUpperBand;
+          /** The simple moving average. */
+          public double realMiddleBand;
+          /** Middle band minus nbDevDn standard deviations. */
+          public double realLowerBand;
+       }
+       private void bbandsSmaStepImpl( BbandsSmaStream sp, double inReal )
+       {
+          double meanValue1;
+          double variance;
+          double tempReal;
+          double middle;
+          double deviation;
+          sp.x_inReal[sp.i & sp.xMask] = inReal;
+          sp.maTotal += sp.x_inReal[sp.i & sp.xMask];
+          tempReal = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+          sp.varTotal1 += tempReal;
+          tempReal *= tempReal;
+          sp.varTotal2 += tempReal;
+          sp.peakTotal2 = (sp.varTotal2 > sp.peakTotal2) ? sp.varTotal2 : sp.peakTotal2;
+          meanValue1 = sp.varTotal1 * sp.invPeriod;
+          variance = sp.varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+          middle = sp.maTotal / sp.optInTimePeriod;
+          sp.maTotal -= sp.x_inReal[sp.trailingIdx & sp.xMask];
+          tempReal = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
+          sp.varTotal1 -= tempReal;
+          tempReal *= tempReal;
+          sp.varTotal2 -= tempReal;
+          sp.trailingIdx += 1;
+          sp.barsSinceReseed -= 1;
+          if( variance < 0.000001 * (sp.peakTotal2 * sp.invPeriod) || sp.barsSinceReseed <= 0 ) {
+             sp.barsSinceReseed = 32 * sp.optInTimePeriod;
+             sp.windowStart = sp.i - sp.lookbackTotal;
+             tempReal = 0.0;
+             for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                tempReal += sp.x_inReal[sp.j & sp.xMask];
+             }
+             sp.shift = tempReal * sp.invPeriod;
+             sp.varTotal1 = 0.0;
+             sp.varTotal2 = 0.0;
+             for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+                sp.varTotal1 += tempReal;
+                tempReal *= tempReal;
+                sp.varTotal2 += tempReal;
+             }
+             meanValue1 = sp.varTotal1 * sp.invPeriod;
+             variance = sp.varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             if( variance < 0.000001 * (sp.varTotal2 * sp.invPeriod) ) {
+                sp.shift = sp.x_inReal[sp.i & sp.xMask];
+                sp.varTotal1 = 0.0;
+                sp.varTotal2 = 0.0;
+                for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                   tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+                   sp.varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   sp.varTotal2 += tempReal;
+                }
+                meanValue1 = sp.varTotal1 * sp.invPeriod;
+                variance = sp.varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             }
+             sp.peakTotal2 = sp.varTotal2;
+             if( variance < 0.000000000001 * (sp.varTotal2 * sp.invPeriod) ) {
+                variance = 0.0;
+             }
+             tempReal = sp.x_inReal[sp.windowStart & sp.xMask] - sp.shift;
+             sp.varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             sp.varTotal2 -= tempReal;
+          }
+          deviation = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+          if( sp.optInNbDevUp == sp.optInNbDevDn ) {
+             tempReal = deviation * sp.optInNbDevUp;
+             sp.cur_outRealUpperBand = middle + tempReal;
+             sp.cur_outRealLowerBand = middle - tempReal;
+          } else {
+             sp.cur_outRealUpperBand = Math.fma(deviation, sp.optInNbDevUp, middle);
+             sp.cur_outRealLowerBand = middle - deviation * sp.optInNbDevDn;
+          }
+          sp.cur_outRealMiddleBand = middle;
+          sp.i += 1;
+       }
+       private RetCode bbandsSmaOpenImpl( BbandsSmaStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
+       {
+          double maTotal;
+          double shift;
+          double varTotal1;
+          double varTotal2;
+          double meanValue1 = 0;
+          double variance = 0;
+          double invPeriod;
+          double tempReal = 0;
+          double peakTotal2;
+          double middle = 0;
+          double deviation = 0;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int lookbackTotal;
+          int barsSinceReseed;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* As in BBANDS' original SMA path, one input cannot be two outputs. */
+          if( inReal == outRealUpperBand && inReal == outRealMiddleBand || inReal == outRealUpperBand && inReal == outRealLowerBand || inReal == outRealMiddleBand && inReal == outRealLowerBand ) {
+             return RetCode.BAD_PARAM ;
+          }
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          trailingIdx = startIdx - lookbackTotal;
+          shift = inReal[trailingIdx];
+          maTotal = 0.0;
+          varTotal1 = 0.0;
+          varTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             maTotal += inReal[j];
+             tempReal = inReal[j] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = varTotal2;
+          do {
+             maTotal += inReal[i];
+             tempReal = inReal[i] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * invPeriod;
+             variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / optInTimePeriod;
+             maTotal -= inReal[trailingIdx];
+             tempReal = inReal[trailingIdx] - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * invPeriod;
+                variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * invPeriod;
+                   variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                peakTotal2 = varTotal2;
+                if( variance < 0.000000000001 * (varTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = inReal[windowStart] - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             deviation = (variance != 0.0) ? Math.sqrt(variance) : 0.0;
+             if( optInNbDevUp == optInNbDevDn ) {
+                tempReal = deviation * optInNbDevUp;
+                outRealUpperBand[outIdx * outStride] = middle + tempReal;
+                outRealLowerBand[outIdx * outStride] = middle - tempReal;
+             } else {
+                outRealUpperBand[outIdx * outStride] = Math.fma(deviation, optInNbDevUp, middle);
+                outRealLowerBand[outIdx * outStride] = middle - deviation * optInNbDevDn;
+             }
+             outRealMiddleBand[outIdx * outStride] = middle;
+             outIdx += 1;
+             i += 1;
+          } while( i <= endIdx );
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInNbDevUp = optInNbDevUp;
+          sp.optInNbDevDn = optInNbDevDn;
+          sp.maTotal = maTotal;
+          sp.shift = shift;
+          sp.varTotal1 = varTotal1;
+          sp.varTotal2 = varTotal2;
+          sp.invPeriod = invPeriod;
+          sp.peakTotal2 = peakTotal2;
+          sp.trailingIdx = trailingIdx;
+          sp.lookbackTotal = lookbackTotal;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outRealUpperBand = outRealUpperBand[(outNBElement.value - 1) * outStride];
+          sp.cur_outRealMiddleBand = outRealMiddleBand[(outNBElement.value - 1) * outStride];
+          sp.cur_outRealLowerBand = outRealLowerBand[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* bbandsSmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       BbandsSmaStream bbandsSmaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+       {
+          BbandsSmaStream sp = new BbandsSmaStream(this);
+          RetCode retCode = bbandsSmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("BBANDS_SMA openAndFill", inReal.length, startIdx, bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          }
+          throw streamFailure("BBANDS_SMA openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind bbandsSmaOpen (composition seam). */
+       BbandsSmaStream bbandsSmaOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn )
+       {
+          BbandsSmaStream sp = new BbandsSmaStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outRealUpperBand = new double[1];
+          double[] sink_outRealMiddleBand = new double[1];
+          double[] sink_outRealLowerBand = new double[1];
+          RetCode retCode = bbandsSmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("BBANDS_SMA open", inReal.length, startIdx, bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          }
+          throw streamFailure("BBANDS_SMA open", retCode);
+       }
+       /**
+        * Open a live BBANDS_SMA stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#bbandsSma} at that bar.
+        * <p>The history must hold at least {@code bbandsSmaLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} and {@link Core#REAL_DEFAULT} select a
+        * parameter's documented default, as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public BbandsSmaStream bbandsSmaOpen( double inReal[], int optInTimePeriod, double optInNbDevUp, double optInNbDevDn )
+       {
+          requireArgument("BBANDS_SMA open", "inReal", inReal);
+          requireHistory("BBANDS_SMA open", inReal.length);
+          return bbandsSmaOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+       }
+       /**
+        * {@link Core#bbandsSmaOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#bbandsSma} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link BbandsSmaStream#outRange()}.
+        */
+       public BbandsSmaStream bbandsSmaOpenAndFill( double inReal[], int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+       {
+          requireArgument("BBANDS_SMA openAndFill", "inReal", inReal);
+          requireHistory("BBANDS_SMA openAndFill", inReal.length);
+          int guardOutLen = openFillCount("BBANDS_SMA openAndFill", inReal.length, bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          requireLength("BBANDS_SMA openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
+          requireLength("BBANDS_SMA openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+          requireLength("BBANDS_SMA openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
+          if( outRealUpperBand == inReal || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inReal || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inReal ) {
+             throw streamFailure("BBANDS_SMA openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return bbandsSmaOpenAndFillInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
        }
     /* List of contributors:
      *
@@ -19839,6 +21979,7 @@ class Core {
              return RetCode.INSUFFICIENT_HISTORY;
           }
           double[] sc_outReal = outStride == 1 ? outReal : new double[historyLen];
+          /* Use the same fused SMA recurrence in batch and streaming mode. */
           if( bbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
@@ -19970,6 +22111,1124 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return bbwOpenAndFillInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *  CP       Copilot (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  121226 CP     Extract the fused SMA BandWidth recurrence.
+     */
+
+       /**
+        * Number of leading input bars {@link Core#bbwSma} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInTimePeriod Period of the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Upper-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Lower-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int bbwSmaLookback( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return -1;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return -1;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return -1;
+          }
+          return optInTimePeriod - 1 ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#bbwSma}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Period of the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Upper-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Lower-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int bbwSmaDisplayShift( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, int outputIdx )
+       {
+          if( bbwSmaLookback( optInTimePeriod, optInNbDevUp, optInNbDevDn ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode bbwSmaImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInTimePeriod,
+                           double optInNbDevUp,
+                           double optInNbDevDn,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double maTotal;
+          double shift;
+          double varTotal1;
+          double varTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double tempReal;
+          double peakTotal2;
+          double middle;
+          double deviation;
+          double upper;
+          double lower;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart;
+          int lookbackTotal;
+          int barsSinceReseed;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          trailingIdx = startIdx - lookbackTotal;
+          shift = inReal[trailingIdx];
+          maTotal = 0.0;
+          varTotal1 = 0.0;
+          varTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             maTotal += inReal[j];
+             tempReal = inReal[j] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = varTotal2;
+          do {
+             maTotal += inReal[i];
+             tempReal = inReal[i] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * invPeriod;
+             variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / optInTimePeriod;
+             maTotal -= inReal[trailingIdx];
+             tempReal = inReal[trailingIdx] - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * invPeriod;
+                variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * invPeriod;
+                   variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                peakTotal2 = varTotal2;
+                if( variance < 0.000000000001 * (varTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = inReal[windowStart] - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             if( optInNbDevUp == optInNbDevDn ) {
+                tempReal = Math.sqrt(variance) * optInNbDevUp;
+                upper = middle + tempReal;
+                lower = middle - tempReal;
+             } else {
+                deviation = Math.sqrt(variance);
+                upper = Math.fma(deviation, optInNbDevUp, middle);
+                lower = middle - deviation * optInNbDevDn;
+             }
+             outReal[outIdx] = (upper - lower) / middle * 100.0;
+             if( middle == 0.0 ) {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx += 1;
+             i += 1;
+          } while( i <= endIdx );
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode bbwSmaImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInTimePeriod,
+                           double optInNbDevUp,
+                           double optInNbDevDn,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double maTotal;
+          double shift;
+          double varTotal1;
+          double varTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double tempReal;
+          double peakTotal2;
+          double middle;
+          double deviation;
+          double upper;
+          double lower;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart;
+          int lookbackTotal;
+          int barsSinceReseed;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          trailingIdx = startIdx - lookbackTotal;
+          shift = (double)inReal[trailingIdx];
+          maTotal = 0.0;
+          varTotal1 = 0.0;
+          varTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             maTotal += (double)inReal[j];
+             tempReal = (double)inReal[j] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = varTotal2;
+          do {
+             maTotal += (double)inReal[i];
+             tempReal = (double)inReal[i] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * invPeriod;
+             variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / optInTimePeriod;
+             maTotal -= (double)inReal[trailingIdx];
+             tempReal = (double)inReal[trailingIdx] - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += (double)inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = (double)inReal[j] - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * invPeriod;
+                variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * invPeriod) ) {
+                   shift = (double)inReal[i];
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = (double)inReal[j] - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * invPeriod;
+                   variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                peakTotal2 = varTotal2;
+                if( variance < 0.000000000001 * (varTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = (double)inReal[windowStart] - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             if( optInNbDevUp == optInNbDevDn ) {
+                tempReal = Math.sqrt(variance) * optInNbDevUp;
+                upper = middle + tempReal;
+                lower = middle - tempReal;
+             } else {
+                deviation = Math.sqrt(variance);
+                upper = Math.fma(deviation, optInNbDevUp, middle);
+                lower = middle - deviation * optInNbDevDn;
+             }
+             outReal[outIdx] = (upper - lower) / middle * 100.0;
+             if( middle == 0.0 ) {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx += 1;
+             i += 1;
+          } while( i <= endIdx );
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Bollinger BandWidth centered on a simple moving average.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/bbw_sma">ta-lib.org/functions/bbw_sma</a>.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#bbwSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input series.
+        * @param optInTimePeriod Period of the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Upper-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Lower-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @param outReal Band width as a percentage of the middle band. Must hold at
+        *        least {@code endIdx - max(startIdx, bbwSmaLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#bbw
+        * @see Core#bbandsSma
+        * @see Core#stddev
+        */
+       public OutRange bbwSma( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInTimePeriod,
+                               double optInNbDevUp,
+                               double optInNbDevDn,
+                               double outReal[] )
+       {
+          requireIndexRange("BBW_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("BBW_SMA", startIdx, bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("BBW_SMA", "inReal", inReal, guardInLen);
+          requireLength("BBW_SMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = bbwSmaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("BBW_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Bollinger BandWidth centered on a simple moving average.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/bbw_sma">ta-lib.org/functions/bbw_sma</a>.
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#bbwSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input series.
+        * @param optInTimePeriod Period of the SMA and standard deviation (default
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInNbDevUp Upper-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @param optInNbDevDn Lower-band deviation multiplier (default 2;
+        *        {@link Core#REAL_DEFAULT} selects the default).
+        * @param outReal Band width as a percentage of the middle band. Must hold at
+        *        least {@code endIdx - max(startIdx, bbwSmaLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#bbw
+        * @see Core#bbandsSma
+        * @see Core#stddev
+        */
+       public OutRange bbwSma( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInTimePeriod,
+                               double optInNbDevUp,
+                               double optInNbDevDn,
+                               double outReal[] )
+       {
+          requireIndexRange("BBW_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("BBW_SMA", startIdx, bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("BBW_SMA", "inReal", inReal, guardInLen);
+          requireLength("BBW_SMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = bbwSmaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("BBW_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live BBW_SMA stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#bbwSma} over the same series.
+        * Open with {@link Core#bbwSmaOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class BbwSmaStream {
+          private Core core;
+          private int optInTimePeriod;
+          private double optInNbDevUp;
+          private double optInNbDevDn;
+          private double maTotal;
+          private double shift;
+          private double varTotal1;
+          private double varTotal2;
+          private double invPeriod;
+          private double peakTotal2;
+          private int trailingIdx;
+          private int lookbackTotal;
+          private int barsSinceReseed;
+          private int j;
+          private int windowStart;
+          private int i;
+          private int xMask;
+          private double[] x_inReal;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private BbwSmaStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#bbwSma} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("BBW_SMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private BbwSmaStream( BbwSmaStream other ) {
+             this.core = other.core;
+             this.optInTimePeriod = other.optInTimePeriod;
+             this.optInNbDevUp = other.optInNbDevUp;
+             this.optInNbDevDn = other.optInNbDevDn;
+             this.maTotal = other.maTotal;
+             this.shift = other.shift;
+             this.varTotal1 = other.varTotal1;
+             this.varTotal2 = other.varTotal2;
+             this.invPeriod = other.invPeriod;
+             this.peakTotal2 = other.peakTotal2;
+             this.trailingIdx = other.trailingIdx;
+             this.lookbackTotal = other.lookbackTotal;
+             this.barsSinceReseed = other.barsSinceReseed;
+             this.j = other.j;
+             this.windowStart = other.windowStart;
+             this.i = other.i;
+             this.xMask = other.xMask;
+             this.x_inReal = other.x_inReal.clone();
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("BBW_SMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("BBW_SMA update", "inReal");
+             core.bbwSmaStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("BBW_SMA peek", "inReal");
+             BbwSmaStream sp = this;
+             double meanValue1;
+             double variance;
+             double tempReal;
+             double middle;
+             double deviation;
+             double upper;
+             double lower;
+             int barsSinceReseed = sp.barsSinceReseed;
+             double cur_outReal;
+             int j;
+             double maTotal = sp.maTotal;
+             double peakTotal2 = sp.peakTotal2;
+             double shift = sp.shift;
+             int trailingIdx = sp.trailingIdx;
+             double varTotal1 = sp.varTotal1;
+             double varTotal2 = sp.varTotal2;
+             int windowStart;
+             int pkSlot0;
+             double pkVal0;
+             pkSlot0 = sp.i & sp.xMask;
+             pkVal0 = inReal;
+             maTotal += ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+             tempReal = (((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0) - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * sp.invPeriod;
+             variance = varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / sp.optInTimePeriod;
+             maTotal -= ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
+             tempReal = (((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0) - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0 ) {
+                windowStart = sp.i - sp.lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= sp.i; j += 1 ) {
+                   tempReal += ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+                }
+                shift = tempReal * sp.invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= sp.i; j += 1 ) {
+                   tempReal = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * sp.invPeriod;
+                variance = varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * sp.invPeriod) ) {
+                   shift = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= sp.i; j += 1 ) {
+                      tempReal = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * sp.invPeriod;
+                   variance = varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+                }
+                if( variance < 0.000000000001 * (varTotal2 * sp.invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = (((windowStart & sp.xMask) != pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0) - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             if( sp.optInNbDevUp == sp.optInNbDevDn ) {
+                tempReal = Math.sqrt(variance) * sp.optInNbDevUp;
+                upper = middle + tempReal;
+                lower = middle - tempReal;
+             } else {
+                deviation = Math.sqrt(variance);
+                upper = Math.fma(deviation, sp.optInNbDevUp, middle);
+                lower = middle - deviation * sp.optInNbDevDn;
+             }
+             cur_outReal = (upper - lower) / middle * 100.0;
+             if( middle == 0.0 ) {
+                cur_outReal = 0.0;
+             }
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public BbwSmaStream clone() {
+             return new BbwSmaStream(this);
+          }
+       }
+       private void bbwSmaStepImpl( BbwSmaStream sp, double inReal )
+       {
+          double meanValue1;
+          double variance;
+          double tempReal;
+          double middle;
+          double deviation;
+          double upper;
+          double lower;
+          sp.x_inReal[sp.i & sp.xMask] = inReal;
+          sp.maTotal += sp.x_inReal[sp.i & sp.xMask];
+          tempReal = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
+          sp.varTotal1 += tempReal;
+          tempReal *= tempReal;
+          sp.varTotal2 += tempReal;
+          sp.peakTotal2 = (sp.varTotal2 > sp.peakTotal2) ? sp.varTotal2 : sp.peakTotal2;
+          meanValue1 = sp.varTotal1 * sp.invPeriod;
+          variance = sp.varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+          middle = sp.maTotal / sp.optInTimePeriod;
+          sp.maTotal -= sp.x_inReal[sp.trailingIdx & sp.xMask];
+          tempReal = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
+          sp.varTotal1 -= tempReal;
+          tempReal *= tempReal;
+          sp.varTotal2 -= tempReal;
+          sp.trailingIdx += 1;
+          sp.barsSinceReseed -= 1;
+          if( variance < 0.000001 * (sp.peakTotal2 * sp.invPeriod) || sp.barsSinceReseed <= 0 ) {
+             sp.barsSinceReseed = 32 * sp.optInTimePeriod;
+             sp.windowStart = sp.i - sp.lookbackTotal;
+             tempReal = 0.0;
+             for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                tempReal += sp.x_inReal[sp.j & sp.xMask];
+             }
+             sp.shift = tempReal * sp.invPeriod;
+             sp.varTotal1 = 0.0;
+             sp.varTotal2 = 0.0;
+             for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+                sp.varTotal1 += tempReal;
+                tempReal *= tempReal;
+                sp.varTotal2 += tempReal;
+             }
+             meanValue1 = sp.varTotal1 * sp.invPeriod;
+             variance = sp.varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             if( variance < 0.000001 * (sp.varTotal2 * sp.invPeriod) ) {
+                sp.shift = sp.x_inReal[sp.i & sp.xMask];
+                sp.varTotal1 = 0.0;
+                sp.varTotal2 = 0.0;
+                for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                   tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+                   sp.varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   sp.varTotal2 += tempReal;
+                }
+                meanValue1 = sp.varTotal1 * sp.invPeriod;
+                variance = sp.varTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             }
+             sp.peakTotal2 = sp.varTotal2;
+             if( variance < 0.000000000001 * (sp.varTotal2 * sp.invPeriod) ) {
+                variance = 0.0;
+             }
+             tempReal = sp.x_inReal[sp.windowStart & sp.xMask] - sp.shift;
+             sp.varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             sp.varTotal2 -= tempReal;
+          }
+          if( sp.optInNbDevUp == sp.optInNbDevDn ) {
+             tempReal = Math.sqrt(variance) * sp.optInNbDevUp;
+             upper = middle + tempReal;
+             lower = middle - tempReal;
+          } else {
+             deviation = Math.sqrt(variance);
+             upper = Math.fma(deviation, sp.optInNbDevUp, middle);
+             lower = middle - deviation * sp.optInNbDevDn;
+          }
+          sp.cur_outReal = (upper - lower) / middle * 100.0;
+          if( middle == 0.0 ) {
+             sp.cur_outReal = 0.0;
+          }
+          sp.i += 1;
+       }
+       private RetCode bbwSmaOpenImpl( BbwSmaStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double maTotal;
+          double shift;
+          double varTotal1;
+          double varTotal2;
+          double meanValue1 = 0;
+          double variance = 0;
+          double invPeriod;
+          double tempReal = 0;
+          double peakTotal2;
+          double middle = 0;
+          double deviation = 0;
+          double upper = 0;
+          double lower = 0;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int lookbackTotal;
+          int barsSinceReseed;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevUp == REAL_DEFAULT ) {
+             optInNbDevUp = 2e0;
+          } else if( !(optInNbDevUp >= REAL_MIN && optInNbDevUp <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInNbDevDn == REAL_DEFAULT ) {
+             optInNbDevDn = 2e0;
+          } else if( !(optInNbDevDn >= REAL_MIN && optInNbDevDn <= REAL_MAX) ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          lookbackTotal = optInTimePeriod - 1;
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          trailingIdx = startIdx - lookbackTotal;
+          shift = inReal[trailingIdx];
+          maTotal = 0.0;
+          varTotal1 = 0.0;
+          varTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             maTotal += inReal[j];
+             tempReal = inReal[j] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = varTotal2;
+          do {
+             maTotal += inReal[i];
+             tempReal = inReal[i] - shift;
+             varTotal1 += tempReal;
+             tempReal *= tempReal;
+             varTotal2 += tempReal;
+             peakTotal2 = (varTotal2 > peakTotal2) ? varTotal2 : peakTotal2;
+             meanValue1 = varTotal1 * invPeriod;
+             variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+             middle = maTotal / optInTimePeriod;
+             maTotal -= inReal[trailingIdx];
+             tempReal = inReal[trailingIdx] - shift;
+             varTotal1 -= tempReal;
+             tempReal *= tempReal;
+             varTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - lookbackTotal;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                varTotal1 = 0.0;
+                varTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   varTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   varTotal2 += tempReal;
+                }
+                meanValue1 = varTotal1 * invPeriod;
+                variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (varTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   varTotal1 = 0.0;
+                   varTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      varTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      varTotal2 += tempReal;
+                   }
+                   meanValue1 = varTotal1 * invPeriod;
+                   variance = varTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                peakTotal2 = varTotal2;
+                if( variance < 0.000000000001 * (varTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                tempReal = inReal[windowStart] - shift;
+                varTotal1 -= tempReal;
+                tempReal *= tempReal;
+                varTotal2 -= tempReal;
+             }
+             if( optInNbDevUp == optInNbDevDn ) {
+                tempReal = Math.sqrt(variance) * optInNbDevUp;
+                upper = middle + tempReal;
+                lower = middle - tempReal;
+             } else {
+                deviation = Math.sqrt(variance);
+                upper = Math.fma(deviation, optInNbDevUp, middle);
+                lower = middle - deviation * optInNbDevDn;
+             }
+             outReal[outIdx * outStride] = (upper - lower) / middle * 100.0;
+             if( middle == 0.0 ) {
+                outReal[outIdx * outStride] = 0.0;
+             }
+             outIdx += 1;
+             i += 1;
+          } while( i <= endIdx );
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.optInNbDevUp = optInNbDevUp;
+          sp.optInNbDevDn = optInNbDevDn;
+          sp.maTotal = maTotal;
+          sp.shift = shift;
+          sp.varTotal1 = varTotal1;
+          sp.varTotal2 = varTotal2;
+          sp.invPeriod = invPeriod;
+          sp.peakTotal2 = peakTotal2;
+          sp.trailingIdx = trailingIdx;
+          sp.lookbackTotal = lookbackTotal;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* bbwSmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       BbwSmaStream bbwSmaOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          BbwSmaStream sp = new BbwSmaStream(this);
+          RetCode retCode = bbwSmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("BBW_SMA openAndFill", inReal.length, startIdx, bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          }
+          throw streamFailure("BBW_SMA openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind bbwSmaOpen (composition seam). */
+       BbwSmaStream bbwSmaOpenInternal( double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn )
+       {
+          BbwSmaStream sp = new BbwSmaStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = bbwSmaOpenImpl(sp, inReal, startIdx, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("BBW_SMA open", inReal.length, startIdx, bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          }
+          throw streamFailure("BBW_SMA open", retCode);
+       }
+       /**
+        * Open a live BBW_SMA stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#bbwSma} at that bar.
+        * <p>The history must hold at least {@code bbwSmaLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} and {@link Core#REAL_DEFAULT} select a
+        * parameter's documented default, as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public BbwSmaStream bbwSmaOpen( double inReal[], int optInTimePeriod, double optInNbDevUp, double optInNbDevDn )
+       {
+          requireArgument("BBW_SMA open", "inReal", inReal);
+          requireHistory("BBW_SMA open", inReal.length);
+          return bbwSmaOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+       }
+       /**
+        * {@link Core#bbwSmaOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#bbwSma} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link BbwSmaStream#outRange()}.
+        */
+       public BbwSmaStream bbwSmaOpenAndFill( double inReal[], int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, double outReal[] )
+       {
+          requireArgument("BBW_SMA openAndFill", "inReal", inReal);
+          requireHistory("BBW_SMA openAndFill", inReal.length);
+          int guardOutLen = openFillCount("BBW_SMA openAndFill", inReal.length, bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn));
+          requireLength("BBW_SMA openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("BBW_SMA openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return bbwSmaOpenAndFillInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outReal);
        }
     /* List of contributors:
      *
@@ -158911,12 +162170,8 @@ class Core {
               * path: ma() copies the input for it instead of running an EMA
               * recursion.
               *
-              * This block is a batch-only specialization: the generator strips it
-              * from the streaming tier, which composes the general three-MA path for
-              * every parameter value. The two agreeing bit for bit is not assumed --
-              * stream_verify's multi-enum diagonal selects all-EMA and holds this
-              * block to the composed path (issue #181). Keep the comment INSIDE the
-              * block: above it, the stream inherits it and reads as if it delegated.
+              * The streaming dispatcher uses the same MACD implementation when the
+              * optional fast paths are enabled; otherwise it composes three MAs.
               */
              OutRange _xr0 = macd(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist);
              outBegIdx.value = _xr0.begIdx();
@@ -192585,212 +195840,17 @@ class Core {
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
           }
+          /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
           if( optInMAType == MAType.SMA ) {
-             /* SMA fast path: the fast window is the newest optInFastPeriod bars of the
-              * slow one, so ONE pass over the input serves both moving averages - two
-              * running sums, no intermediate buffer and no allocation, where the general
-              * path below makes two passes and allocates the fast MA in full.
-              *
-              * Bit-identical to that path. Each sum sees exactly the add/subtract
-              * sequence TA_SMA gives it at its own period, starting from its own first
-              * output bar - which is why the fast sum is walked alone over the bars the
-              * slow MA does not reach (its running total is path-dependent, so arriving
-              * at the first output bar by a shorter route would change the low bits) -
-              * and each quotient is formed as sma.c forms it: the total AFTER adding the
-              * new bar and BEFORE dropping the trailing one, divided by the period.
-              *
-              * SMA is one of the windowed types, so the dead-window rule of #454 applies
-              * here too: _zeroRun is the same counter the general path keeps, warmed over
-              * the same bars (which are the bars the slow sum is seeded from) and held at
-              * the slow lookback once the window is dead.
-              *
-              * inReal may alias outReal, as it may in the general path. outReal[_outIdx]
-              * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
-              * indices, and every read of bar _i happens before that write, so no bar is
-              * overwritten before its last read.
-              *
-              * Every read is inside [0, endIdx]: the guard above leaves the slow
-              * lookback no greater than endIdx, and the public tier rejects
-              * endIdx < startIdx, so _slowStart <= endIdx and the seeding loops stop
-              * one bar below it. There is nothing left for an empty-output arm to
-              * catch, which is why this path has none.
-              */
-             double _fastTotal;
-             double _slowTotal;
-             double _fastValue;
-             double _slowValue;
-             double _slowMA;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _fastStart;
-             int _slowStart;
-             int _fastTrailing;
-             int _slowTrailing;
-             int _slowLookback;
-             int _zeroRun;
-             /* Make sure slow is really slower than the fast period! if not, swap... */
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _fastStart = optInFastPeriod - 1;
-             if( _fastStart < startIdx ) {
-                _fastStart = startIdx;
-             }
-             _slowStart = optInSlowPeriod - 1;
-             if( _slowStart < startIdx ) {
-                _slowStart = startIdx;
-             }
-             _fastTrailing = _fastStart - (optInFastPeriod - 1);
-             _fastTotal = 0.0;
-             for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-                _fastTotal += inReal[_j];
-             }
-             /* One loop seeds the slow sum and warms the dead-window counter: the bars
-              * it walks, [_slowStart-_slowLookback, _slowStart), are exactly the ones
-              * the general path warms _zeroRun over.
-              */
-             _slowLookback = optInSlowPeriod - 1;
-             _zeroRun = 0;
-             _slowTrailing = _slowStart - _slowLookback;
-             _slowTotal = 0.0;
-             for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-                _slowTotal += inReal[_j];
-                _zeroRun = (Math.abs(inReal[_j]) <= 0.0) ? _zeroRun + 1 : 0;
-             }
-             /* The bars the fast MA has and the slow one does not: advance the fast sum
-              * alone. No output, but the sum must arrive at _slowStart along the same
-              * path TA_SMA would have taken.
-              */
-             for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-                _fastTotal += inReal[_i];
-                _fastTotal -= inReal[_fastTrailing];
-                _fastTrailing += 1;
-             }
-             _outIdx = 0;
-             for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-                _zeroRun = (Math.abs(inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-                _fastTotal += inReal[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= inReal[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += inReal[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= inReal[_slowTrailing];
-                _slowTrailing += 1;
-                _slowMA = _slowValue / (double)optInSlowPeriod;
-                if( _zeroRun > _slowLookback ) {
-                   _zeroRun = _slowLookback;
-                   outReal[_outIdx] = 0.0;
-                } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-                   outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-                } else {
-                   outReal[_outIdx] = 0.0;
-                }
-                _outIdx += 1;
-             }
-             outBegIdx.value = _slowStart;
-             outNBElement.value = _outIdx;
+             OutRange _xr0 = ppoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.EMA ) {
-             /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-              * the general path only while each EMA is seeded on the bar TA_EMA seeds
-              * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-              * starts earlier than the slow one, and a shared seed bar would change
-              * every output.
-              */
-             double _eFastK;
-             double _eSlowK;
-             double _eFast;
-             double _eSlow;
-             double _eX;
-             double _eFastBeta;
-             double _eSlowBeta;
-             int _eN;
-             int _eToday;
-             int _eFastToday;
-             int _eSlowToday;
-             int _eSlowStart;
-             int _eOutIdx;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-             _eFastK = 1.0 - _eFastBeta;
-             if( _eFastBeta < 0.5 ) {
-                _eFastBeta = 1.0 - _eFastK;
-             }
-             _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-             _eSlowK = 1.0 - _eSlowBeta;
-             if( _eSlowBeta < 0.5 ) {
-                _eSlowBeta = 1.0 - _eSlowK;
-             }
-             _eFastToday = emaLookback(optInFastPeriod);
-             if( _eFastToday < startIdx ) {
-                _eFastToday = startIdx;
-             }
-             _eFastToday -= emaLookback(optInFastPeriod);
-             _eSlowStart = emaLookback(optInSlowPeriod);
-             if( _eSlowStart < startIdx ) {
-                _eSlowStart = startIdx;
-             }
-             _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-             /* The first-bar seed: both EMA start on inReal[0], as each does in
-              * the general path, so the two stay bit-identical.
-              */
-             if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-                _eFast = inReal[0];
-                _eSlow = inReal[0];
-                _eToday = 1;
-                while( _eToday <= _eSlowStart ) {
-                   _eX = inReal[_eToday++];
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                }
-             } else {
-                _eFast = 0.0;
-                for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-                   _eFast += inReal[_eFastToday++];
-                }
-                _eFast = _eFast / optInFastPeriod;
-                while( _eFastToday <= _eSlowStart ) {
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
-                }
-                _eSlow = 0.0;
-                for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-                   _eSlow += inReal[_eSlowToday++];
-                }
-                _eSlow = _eSlow / optInSlowPeriod;
-                while( _eSlowToday <= _eSlowStart ) {
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
-                }
-             }
-             _eOutIdx = 0;
-             if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-             } else {
-                outReal[_eOutIdx] = 0.0;
-             }
-             _eOutIdx += 1;
-             _eToday = _eSlowStart + 1;
-             while( _eToday <= endIdx ) {
-                _eX = inReal[_eToday++];
-                _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                   outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-                } else {
-                   outReal[_eOutIdx] = 0.0;
-                }
-                _eOutIdx += 1;
-             }
-             outBegIdx.value = _eSlowStart;
-             outNBElement.value = _eOutIdx;
+             OutRange _xr1 = ppoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
              return RetCode.SUCCESS ;
           }
           /* Allocate an intermediate buffer. */
@@ -192811,9 +195871,9 @@ class Core {
               * count would, before the fast MA overwrites the input. Same bits as the
               * path below.
               */
-             OutRange _xr0 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
-             outBegIdx.value = _xr0.begIdx();
-             outNBElement.value = _xr0.count();
+             OutRange _xr2 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr2.begIdx();
+             outNBElement.value = _xr2.count();
              retCode = RetCode.SUCCESS;
              slowLookback = maLookback(optInSlowPeriod, optInMAType);
              windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
@@ -192830,9 +195890,9 @@ class Core {
                    }
                 }
              }
-             OutRange _xr1 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
-             fastBeg.value = _xr1.begIdx();
-             fastNb.value = _xr1.count();
+             OutRange _xr3 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr3.begIdx();
+             fastNb.value = _xr3.count();
              retCode = RetCode.SUCCESS;
              /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
              offset = fastNb.value - outNBElement.value;
@@ -192847,14 +195907,14 @@ class Core {
              return RetCode.SUCCESS ;
           }
           /* Calculate the fast MA into the tempBuffer. */
-          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr2.begIdx();
-          fastNb.value = _xr2.count();
+          OutRange _xr4 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr4.begIdx();
+          fastNb.value = _xr4.count();
           retCode = RetCode.SUCCESS;
           /* Calculate the slow MA into the output. */
-          OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr3.begIdx();
-          outNBElement.value = _xr3.count();
+          OutRange _xr5 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr5.begIdx();
+          outNBElement.value = _xr5.count();
           retCode = RetCode.SUCCESS;
           /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
            * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
@@ -192946,164 +196006,15 @@ class Core {
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.SMA ) {
-             double _fastTotal;
-             double _slowTotal;
-             double _fastValue;
-             double _slowValue;
-             double _slowMA;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _fastStart;
-             int _slowStart;
-             int _fastTrailing;
-             int _slowTrailing;
-             int _slowLookback;
-             int _zeroRun;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _fastStart = optInFastPeriod - 1;
-             if( _fastStart < startIdx ) {
-                _fastStart = startIdx;
-             }
-             _slowStart = optInSlowPeriod - 1;
-             if( _slowStart < startIdx ) {
-                _slowStart = startIdx;
-             }
-             _fastTrailing = _fastStart - (optInFastPeriod - 1);
-             _fastTotal = 0.0;
-             for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-                _fastTotal += (double)inReal[_j];
-             }
-             _slowLookback = optInSlowPeriod - 1;
-             _zeroRun = 0;
-             _slowTrailing = _slowStart - _slowLookback;
-             _slowTotal = 0.0;
-             for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-                _slowTotal += (double)inReal[_j];
-                _zeroRun = (Math.abs((double)inReal[_j]) <= 0.0) ? _zeroRun + 1 : 0;
-             }
-             for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-                _fastTotal += (double)inReal[_i];
-                _fastTotal -= (double)inReal[_fastTrailing];
-                _fastTrailing += 1;
-             }
-             _outIdx = 0;
-             for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-                _zeroRun = (Math.abs((double)inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-                _fastTotal += (double)inReal[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= (double)inReal[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += (double)inReal[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= (double)inReal[_slowTrailing];
-                _slowTrailing += 1;
-                _slowMA = _slowValue / (double)optInSlowPeriod;
-                if( _zeroRun > _slowLookback ) {
-                   _zeroRun = _slowLookback;
-                   outReal[_outIdx] = 0.0;
-                } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-                   outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-                } else {
-                   outReal[_outIdx] = 0.0;
-                }
-                _outIdx += 1;
-             }
-             outBegIdx.value = _slowStart;
-             outNBElement.value = _outIdx;
+             OutRange _xr0 = ppoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.EMA ) {
-             double _eFastK;
-             double _eSlowK;
-             double _eFast;
-             double _eSlow;
-             double _eX;
-             double _eFastBeta;
-             double _eSlowBeta;
-             int _eN;
-             int _eToday;
-             int _eFastToday;
-             int _eSlowToday;
-             int _eSlowStart;
-             int _eOutIdx;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-             _eFastK = 1.0 - _eFastBeta;
-             if( _eFastBeta < 0.5 ) {
-                _eFastBeta = 1.0 - _eFastK;
-             }
-             _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-             _eSlowK = 1.0 - _eSlowBeta;
-             if( _eSlowBeta < 0.5 ) {
-                _eSlowBeta = 1.0 - _eSlowK;
-             }
-             _eFastToday = emaLookback(optInFastPeriod);
-             if( _eFastToday < startIdx ) {
-                _eFastToday = startIdx;
-             }
-             _eFastToday -= emaLookback(optInFastPeriod);
-             _eSlowStart = emaLookback(optInSlowPeriod);
-             if( _eSlowStart < startIdx ) {
-                _eSlowStart = startIdx;
-             }
-             _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-             if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-                _eFast = (double)inReal[0];
-                _eSlow = (double)inReal[0];
-                _eToday = 1;
-                while( _eToday <= _eSlowStart ) {
-                   _eX = (double)inReal[_eToday++];
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                }
-             } else {
-                _eFast = 0.0;
-                for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-                   _eFast += (double)inReal[_eFastToday++];
-                }
-                _eFast = _eFast / optInFastPeriod;
-                while( _eFastToday <= _eSlowStart ) {
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
-                }
-                _eSlow = 0.0;
-                for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-                   _eSlow += (double)inReal[_eSlowToday++];
-                }
-                _eSlow = _eSlow / optInSlowPeriod;
-                while( _eSlowToday <= _eSlowStart ) {
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
-                }
-             }
-             _eOutIdx = 0;
-             if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-             } else {
-                outReal[_eOutIdx] = 0.0;
-             }
-             _eOutIdx += 1;
-             _eToday = _eSlowStart + 1;
-             while( _eToday <= endIdx ) {
-                _eX = (double)inReal[_eToday++];
-                _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                   outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-                } else {
-                   outReal[_eOutIdx] = 0.0;
-                }
-                _eOutIdx += 1;
-             }
-             outBegIdx.value = _eSlowStart;
-             outNBElement.value = _eOutIdx;
+             OutRange _xr1 = ppoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
              return RetCode.SUCCESS ;
           }
           tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
@@ -193113,9 +196024,9 @@ class Core {
              optInFastPeriod = tempInteger;
           }
           if( false ) {
-             OutRange _xr0 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
-             outBegIdx.value = _xr0.begIdx();
-             outNBElement.value = _xr0.count();
+             OutRange _xr2 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr2.begIdx();
+             outNBElement.value = _xr2.count();
              retCode = RetCode.SUCCESS;
              slowLookback = maLookback(optInSlowPeriod, optInMAType);
              windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
@@ -193132,9 +196043,9 @@ class Core {
                    }
                 }
              }
-             OutRange _xr1 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
-             fastBeg.value = _xr1.begIdx();
-             fastNb.value = _xr1.count();
+             OutRange _xr3 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr3.begIdx();
+             fastNb.value = _xr3.count();
              retCode = RetCode.SUCCESS;
              offset = fastNb.value - outNBElement.value;
              for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -193147,13 +196058,13 @@ class Core {
              }
              return RetCode.SUCCESS ;
           }
-          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr2.begIdx();
-          fastNb.value = _xr2.count();
+          OutRange _xr4 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr4.begIdx();
+          fastNb.value = _xr4.count();
           retCode = RetCode.SUCCESS;
-          OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr3.begIdx();
-          outNBElement.value = _xr3.count();
+          OutRange _xr5 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr5.begIdx();
+          outNBElement.value = _xr5.count();
           retCode = RetCode.SUCCESS;
           offset = fastNb.value - outNBElement.value;
           slowLookback = maLookback(optInSlowPeriod, optInMAType);
@@ -193627,6 +196538,7 @@ class Core {
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
           }
+          /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
           /* Allocate an intermediate buffer. */
           tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
           /* Make sure slow is really slower than
@@ -193780,6 +196692,1661 @@ class Core {
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return ppoOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *  CP       Copilot (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  121226 CP     Extract the fused EMA percentage oscillator.
+     */
+
+       /**
+        * Number of leading input bars {@link Core#ppoEma} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int ppoEmaLookback( int optInFastPeriod, int optInSlowPeriod )
+       {
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return -1;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return -1;
+          }
+          return emaLookback(Math.max(optInSlowPeriod, optInFastPeriod)) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#ppoEma}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int ppoEmaDisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx )
+       {
+          if( ppoEmaLookback( optInFastPeriod, optInSlowPeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode ppoEmaImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastK;
+          double slowK;
+          double fast;
+          double slow;
+          double x;
+          double fastBeta;
+          double slowBeta;
+          int n;
+          int today;
+          int fastToday;
+          int slowToday;
+          int slowStart;
+          int outIdx;
+          int tempInteger;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+          fastK = 1.0 - fastBeta;
+          if( fastBeta < 0.5 ) {
+             fastBeta = 1.0 - fastK;
+          }
+          slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+          slowK = 1.0 - slowBeta;
+          if( slowBeta < 0.5 ) {
+             slowBeta = 1.0 - slowK;
+          }
+          fastToday = emaLookback(optInFastPeriod);
+          if( fastToday < startIdx ) {
+             fastToday = startIdx;
+          }
+          fastToday -= emaLookback(optInFastPeriod);
+          slowStart = emaLookback(optInSlowPeriod);
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          slowToday = slowStart - emaLookback(optInSlowPeriod);
+          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+             fast = inReal[0];
+             slow = inReal[0];
+             today = 1;
+             while( today <= slowStart ) {
+                x = inReal[today++];
+                fast = Math.fma(fastBeta, fast, fastK * x);
+                slow = Math.fma(slowBeta, slow, slowK * x);
+             }
+          } else {
+             fast = 0.0;
+             for( n = 0; n < optInFastPeriod; n += 1 ) {
+                fast += inReal[fastToday++];
+             }
+             fast = fast / optInFastPeriod;
+             while( fastToday <= slowStart ) {
+                fast = Math.fma(fastBeta, fast, fastK * inReal[fastToday++]);
+             }
+             slow = 0.0;
+             for( n = 0; n < optInSlowPeriod; n += 1 ) {
+                slow += inReal[slowToday++];
+             }
+             slow = slow / optInSlowPeriod;
+             while( slowToday <= slowStart ) {
+                slow = Math.fma(slowBeta, slow, slowK * inReal[slowToday++]);
+             }
+          }
+          outIdx = 0;
+          if( !((-0.00000000000001 < slow) && (slow < 0.00000000000001)) ) {
+             outReal[outIdx] = (fast - slow) / slow * 100.0;
+          } else {
+             outReal[outIdx] = 0.0;
+          }
+          outIdx += 1;
+          today = slowStart + 1;
+          while( today <= endIdx ) {
+             x = inReal[today++];
+             fast = Math.fma(fastBeta, fast, fastK * x);
+             slow = Math.fma(slowBeta, slow, slowK * x);
+             if( !((-0.00000000000001 < slow) && (slow < 0.00000000000001)) ) {
+                outReal[outIdx] = (fast - slow) / slow * 100.0;
+             } else {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode ppoEmaImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastK;
+          double slowK;
+          double fast;
+          double slow;
+          double x;
+          double fastBeta;
+          double slowBeta;
+          int n;
+          int today;
+          int fastToday;
+          int slowToday;
+          int slowStart;
+          int outIdx;
+          int tempInteger;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+          fastK = 1.0 - fastBeta;
+          if( fastBeta < 0.5 ) {
+             fastBeta = 1.0 - fastK;
+          }
+          slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+          slowK = 1.0 - slowBeta;
+          if( slowBeta < 0.5 ) {
+             slowBeta = 1.0 - slowK;
+          }
+          fastToday = emaLookback(optInFastPeriod);
+          if( fastToday < startIdx ) {
+             fastToday = startIdx;
+          }
+          fastToday -= emaLookback(optInFastPeriod);
+          slowStart = emaLookback(optInSlowPeriod);
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          slowToday = slowStart - emaLookback(optInSlowPeriod);
+          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+             fast = (double)inReal[0];
+             slow = (double)inReal[0];
+             today = 1;
+             while( today <= slowStart ) {
+                x = (double)inReal[today++];
+                fast = Math.fma(fastBeta, fast, fastK * x);
+                slow = Math.fma(slowBeta, slow, slowK * x);
+             }
+          } else {
+             fast = 0.0;
+             for( n = 0; n < optInFastPeriod; n += 1 ) {
+                fast += (double)inReal[fastToday++];
+             }
+             fast = fast / optInFastPeriod;
+             while( fastToday <= slowStart ) {
+                fast = Math.fma(fastBeta, fast, fastK * (double)inReal[fastToday++]);
+             }
+             slow = 0.0;
+             for( n = 0; n < optInSlowPeriod; n += 1 ) {
+                slow += (double)inReal[slowToday++];
+             }
+             slow = slow / optInSlowPeriod;
+             while( slowToday <= slowStart ) {
+                slow = Math.fma(slowBeta, slow, slowK * (double)inReal[slowToday++]);
+             }
+          }
+          outIdx = 0;
+          if( !((-0.00000000000001 < slow) && (slow < 0.00000000000001)) ) {
+             outReal[outIdx] = (fast - slow) / slow * 100.0;
+          } else {
+             outReal[outIdx] = 0.0;
+          }
+          outIdx += 1;
+          today = slowStart + 1;
+          while( today <= endIdx ) {
+             x = (double)inReal[today++];
+             fast = Math.fma(fastBeta, fast, fastK * x);
+             slow = Math.fma(slowBeta, slow, slowK * x);
+             if( !((-0.00000000000001 < slow) && (slow < 0.00000000000001)) ) {
+                outReal[outIdx] = (fast - slow) / slow * 100.0;
+             } else {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Percentage oscillator using exponential moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/ppo_ema">ta-lib.org/functions/ppo_ema</a>.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#ppoEmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input series.
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Percentage difference between the fast and slow EMAs. Must
+        *        hold at least {@code endIdx - max(startIdx, ppoEmaLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ppo
+        * @see Core#pvo
+        * @see Core#ema
+        */
+       public OutRange ppoEma( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("PPO_EMA", startIdx, endIdx);
+          int guardStart = clampedStart("PPO_EMA", startIdx, ppoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("PPO_EMA", "inReal", inReal, guardInLen);
+          requireLength("PPO_EMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = ppoEmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("PPO_EMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Percentage oscillator using exponential moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/ppo_ema">ta-lib.org/functions/ppo_ema</a>.
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#ppoEmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input series.
+        * @param optInFastPeriod Period of the fast EMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow EMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Percentage difference between the fast and slow EMAs. Must
+        *        hold at least {@code endIdx - max(startIdx, ppoEmaLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ppo
+        * @see Core#pvo
+        * @see Core#ema
+        */
+       public OutRange ppoEma( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("PPO_EMA", startIdx, endIdx);
+          int guardStart = clampedStart("PPO_EMA", startIdx, ppoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("PPO_EMA", "inReal", inReal, guardInLen);
+          requireLength("PPO_EMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = ppoEmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("PPO_EMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live PPO_EMA stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#ppoEma} over the same series.
+        * Open with {@link Core#ppoEmaOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class PpoEmaStream {
+          private Core core;
+          private int optInFastPeriod;
+          private int optInSlowPeriod;
+          private double fastK;
+          private double slowK;
+          private double fast;
+          private double slow;
+          private double fastBeta;
+          private double slowBeta;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private PpoEmaStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#ppoEma} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("PPO_EMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private PpoEmaStream( PpoEmaStream other ) {
+             this.core = other.core;
+             this.optInFastPeriod = other.optInFastPeriod;
+             this.optInSlowPeriod = other.optInSlowPeriod;
+             this.fastK = other.fastK;
+             this.slowK = other.slowK;
+             this.fast = other.fast;
+             this.slow = other.slow;
+             this.fastBeta = other.fastBeta;
+             this.slowBeta = other.slowBeta;
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("PPO_EMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("PPO_EMA update", "inReal");
+             core.ppoEmaStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("PPO_EMA peek", "inReal");
+             PpoEmaStream sp = this;
+             double x;
+             double cur_outReal;
+             double fast = sp.fast;
+             double slow = sp.slow;
+             x = inReal;
+             fast = Math.fma(sp.fastBeta, fast, sp.fastK * x);
+             slow = Math.fma(sp.slowBeta, slow, sp.slowK * x);
+             if( !((-0.00000000000001 < slow) && (slow < 0.00000000000001)) ) {
+                cur_outReal = (fast - slow) / slow * 100.0;
+             } else {
+                cur_outReal = 0.0;
+             }
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public PpoEmaStream clone() {
+             return new PpoEmaStream(this);
+          }
+       }
+       private void ppoEmaStepImpl( PpoEmaStream sp, double inReal )
+       {
+          double x;
+          x = inReal;
+          sp.fast = Math.fma(sp.fastBeta, sp.fast, sp.fastK * x);
+          sp.slow = Math.fma(sp.slowBeta, sp.slow, sp.slowK * x);
+          if( !((-0.00000000000001 < sp.slow) && (sp.slow < 0.00000000000001)) ) {
+             sp.cur_outReal = (sp.fast - sp.slow) / sp.slow * 100.0;
+          } else {
+             sp.cur_outReal = 0.0;
+          }
+       }
+       private RetCode ppoEmaOpenImpl( PpoEmaStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double fastK;
+          double slowK;
+          double fast;
+          double slow;
+          double x = 0;
+          double fastBeta;
+          double slowBeta;
+          int n = 0;
+          int today;
+          int fastToday;
+          int slowToday;
+          int slowStart;
+          int outIdx;
+          int tempInteger = 0;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
+          fastK = 1.0 - fastBeta;
+          if( fastBeta < 0.5 ) {
+             fastBeta = 1.0 - fastK;
+          }
+          slowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
+          slowK = 1.0 - slowBeta;
+          if( slowBeta < 0.5 ) {
+             slowBeta = 1.0 - slowK;
+          }
+          fastToday = emaLookback(optInFastPeriod);
+          if( fastToday < startIdx ) {
+             fastToday = startIdx;
+          }
+          fastToday -= emaLookback(optInFastPeriod);
+          slowStart = emaLookback(optInSlowPeriod);
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          slowToday = slowStart - emaLookback(optInSlowPeriod);
+          if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+             fast = inReal[0];
+             slow = inReal[0];
+             today = 1;
+             while( today <= slowStart ) {
+                x = inReal[today++];
+                fast = Math.fma(fastBeta, fast, fastK * x);
+                slow = Math.fma(slowBeta, slow, slowK * x);
+             }
+          } else {
+             fast = 0.0;
+             for( n = 0; n < optInFastPeriod; n += 1 ) {
+                fast += inReal[fastToday++];
+             }
+             fast = fast / optInFastPeriod;
+             while( fastToday <= slowStart ) {
+                fast = Math.fma(fastBeta, fast, fastK * inReal[fastToday++]);
+             }
+             slow = 0.0;
+             for( n = 0; n < optInSlowPeriod; n += 1 ) {
+                slow += inReal[slowToday++];
+             }
+             slow = slow / optInSlowPeriod;
+             while( slowToday <= slowStart ) {
+                slow = Math.fma(slowBeta, slow, slowK * inReal[slowToday++]);
+             }
+          }
+          outIdx = 0;
+          if( !((-0.00000000000001 < slow) && (slow < 0.00000000000001)) ) {
+             outReal[outIdx * outStride] = (fast - slow) / slow * 100.0;
+          } else {
+             outReal[outIdx * outStride] = 0.0;
+          }
+          outIdx += 1;
+          today = slowStart + 1;
+          while( today <= endIdx ) {
+             x = inReal[today++];
+             fast = Math.fma(fastBeta, fast, fastK * x);
+             slow = Math.fma(slowBeta, slow, slowK * x);
+             if( !((-0.00000000000001 < slow) && (slow < 0.00000000000001)) ) {
+                outReal[outIdx * outStride] = (fast - slow) / slow * 100.0;
+             } else {
+                outReal[outIdx * outStride] = 0.0;
+             }
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          /* Capture the live batch state into the handle. */
+          sp.optInFastPeriod = optInFastPeriod;
+          sp.optInSlowPeriod = optInSlowPeriod;
+          sp.fastK = fastK;
+          sp.slowK = slowK;
+          sp.fast = fast;
+          sp.slow = slow;
+          sp.fastBeta = fastBeta;
+          sp.slowBeta = slowBeta;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* ppoEmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       PpoEmaStream ppoEmaOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          PpoEmaStream sp = new PpoEmaStream(this);
+          RetCode retCode = ppoEmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("PPO_EMA openAndFill", inReal.length, startIdx, ppoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("PPO_EMA openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind ppoEmaOpen (composition seam). */
+       PpoEmaStream ppoEmaOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
+       {
+          PpoEmaStream sp = new PpoEmaStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = ppoEmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("PPO_EMA open", inReal.length, startIdx, ppoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("PPO_EMA open", retCode);
+       }
+       /**
+        * Open a live PPO_EMA stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#ppoEma} at that bar.
+        * <p>The history must hold at least {@code ppoEmaLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public PpoEmaStream ppoEmaOpen( double inReal[], int optInFastPeriod, int optInSlowPeriod )
+       {
+          requireArgument("PPO_EMA open", "inReal", inReal);
+          requireHistory("PPO_EMA open", inReal.length);
+          return ppoEmaOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod);
+       }
+       /**
+        * {@link Core#ppoEmaOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#ppoEma} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link PpoEmaStream#outRange()}.
+        */
+       public PpoEmaStream ppoEmaOpenAndFill( double inReal[], int optInFastPeriod, int optInSlowPeriod, double outReal[] )
+       {
+          requireArgument("PPO_EMA openAndFill", "inReal", inReal);
+          requireHistory("PPO_EMA openAndFill", inReal.length);
+          int guardOutLen = openFillCount("PPO_EMA openAndFill", inReal.length, ppoEmaLookback(optInFastPeriod, optInSlowPeriod));
+          requireLength("PPO_EMA openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("PPO_EMA openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return ppoEmaOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *  CP       Copilot (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  121226 CP     Extract the fused SMA percentage oscillator.
+     */
+
+       /**
+        * Number of leading input bars {@link Core#ppoSma} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int ppoSmaLookback( int optInFastPeriod, int optInSlowPeriod )
+       {
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return -1;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return -1;
+          }
+          return smaLookback(Math.max(optInSlowPeriod, optInFastPeriod)) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#ppoSma}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int ppoSmaDisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx )
+       {
+          if( ppoSmaLookback( optInFastPeriod, optInSlowPeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode ppoSmaImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastTotal;
+          double slowTotal;
+          double fastValue;
+          double slowValue;
+          double slowMA;
+          int i;
+          int j;
+          int outIdx;
+          int fastStart;
+          int slowStart;
+          int fastTrailing;
+          int slowTrailing;
+          int tempInteger;
+          int slowLookback;
+          int zeroRun;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastStart = optInFastPeriod - 1;
+          if( fastStart < startIdx ) {
+             fastStart = startIdx;
+          }
+          slowStart = optInSlowPeriod - 1;
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          fastTrailing = fastStart - (optInFastPeriod - 1);
+          fastTotal = 0.0;
+          for( j = fastTrailing; j < fastStart; j += 1 ) {
+             fastTotal += inReal[j];
+          }
+          slowLookback = optInSlowPeriod - 1;
+          zeroRun = 0;
+          slowTrailing = slowStart - slowLookback;
+          slowTotal = 0.0;
+          for( j = slowTrailing; j < slowStart; j += 1 ) {
+             slowTotal += inReal[j];
+             zeroRun = (Math.abs(inReal[j]) <= 0.0) ? zeroRun + 1 : 0;
+          }
+          for( i = fastStart; i < slowStart; i += 1 ) {
+             fastTotal += inReal[i];
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+          }
+          outIdx = 0;
+          for( i = slowStart; i <= endIdx; i += 1 ) {
+             zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+             fastTotal += inReal[i];
+             fastValue = fastTotal;
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+             slowTotal += inReal[i];
+             slowValue = slowTotal;
+             slowTotal -= inReal[slowTrailing];
+             slowTrailing += 1;
+             slowMA = slowValue / (double)optInSlowPeriod;
+             if( zeroRun > slowLookback ) {
+                zeroRun = slowLookback;
+                outReal[outIdx] = 0.0;
+             } else if( !((-0.00000000000001 < slowMA) && (slowMA < 0.00000000000001)) ) {
+                outReal[outIdx] = (fastValue / (double)optInFastPeriod - slowMA) / slowMA * 100.0;
+             } else {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode ppoSmaImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInFastPeriod,
+                           int optInSlowPeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double fastTotal;
+          double slowTotal;
+          double fastValue;
+          double slowValue;
+          double slowMA;
+          int i;
+          int j;
+          int outIdx;
+          int fastStart;
+          int slowStart;
+          int fastTrailing;
+          int slowTrailing;
+          int tempInteger;
+          int slowLookback;
+          int zeroRun;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastStart = optInFastPeriod - 1;
+          if( fastStart < startIdx ) {
+             fastStart = startIdx;
+          }
+          slowStart = optInSlowPeriod - 1;
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          fastTrailing = fastStart - (optInFastPeriod - 1);
+          fastTotal = 0.0;
+          for( j = fastTrailing; j < fastStart; j += 1 ) {
+             fastTotal += (double)inReal[j];
+          }
+          slowLookback = optInSlowPeriod - 1;
+          zeroRun = 0;
+          slowTrailing = slowStart - slowLookback;
+          slowTotal = 0.0;
+          for( j = slowTrailing; j < slowStart; j += 1 ) {
+             slowTotal += (double)inReal[j];
+             zeroRun = (Math.abs((double)inReal[j]) <= 0.0) ? zeroRun + 1 : 0;
+          }
+          for( i = fastStart; i < slowStart; i += 1 ) {
+             fastTotal += (double)inReal[i];
+             fastTotal -= (double)inReal[fastTrailing];
+             fastTrailing += 1;
+          }
+          outIdx = 0;
+          for( i = slowStart; i <= endIdx; i += 1 ) {
+             zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+             fastTotal += (double)inReal[i];
+             fastValue = fastTotal;
+             fastTotal -= (double)inReal[fastTrailing];
+             fastTrailing += 1;
+             slowTotal += (double)inReal[i];
+             slowValue = slowTotal;
+             slowTotal -= (double)inReal[slowTrailing];
+             slowTrailing += 1;
+             slowMA = slowValue / (double)optInSlowPeriod;
+             if( zeroRun > slowLookback ) {
+                zeroRun = slowLookback;
+                outReal[outIdx] = 0.0;
+             } else if( !((-0.00000000000001 < slowMA) && (slowMA < 0.00000000000001)) ) {
+                outReal[outIdx] = (fastValue / (double)optInFastPeriod - slowMA) / slowMA * 100.0;
+             } else {
+                outReal[outIdx] = 0.0;
+             }
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Percentage oscillator using simple moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/ppo_sma">ta-lib.org/functions/ppo_sma</a>.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#ppoSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input series.
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Percentage difference between the fast and slow SMAs. Must
+        *        hold at least {@code endIdx - max(startIdx, ppoSmaLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ppo
+        * @see Core#pvo
+        * @see Core#sma
+        */
+       public OutRange ppoSma( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("PPO_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("PPO_SMA", startIdx, ppoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("PPO_SMA", "inReal", inReal, guardInLen);
+          requireLength("PPO_SMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = ppoSmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("PPO_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Percentage oscillator using simple moving averages.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/ppo_sma">ta-lib.org/functions/ppo_sma</a>.
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#ppoSmaLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input series.
+        * @param optInFastPeriod Period of the fast SMA (default 12; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param optInSlowPeriod Period of the slow SMA (default 26; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Percentage difference between the fast and slow SMAs. Must
+        *        hold at least {@code endIdx - max(startIdx, ppoSmaLookback(...)) + 1}
+        *        values, and never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#ppo
+        * @see Core#pvo
+        * @see Core#sma
+        */
+       public OutRange ppoSma( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInFastPeriod,
+                               int optInSlowPeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("PPO_SMA", startIdx, endIdx);
+          int guardStart = clampedStart("PPO_SMA", startIdx, ppoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("PPO_SMA", "inReal", inReal, guardInLen);
+          requireLength("PPO_SMA", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = ppoSmaImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("PPO_SMA", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live PPO_SMA stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#ppoSma} over the same series.
+        * Open with {@link Core#ppoSmaOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class PpoSmaStream {
+          private Core core;
+          private int optInFastPeriod;
+          private int optInSlowPeriod;
+          private double fastTotal;
+          private double slowTotal;
+          private int slowLookback;
+          private int zeroRun;
+          private int ringPos_fastTrailing;
+          private int ringCap_fastTrailing;
+          private double[] ring_fastTrailing_inReal;
+          private int ringPos_slowTrailing;
+          private int ringCap_slowTrailing;
+          private double[] ring_slowTrailing_inReal;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private PpoSmaStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#ppoSma} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("PPO_SMA advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private PpoSmaStream( PpoSmaStream other ) {
+             this.core = other.core;
+             this.optInFastPeriod = other.optInFastPeriod;
+             this.optInSlowPeriod = other.optInSlowPeriod;
+             this.fastTotal = other.fastTotal;
+             this.slowTotal = other.slowTotal;
+             this.slowLookback = other.slowLookback;
+             this.zeroRun = other.zeroRun;
+             this.ringPos_fastTrailing = other.ringPos_fastTrailing;
+             this.ringCap_fastTrailing = other.ringCap_fastTrailing;
+             this.ring_fastTrailing_inReal = other.ring_fastTrailing_inReal.clone();
+             this.ringPos_slowTrailing = other.ringPos_slowTrailing;
+             this.ringCap_slowTrailing = other.ringCap_slowTrailing;
+             this.ring_slowTrailing_inReal = other.ring_slowTrailing_inReal.clone();
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("PPO_SMA update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("PPO_SMA update", "inReal");
+             core.ppoSmaStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("PPO_SMA peek", "inReal");
+             PpoSmaStream sp = this;
+             double fastValue;
+             double slowValue;
+             double slowMA;
+             double cur_outReal;
+             double fastTotal = sp.fastTotal;
+             double slowTotal = sp.slowTotal;
+             int zeroRun = sp.zeroRun;
+             int pkSlot0 = -1;
+             double pkVal0 = 0.0;
+             int pkSlot1 = -1;
+             double pkVal1 = 0.0;
+             if( sp.ringCap_fastTrailing == 0 ) {
+                pkSlot0 = 0;
+                pkVal0 = inReal;
+             }
+             if( sp.ringCap_slowTrailing == 0 ) {
+                pkSlot1 = 0;
+                pkVal1 = inReal;
+             }
+             zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
+             fastTotal += inReal;
+             fastValue = fastTotal;
+             fastTotal -= (sp.ringPos_fastTrailing != pkSlot0) ? sp.ring_fastTrailing_inReal[sp.ringPos_fastTrailing] : pkVal0;
+             slowTotal += inReal;
+             slowValue = slowTotal;
+             slowTotal -= (sp.ringPos_slowTrailing != pkSlot1) ? sp.ring_slowTrailing_inReal[sp.ringPos_slowTrailing] : pkVal1;
+             slowMA = slowValue / (double)sp.optInSlowPeriod;
+             if( zeroRun > sp.slowLookback ) {
+                cur_outReal = 0.0;
+             } else if( !((-0.00000000000001 < slowMA) && (slowMA < 0.00000000000001)) ) {
+                cur_outReal = (fastValue / (double)sp.optInFastPeriod - slowMA) / slowMA * 100.0;
+             } else {
+                cur_outReal = 0.0;
+             }
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public PpoSmaStream clone() {
+             return new PpoSmaStream(this);
+          }
+       }
+       private void ppoSmaStepImpl( PpoSmaStream sp, double inReal )
+       {
+          double fastValue;
+          double slowValue;
+          double slowMA;
+          int ringPosL_fastTrailing;
+          int ringPosL_slowTrailing;
+          if( sp.ringCap_fastTrailing == 0 ) {
+             sp.ring_fastTrailing_inReal[0] = inReal;
+          }
+          if( sp.ringCap_slowTrailing == 0 ) {
+             sp.ring_slowTrailing_inReal[0] = inReal;
+          }
+          sp.zeroRun = (Math.abs(inReal) <= 0.0) ? sp.zeroRun + 1 : 0;
+          sp.fastTotal += inReal;
+          fastValue = sp.fastTotal;
+          sp.fastTotal -= sp.ring_fastTrailing_inReal[sp.ringPos_fastTrailing];
+          sp.slowTotal += inReal;
+          slowValue = sp.slowTotal;
+          sp.slowTotal -= sp.ring_slowTrailing_inReal[sp.ringPos_slowTrailing];
+          slowMA = slowValue / (double)sp.optInSlowPeriod;
+          if( sp.zeroRun > sp.slowLookback ) {
+             sp.zeroRun = sp.slowLookback;
+             sp.cur_outReal = 0.0;
+          } else if( !((-0.00000000000001 < slowMA) && (slowMA < 0.00000000000001)) ) {
+             sp.cur_outReal = (fastValue / (double)sp.optInFastPeriod - slowMA) / slowMA * 100.0;
+          } else {
+             sp.cur_outReal = 0.0;
+          }
+          ringPosL_fastTrailing = sp.ringPos_fastTrailing;
+          sp.ring_fastTrailing_inReal[ringPosL_fastTrailing] = inReal;
+          ringPosL_fastTrailing = ringPosL_fastTrailing + 1;
+          ringPosL_fastTrailing = ringPosL_fastTrailing & (ringPosL_fastTrailing - sp.ringCap_fastTrailing >> 31);
+          sp.ringPos_fastTrailing = ringPosL_fastTrailing;
+          ringPosL_slowTrailing = sp.ringPos_slowTrailing;
+          sp.ring_slowTrailing_inReal[ringPosL_slowTrailing] = inReal;
+          ringPosL_slowTrailing = ringPosL_slowTrailing + 1;
+          ringPosL_slowTrailing = ringPosL_slowTrailing & (ringPosL_slowTrailing - sp.ringCap_slowTrailing >> 31);
+          sp.ringPos_slowTrailing = ringPosL_slowTrailing;
+       }
+       private RetCode ppoSmaOpenImpl( PpoSmaStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double fastTotal;
+          double slowTotal;
+          double fastValue = 0;
+          double slowValue = 0;
+          double slowMA = 0;
+          int i;
+          int j;
+          int outIdx;
+          int fastStart;
+          int slowStart;
+          int fastTrailing;
+          int slowTrailing;
+          int tempInteger = 0;
+          int slowLookback;
+          int zeroRun;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInFastPeriod == Integer.MIN_VALUE ) {
+             optInFastPeriod = 12;
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( optInSlowPeriod == Integer.MIN_VALUE ) {
+             optInSlowPeriod = 26;
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( optInSlowPeriod < optInFastPeriod ) {
+             tempInteger = optInSlowPeriod;
+             optInSlowPeriod = optInFastPeriod;
+             optInFastPeriod = tempInteger;
+          }
+          fastStart = optInFastPeriod - 1;
+          if( fastStart < startIdx ) {
+             fastStart = startIdx;
+          }
+          slowStart = optInSlowPeriod - 1;
+          if( slowStart < startIdx ) {
+             slowStart = startIdx;
+          }
+          if( slowStart > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          fastTrailing = fastStart - (optInFastPeriod - 1);
+          fastTotal = 0.0;
+          for( j = fastTrailing; j < fastStart; j += 1 ) {
+             fastTotal += inReal[j];
+          }
+          slowLookback = optInSlowPeriod - 1;
+          zeroRun = 0;
+          slowTrailing = slowStart - slowLookback;
+          slowTotal = 0.0;
+          for( j = slowTrailing; j < slowStart; j += 1 ) {
+             slowTotal += inReal[j];
+             zeroRun = (Math.abs(inReal[j]) <= 0.0) ? zeroRun + 1 : 0;
+          }
+          for( i = fastStart; i < slowStart; i += 1 ) {
+             fastTotal += inReal[i];
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+          }
+          outIdx = 0;
+          for( i = slowStart; i <= endIdx; i += 1 ) {
+             zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+             fastTotal += inReal[i];
+             fastValue = fastTotal;
+             fastTotal -= inReal[fastTrailing];
+             fastTrailing += 1;
+             slowTotal += inReal[i];
+             slowValue = slowTotal;
+             slowTotal -= inReal[slowTrailing];
+             slowTrailing += 1;
+             slowMA = slowValue / (double)optInSlowPeriod;
+             if( zeroRun > slowLookback ) {
+                zeroRun = slowLookback;
+                outReal[outIdx * outStride] = 0.0;
+             } else if( !((-0.00000000000001 < slowMA) && (slowMA < 0.00000000000001)) ) {
+                outReal[outIdx * outStride] = (fastValue / (double)optInFastPeriod - slowMA) / slowMA * 100.0;
+             } else {
+                outReal[outIdx * outStride] = 0.0;
+             }
+             outIdx += 1;
+          }
+          outBegIdx.value = slowStart;
+          outNBElement.value = outIdx;
+          /* Capture the live batch state into the handle. */
+          int cap_fastTrailing = i - fastTrailing;
+          if( cap_fastTrailing < 0 || cap_fastTrailing > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int allocN_fastTrailing = (cap_fastTrailing > 0)? cap_fastTrailing : 1;
+          double[] capRing_fastTrailing_inReal = new double[allocN_fastTrailing];
+          System.arraycopy(inReal, historyLen - cap_fastTrailing, capRing_fastTrailing_inReal, 0, cap_fastTrailing);
+          int cap_slowTrailing = i - slowTrailing;
+          if( cap_slowTrailing < 0 || cap_slowTrailing > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int allocN_slowTrailing = (cap_slowTrailing > 0)? cap_slowTrailing : 1;
+          double[] capRing_slowTrailing_inReal = new double[allocN_slowTrailing];
+          System.arraycopy(inReal, historyLen - cap_slowTrailing, capRing_slowTrailing_inReal, 0, cap_slowTrailing);
+          sp.optInFastPeriod = optInFastPeriod;
+          sp.optInSlowPeriod = optInSlowPeriod;
+          sp.fastTotal = fastTotal;
+          sp.slowTotal = slowTotal;
+          sp.slowLookback = slowLookback;
+          sp.zeroRun = zeroRun;
+          sp.ringPos_fastTrailing = 0;
+          sp.ringCap_fastTrailing = cap_fastTrailing;
+          sp.ring_fastTrailing_inReal = capRing_fastTrailing_inReal;
+          sp.ringPos_slowTrailing = 0;
+          sp.ringCap_slowTrailing = cap_slowTrailing;
+          sp.ring_slowTrailing_inReal = capRing_slowTrailing_inReal;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* ppoSmaOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       PpoSmaStream ppoSmaOpenAndFillInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          PpoSmaStream sp = new PpoSmaStream(this);
+          RetCode retCode = ppoSmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("PPO_SMA openAndFill", inReal.length, startIdx, ppoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("PPO_SMA openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind ppoSmaOpen (composition seam). */
+       PpoSmaStream ppoSmaOpenInternal( double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod )
+       {
+          PpoSmaStream sp = new PpoSmaStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = ppoSmaOpenImpl(sp, inReal, startIdx, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("PPO_SMA open", inReal.length, startIdx, ppoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          }
+          throw streamFailure("PPO_SMA open", retCode);
+       }
+       /**
+        * Open a live PPO_SMA stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#ppoSma} at that bar.
+        * <p>The history must hold at least {@code ppoSmaLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public PpoSmaStream ppoSmaOpen( double inReal[], int optInFastPeriod, int optInSlowPeriod )
+       {
+          requireArgument("PPO_SMA open", "inReal", inReal);
+          requireHistory("PPO_SMA open", inReal.length);
+          return ppoSmaOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod);
+       }
+       /**
+        * {@link Core#ppoSmaOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#ppoSma} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link PpoSmaStream#outRange()}.
+        */
+       public PpoSmaStream ppoSmaOpenAndFill( double inReal[], int optInFastPeriod, int optInSlowPeriod, double outReal[] )
+       {
+          requireArgument("PPO_SMA openAndFill", "inReal", inReal);
+          requireHistory("PPO_SMA openAndFill", inReal.length);
+          int guardOutLen = openFillCount("PPO_SMA openAndFill", inReal.length, ppoSmaLookback(optInFastPeriod, optInSlowPeriod));
+          requireLength("PPO_SMA openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("PPO_SMA openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return ppoSmaOpenAndFillInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
        }
     /* List of contributors:
      *
@@ -197220,212 +201787,17 @@ class Core {
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
           }
+          /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
           if( optInMAType == MAType.SMA ) {
-             /* SMA fast path: the fast window is the newest optInFastPeriod bars of the
-              * slow one, so ONE pass over the input serves both moving averages - two
-              * running sums, no intermediate buffer and no allocation, where the general
-              * path below makes two passes and allocates the fast MA in full.
-              *
-              * Bit-identical to that path. Each sum sees exactly the add/subtract
-              * sequence TA_SMA gives it at its own period, starting from its own first
-              * output bar - which is why the fast sum is walked alone over the bars the
-              * slow MA does not reach (its running total is path-dependent, so arriving
-              * at the first output bar by a shorter route would change the low bits) -
-              * and each quotient is formed as sma.c forms it: the total AFTER adding the
-              * new bar and BEFORE dropping the trailing one, divided by the period.
-              *
-              * SMA is one of the windowed types, so the dead-window rule of #454 applies
-              * here too: _zeroRun is the same counter the general path keeps, warmed over
-              * the same bars (which are the bars the slow sum is seeded from) and held at
-              * the slow lookback once the window is dead.
-              *
-              * inVolume may alias outReal, as it may in the general path. outReal[_outIdx]
-              * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
-              * indices, and every read of bar _i happens before that write, so no bar is
-              * overwritten before its last read.
-              *
-              * Every read is inside [0, endIdx]: the guard above leaves the slow
-              * lookback no greater than endIdx, and the public tier rejects
-              * endIdx < startIdx, so _slowStart <= endIdx and the seeding loops stop
-              * one bar below it. There is nothing left for an empty-output arm to
-              * catch, which is why this path has none.
-              */
-             double _fastTotal;
-             double _slowTotal;
-             double _fastValue;
-             double _slowValue;
-             double _slowMA;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _fastStart;
-             int _slowStart;
-             int _fastTrailing;
-             int _slowTrailing;
-             int _slowLookback;
-             int _zeroRun;
-             /* Make sure slow is really slower than the fast period! if not, swap... */
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _fastStart = optInFastPeriod - 1;
-             if( _fastStart < startIdx ) {
-                _fastStart = startIdx;
-             }
-             _slowStart = optInSlowPeriod - 1;
-             if( _slowStart < startIdx ) {
-                _slowStart = startIdx;
-             }
-             _fastTrailing = _fastStart - (optInFastPeriod - 1);
-             _fastTotal = 0.0;
-             for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-                _fastTotal += inVolume[_j];
-             }
-             /* One loop seeds the slow sum and warms the dead-window counter: the bars
-              * it walks, [_slowStart-_slowLookback, _slowStart), are exactly the ones
-              * the general path warms _zeroRun over.
-              */
-             _slowLookback = optInSlowPeriod - 1;
-             _zeroRun = 0;
-             _slowTrailing = _slowStart - _slowLookback;
-             _slowTotal = 0.0;
-             for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-                _slowTotal += inVolume[_j];
-                _zeroRun = (Math.abs(inVolume[_j]) <= 0.0) ? _zeroRun + 1 : 0;
-             }
-             /* The bars the fast MA has and the slow one does not: advance the fast sum
-              * alone. No output, but the sum must arrive at _slowStart along the same
-              * path TA_SMA would have taken.
-              */
-             for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-                _fastTotal += inVolume[_i];
-                _fastTotal -= inVolume[_fastTrailing];
-                _fastTrailing += 1;
-             }
-             _outIdx = 0;
-             for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-                _zeroRun = (Math.abs(inVolume[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-                _fastTotal += inVolume[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= inVolume[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += inVolume[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= inVolume[_slowTrailing];
-                _slowTrailing += 1;
-                _slowMA = _slowValue / (double)optInSlowPeriod;
-                if( _zeroRun > _slowLookback ) {
-                   _zeroRun = _slowLookback;
-                   outReal[_outIdx] = 0.0;
-                } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-                   outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-                } else {
-                   outReal[_outIdx] = 0.0;
-                }
-                _outIdx += 1;
-             }
-             outBegIdx.value = _slowStart;
-             outNBElement.value = _outIdx;
+             OutRange _xr0 = ppoSma(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.EMA ) {
-             /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-              * the general path only while each EMA is seeded on the bar TA_EMA seeds
-              * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-              * starts earlier than the slow one, and a shared seed bar would change
-              * every output.
-              */
-             double _eFastK;
-             double _eSlowK;
-             double _eFast;
-             double _eSlow;
-             double _eX;
-             double _eFastBeta;
-             double _eSlowBeta;
-             int _eN;
-             int _eToday;
-             int _eFastToday;
-             int _eSlowToday;
-             int _eSlowStart;
-             int _eOutIdx;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-             _eFastK = 1.0 - _eFastBeta;
-             if( _eFastBeta < 0.5 ) {
-                _eFastBeta = 1.0 - _eFastK;
-             }
-             _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-             _eSlowK = 1.0 - _eSlowBeta;
-             if( _eSlowBeta < 0.5 ) {
-                _eSlowBeta = 1.0 - _eSlowK;
-             }
-             _eFastToday = emaLookback(optInFastPeriod);
-             if( _eFastToday < startIdx ) {
-                _eFastToday = startIdx;
-             }
-             _eFastToday -= emaLookback(optInFastPeriod);
-             _eSlowStart = emaLookback(optInSlowPeriod);
-             if( _eSlowStart < startIdx ) {
-                _eSlowStart = startIdx;
-             }
-             _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-             /* The first-bar seed: both EMA start on inVolume[0], as each does in
-              * the general path, so the two stay bit-identical.
-              */
-             if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-                _eFast = inVolume[0];
-                _eSlow = inVolume[0];
-                _eToday = 1;
-                while( _eToday <= _eSlowStart ) {
-                   _eX = inVolume[_eToday++];
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                }
-             } else {
-                _eFast = 0.0;
-                for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-                   _eFast += inVolume[_eFastToday++];
-                }
-                _eFast = _eFast / optInFastPeriod;
-                while( _eFastToday <= _eSlowStart ) {
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * inVolume[_eFastToday++]);
-                }
-                _eSlow = 0.0;
-                for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-                   _eSlow += inVolume[_eSlowToday++];
-                }
-                _eSlow = _eSlow / optInSlowPeriod;
-                while( _eSlowToday <= _eSlowStart ) {
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * inVolume[_eSlowToday++]);
-                }
-             }
-             _eOutIdx = 0;
-             if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-             } else {
-                outReal[_eOutIdx] = 0.0;
-             }
-             _eOutIdx += 1;
-             _eToday = _eSlowStart + 1;
-             while( _eToday <= endIdx ) {
-                _eX = inVolume[_eToday++];
-                _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                   outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-                } else {
-                   outReal[_eOutIdx] = 0.0;
-                }
-                _eOutIdx += 1;
-             }
-             outBegIdx.value = _eSlowStart;
-             outNBElement.value = _eOutIdx;
+             OutRange _xr1 = ppoEma(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
              return RetCode.SUCCESS ;
           }
           /* Allocate an intermediate buffer. */
@@ -197446,9 +201818,9 @@ class Core {
               * count would, before the fast MA overwrites the input. Same bits as the
               * path below.
               */
-             OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
-             outBegIdx.value = _xr0.begIdx();
-             outNBElement.value = _xr0.count();
+             OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr2.begIdx();
+             outNBElement.value = _xr2.count();
              retCode = RetCode.SUCCESS;
              slowLookback = maLookback(optInSlowPeriod, optInMAType);
              windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
@@ -197465,9 +201837,9 @@ class Core {
                    }
                 }
              }
-             OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
-             fastBeg.value = _xr1.begIdx();
-             fastNb.value = _xr1.count();
+             OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr3.begIdx();
+             fastNb.value = _xr3.count();
              retCode = RetCode.SUCCESS;
              /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
              offset = fastNb.value - outNBElement.value;
@@ -197482,14 +201854,14 @@ class Core {
              return RetCode.SUCCESS ;
           }
           /* Calculate the fast MA into the tempBuffer. */
-          OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr2.begIdx();
-          fastNb.value = _xr2.count();
+          OutRange _xr4 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr4.begIdx();
+          fastNb.value = _xr4.count();
           retCode = RetCode.SUCCESS;
           /* Calculate the slow MA into the output. */
-          OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr3.begIdx();
-          outNBElement.value = _xr3.count();
+          OutRange _xr5 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr5.begIdx();
+          outNBElement.value = _xr5.count();
           retCode = RetCode.SUCCESS;
           /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
            * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
@@ -197581,164 +201953,15 @@ class Core {
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.SMA ) {
-             double _fastTotal;
-             double _slowTotal;
-             double _fastValue;
-             double _slowValue;
-             double _slowMA;
-             int _i;
-             int _j;
-             int _outIdx;
-             int _fastStart;
-             int _slowStart;
-             int _fastTrailing;
-             int _slowTrailing;
-             int _slowLookback;
-             int _zeroRun;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _fastStart = optInFastPeriod - 1;
-             if( _fastStart < startIdx ) {
-                _fastStart = startIdx;
-             }
-             _slowStart = optInSlowPeriod - 1;
-             if( _slowStart < startIdx ) {
-                _slowStart = startIdx;
-             }
-             _fastTrailing = _fastStart - (optInFastPeriod - 1);
-             _fastTotal = 0.0;
-             for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-                _fastTotal += (double)inVolume[_j];
-             }
-             _slowLookback = optInSlowPeriod - 1;
-             _zeroRun = 0;
-             _slowTrailing = _slowStart - _slowLookback;
-             _slowTotal = 0.0;
-             for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-                _slowTotal += (double)inVolume[_j];
-                _zeroRun = (Math.abs((double)inVolume[_j]) <= 0.0) ? _zeroRun + 1 : 0;
-             }
-             for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-                _fastTotal += (double)inVolume[_i];
-                _fastTotal -= (double)inVolume[_fastTrailing];
-                _fastTrailing += 1;
-             }
-             _outIdx = 0;
-             for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-                _zeroRun = (Math.abs((double)inVolume[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-                _fastTotal += (double)inVolume[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= (double)inVolume[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += (double)inVolume[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= (double)inVolume[_slowTrailing];
-                _slowTrailing += 1;
-                _slowMA = _slowValue / (double)optInSlowPeriod;
-                if( _zeroRun > _slowLookback ) {
-                   _zeroRun = _slowLookback;
-                   outReal[_outIdx] = 0.0;
-                } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-                   outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-                } else {
-                   outReal[_outIdx] = 0.0;
-                }
-                _outIdx += 1;
-             }
-             outBegIdx.value = _slowStart;
-             outNBElement.value = _outIdx;
+             OutRange _xr0 = ppoSma(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
              return RetCode.SUCCESS ;
           }
           if( optInMAType == MAType.EMA ) {
-             double _eFastK;
-             double _eSlowK;
-             double _eFast;
-             double _eSlow;
-             double _eX;
-             double _eFastBeta;
-             double _eSlowBeta;
-             int _eN;
-             int _eToday;
-             int _eFastToday;
-             int _eSlowToday;
-             int _eSlowStart;
-             int _eOutIdx;
-             if( optInSlowPeriod < optInFastPeriod ) {
-                tempInteger = optInSlowPeriod;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger;
-             }
-             _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-             _eFastK = 1.0 - _eFastBeta;
-             if( _eFastBeta < 0.5 ) {
-                _eFastBeta = 1.0 - _eFastK;
-             }
-             _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-             _eSlowK = 1.0 - _eSlowBeta;
-             if( _eSlowBeta < 0.5 ) {
-                _eSlowBeta = 1.0 - _eSlowK;
-             }
-             _eFastToday = emaLookback(optInFastPeriod);
-             if( _eFastToday < startIdx ) {
-                _eFastToday = startIdx;
-             }
-             _eFastToday -= emaLookback(optInFastPeriod);
-             _eSlowStart = emaLookback(optInSlowPeriod);
-             if( _eSlowStart < startIdx ) {
-                _eSlowStart = startIdx;
-             }
-             _eSlowToday = _eSlowStart - emaLookback(optInSlowPeriod);
-             if( this.emaVariation == EMAVariation.FIRST_BAR_SEED ) {
-                _eFast = (double)inVolume[0];
-                _eSlow = (double)inVolume[0];
-                _eToday = 1;
-                while( _eToday <= _eSlowStart ) {
-                   _eX = (double)inVolume[_eToday++];
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                }
-             } else {
-                _eFast = 0.0;
-                for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-                   _eFast += (double)inVolume[_eFastToday++];
-                }
-                _eFast = _eFast / optInFastPeriod;
-                while( _eFastToday <= _eSlowStart ) {
-                   _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * (double)inVolume[_eFastToday++]);
-                }
-                _eSlow = 0.0;
-                for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-                   _eSlow += (double)inVolume[_eSlowToday++];
-                }
-                _eSlow = _eSlow / optInSlowPeriod;
-                while( _eSlowToday <= _eSlowStart ) {
-                   _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * (double)inVolume[_eSlowToday++]);
-                }
-             }
-             _eOutIdx = 0;
-             if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-             } else {
-                outReal[_eOutIdx] = 0.0;
-             }
-             _eOutIdx += 1;
-             _eToday = _eSlowStart + 1;
-             while( _eToday <= endIdx ) {
-                _eX = (double)inVolume[_eToday++];
-                _eFast = Math.fma(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = Math.fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-                if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-                   outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-                } else {
-                   outReal[_eOutIdx] = 0.0;
-                }
-                _eOutIdx += 1;
-             }
-             outBegIdx.value = _eSlowStart;
-             outNBElement.value = _eOutIdx;
+             OutRange _xr1 = ppoEma(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, outReal);
+             outBegIdx.value = _xr1.begIdx();
+             outNBElement.value = _xr1.count();
              return RetCode.SUCCESS ;
           }
           tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
@@ -197748,9 +201971,9 @@ class Core {
              optInFastPeriod = tempInteger;
           }
           if( false ) {
-             OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
-             outBegIdx.value = _xr0.begIdx();
-             outNBElement.value = _xr0.count();
+             OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr2.begIdx();
+             outNBElement.value = _xr2.count();
              retCode = RetCode.SUCCESS;
              slowLookback = maLookback(optInSlowPeriod, optInMAType);
              windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
@@ -197767,9 +201990,9 @@ class Core {
                    }
                 }
              }
-             OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
-             fastBeg.value = _xr1.begIdx();
-             fastNb.value = _xr1.count();
+             OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr3.begIdx();
+             fastNb.value = _xr3.count();
              retCode = RetCode.SUCCESS;
              offset = fastNb.value - outNBElement.value;
              for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -197782,13 +202005,13 @@ class Core {
              }
              return RetCode.SUCCESS ;
           }
-          OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr2.begIdx();
-          fastNb.value = _xr2.count();
+          OutRange _xr4 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr4.begIdx();
+          fastNb.value = _xr4.count();
           retCode = RetCode.SUCCESS;
-          OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr3.begIdx();
-          outNBElement.value = _xr3.count();
+          OutRange _xr5 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr5.begIdx();
+          outNBElement.value = _xr5.count();
           retCode = RetCode.SUCCESS;
           offset = fastNb.value - outNBElement.value;
           slowLookback = maLookback(optInSlowPeriod, optInMAType);
@@ -198264,6 +202487,7 @@ class Core {
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
           }
+          /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
           /* Allocate an intermediate buffer. */
           tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
           /* Make sure slow is really slower than
@@ -261060,7 +265284,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "9c165ed1adfe3ea1";
+    static final String SPLICED_GENCODE_DIGEST = "640fa4b7fdcd762c";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
@@ -261352,6 +265576,8 @@ public class TaCodegenServe {
         "TA_ALMA",
         "TA_AO",
         "TA_APO",
+        "TA_APO_EMA",
+        "TA_APO_SMA",
         "TA_AROON",
         "TA_AROONOSC",
         "TA_ASI",
@@ -261361,7 +265587,9 @@ public class TaCodegenServe {
         "TA_AVGDEV",
         "TA_AVGPRICE",
         "TA_BBANDS",
+        "TA_BBANDS_SMA",
         "TA_BBW",
+        "TA_BBW_SMA",
         "TA_BETA",
         "TA_BOP",
         "TA_CCI",
@@ -261521,6 +265749,8 @@ public class TaCodegenServe {
         "TA_PLUS_DI",
         "TA_PLUS_DM",
         "TA_PPO",
+        "TA_PPO_EMA",
+        "TA_PPO_SMA",
         "TA_PSO",
         "TA_PSY",
         "TA_PVI",
@@ -261608,243 +265838,249 @@ public class TaCodegenServe {
             case 10: return handle_ALMA(json);
             case 11: return handle_AO(json);
             case 12: return handle_APO(json);
-            case 13: return handle_AROON(json);
-            case 14: return handle_AROONOSC(json);
-            case 15: return handle_ASI(json);
-            case 16: return handle_ASIN(json);
-            case 17: return handle_ATAN(json);
-            case 18: return handle_ATR(json);
-            case 19: return handle_AVGDEV(json);
-            case 20: return handle_AVGPRICE(json);
-            case 21: return handle_BBANDS(json);
-            case 22: return handle_BBW(json);
-            case 23: return handle_BETA(json);
-            case 24: return handle_BOP(json);
-            case 25: return handle_CCI(json);
-            case 26: return handle_CDL2CROWS(json);
-            case 27: return handle_CDL3BLACKCROWS(json);
-            case 28: return handle_CDL3INSIDE(json);
-            case 29: return handle_CDL3LINESTRIKE(json);
-            case 30: return handle_CDL3OUTSIDE(json);
-            case 31: return handle_CDL3STARSINSOUTH(json);
-            case 32: return handle_CDL3WHITESOLDIERS(json);
-            case 33: return handle_CDLABANDONEDBABY(json);
-            case 34: return handle_CDLADVANCEBLOCK(json);
-            case 35: return handle_CDLBELTHOLD(json);
-            case 36: return handle_CDLBREAKAWAY(json);
-            case 37: return handle_CDLCLOSINGMARUBOZU(json);
-            case 38: return handle_CDLCONCEALBABYSWALL(json);
-            case 39: return handle_CDLCOUNTERATTACK(json);
-            case 40: return handle_CDLDARKCLOUDCOVER(json);
-            case 41: return handle_CDLDOJI(json);
-            case 42: return handle_CDLDOJISTAR(json);
-            case 43: return handle_CDLDRAGONFLYDOJI(json);
-            case 44: return handle_CDLENGULFING(json);
-            case 45: return handle_CDLEVENINGDOJISTAR(json);
-            case 46: return handle_CDLEVENINGSTAR(json);
-            case 47: return handle_CDLGAPSIDESIDEWHITE(json);
-            case 48: return handle_CDLGRAVESTONEDOJI(json);
-            case 49: return handle_CDLHAMMER(json);
-            case 50: return handle_CDLHANGINGMAN(json);
-            case 51: return handle_CDLHARAMI(json);
-            case 52: return handle_CDLHARAMICROSS(json);
-            case 53: return handle_CDLHIGHWAVE(json);
-            case 54: return handle_CDLHIKKAKE(json);
-            case 55: return handle_CDLHIKKAKEMOD(json);
-            case 56: return handle_CDLHOMINGPIGEON(json);
-            case 57: return handle_CDLIDENTICAL3CROWS(json);
-            case 58: return handle_CDLINNECK(json);
-            case 59: return handle_CDLINVERTEDHAMMER(json);
-            case 60: return handle_CDLKICKING(json);
-            case 61: return handle_CDLKICKINGBYLENGTH(json);
-            case 62: return handle_CDLLADDERBOTTOM(json);
-            case 63: return handle_CDLLONGLEGGEDDOJI(json);
-            case 64: return handle_CDLLONGLINE(json);
-            case 65: return handle_CDLMARUBOZU(json);
-            case 66: return handle_CDLMATCHINGLOW(json);
-            case 67: return handle_CDLMATHOLD(json);
-            case 68: return handle_CDLMORNINGDOJISTAR(json);
-            case 69: return handle_CDLMORNINGSTAR(json);
-            case 70: return handle_CDLONNECK(json);
-            case 71: return handle_CDLPIERCING(json);
-            case 72: return handle_CDLRICKSHAWMAN(json);
-            case 73: return handle_CDLRISEFALL3METHODS(json);
-            case 74: return handle_CDLSEPARATINGLINES(json);
-            case 75: return handle_CDLSHOOTINGSTAR(json);
-            case 76: return handle_CDLSHORTLINE(json);
-            case 77: return handle_CDLSPINNINGTOP(json);
-            case 78: return handle_CDLSTALLEDPATTERN(json);
-            case 79: return handle_CDLSTICKSANDWICH(json);
-            case 80: return handle_CDLTAKURI(json);
-            case 81: return handle_CDLTASUKIGAP(json);
-            case 82: return handle_CDLTHRUSTING(json);
-            case 83: return handle_CDLTRISTAR(json);
-            case 84: return handle_CDLUNIQUE3RIVER(json);
-            case 85: return handle_CDLUPSIDEGAP2CROWS(json);
-            case 86: return handle_CDLXSIDEGAP3METHODS(json);
-            case 87: return handle_CE(json);
-            case 88: return handle_CEIL(json);
-            case 89: return handle_CG(json);
-            case 90: return handle_CHOP(json);
-            case 91: return handle_CHOPTR(json);
-            case 92: return handle_CKSP(json);
-            case 93: return handle_CMF(json);
-            case 94: return handle_CMO(json);
-            case 95: return handle_CMOU(json);
-            case 96: return handle_COPPOCK(json);
-            case 97: return handle_CORREL(json);
-            case 98: return handle_COS(json);
-            case 99: return handle_COSH(json);
-            case 100: return handle_CPR(json);
-            case 101: return handle_CRSI(json);
-            case 102: return handle_CTI(json);
-            case 103: return handle_CUMSUM(json);
-            case 104: return handle_CVI(json);
-            case 105: return handle_DEMA(json);
-            case 106: return handle_DIV(json);
-            case 107: return handle_DONCHIAN(json);
-            case 108: return handle_DOSC(json);
-            case 109: return handle_DPO(json);
-            case 110: return handle_DX(json);
-            case 111: return handle_EFI(json);
-            case 112: return handle_EMA(json);
-            case 113: return handle_EMV(json);
-            case 114: return handle_ER(json);
-            case 115: return handle_ERI(json);
-            case 116: return handle_EXP(json);
-            case 117: return handle_FISHER(json);
-            case 118: return handle_FLOOR(json);
-            case 119: return handle_FOSC(json);
-            case 120: return handle_FRACTAL(json);
-            case 121: return handle_FRAMA(json);
-            case 122: return handle_GATOR(json);
-            case 123: return handle_HA(json);
-            case 124: return handle_HMA(json);
-            case 125: return handle_HT_DCPERIOD(json);
-            case 126: return handle_HT_DCPHASE(json);
-            case 127: return handle_HT_PHASOR(json);
-            case 128: return handle_HT_SINE(json);
-            case 129: return handle_HT_TRENDLINE(json);
-            case 130: return handle_HT_TRENDMODE(json);
-            case 131: return handle_IBS(json);
-            case 132: return handle_ICHIMOKU(json);
-            case 133: return handle_IMI(json);
-            case 134: return handle_KAMA(json);
-            case 135: return handle_KC(json);
-            case 136: return handle_KDJ(json);
-            case 137: return handle_KST(json);
-            case 138: return handle_KSTEXT(json);
-            case 139: return handle_KURTOSIS(json);
-            case 140: return handle_KVO(json);
-            case 141: return handle_LINEARREG(json);
-            case 142: return handle_LINEARREG_ANGLE(json);
-            case 143: return handle_LINEARREG_INTERCEPT(json);
-            case 144: return handle_LINEARREG_SLOPE(json);
-            case 145: return handle_LN(json);
-            case 146: return handle_LOG10(json);
-            case 147: return handle_MA(json);
-            case 148: return handle_MACD(json);
-            case 149: return handle_MACDEXT(json);
-            case 150: return handle_MACDFIX(json);
-            case 151: return handle_MACDV(json);
-            case 152: return handle_MAENV(json);
-            case 153: return handle_MAMA(json);
-            case 154: return handle_MARKETFI(json);
-            case 155: return handle_MASSI(json);
-            case 156: return handle_MAVP(json);
-            case 157: return handle_MAX(json);
-            case 158: return handle_MAXINDEX(json);
-            case 159: return handle_MCGD(json);
-            case 160: return handle_MEDIAN(json);
-            case 161: return handle_MEDPRICE(json);
-            case 162: return handle_MFI(json);
-            case 163: return handle_MIDPOINT(json);
-            case 164: return handle_MIDPRICE(json);
-            case 165: return handle_MIN(json);
-            case 166: return handle_MININDEX(json);
-            case 167: return handle_MINMAX(json);
-            case 168: return handle_MINMAXINDEX(json);
-            case 169: return handle_MINUS_DI(json);
-            case 170: return handle_MINUS_DM(json);
-            case 171: return handle_MOM(json);
-            case 172: return handle_MULT(json);
-            case 173: return handle_NATR(json);
-            case 174: return handle_NVI(json);
-            case 175: return handle_OBV(json);
-            case 176: return handle_PERCENTB(json);
-            case 177: return handle_PERCENTILE(json);
-            case 178: return handle_PERCENTRANK(json);
-            case 179: return handle_PLUS_DI(json);
-            case 180: return handle_PLUS_DM(json);
-            case 181: return handle_PPO(json);
-            case 182: return handle_PSO(json);
-            case 183: return handle_PSY(json);
-            case 184: return handle_PVI(json);
-            case 185: return handle_PVO(json);
-            case 186: return handle_PVT(json);
-            case 187: return handle_QSTICK(json);
-            case 188: return handle_RMA(json);
-            case 189: return handle_ROC(json);
-            case 190: return handle_ROCP(json);
-            case 191: return handle_ROCR(json);
-            case 192: return handle_ROCR100(json);
-            case 193: return handle_ROGERSSATCHELL(json);
-            case 194: return handle_RSI(json);
-            case 195: return handle_RVI(json);
-            case 196: return handle_RVIR(json);
-            case 197: return handle_RVOL(json);
-            case 198: return handle_SAR(json);
-            case 199: return handle_SAREXT(json);
-            case 200: return handle_SHARPE(json);
-            case 201: return handle_SI(json);
-            case 202: return handle_SIN(json);
-            case 203: return handle_SINH(json);
-            case 204: return handle_SKEW(json);
-            case 205: return handle_SMA(json);
-            case 206: return handle_SMI(json);
-            case 207: return handle_SORTINO(json);
-            case 208: return handle_SQRT(json);
-            case 209: return handle_SQZMOM(json);
-            case 210: return handle_SSF(json);
-            case 211: return handle_STC(json);
-            case 212: return handle_STDDEV(json);
-            case 213: return handle_STOCH(json);
-            case 214: return handle_STOCHF(json);
-            case 215: return handle_STOCHRSI(json);
-            case 216: return handle_SUB(json);
-            case 217: return handle_SUM(json);
-            case 218: return handle_SUPERTREND(json);
-            case 219: return handle_SWAK_2PHP(json);
-            case 220: return handle_SWAK_BP(json);
-            case 221: return handle_SWAK_BUTTER(json);
-            case 222: return handle_SWAK_GAUSS(json);
-            case 223: return handle_SWAK_HP(json);
-            case 224: return handle_T3(json);
-            case 225: return handle_TAN(json);
-            case 226: return handle_TANH(json);
-            case 227: return handle_TEMA(json);
-            case 228: return handle_TRANGE(json);
-            case 229: return handle_TRIMA(json);
-            case 230: return handle_TRIX(json);
-            case 231: return handle_TSF(json);
-            case 232: return handle_TSI(json);
-            case 233: return handle_TYPPRICE(json);
-            case 234: return handle_ULCER(json);
-            case 235: return handle_ULCER_ROLL(json);
-            case 236: return handle_ULTOSC(json);
-            case 237: return handle_VAR(json);
-            case 238: return handle_VHF(json);
-            case 239: return handle_VIDYA(json);
-            case 240: return handle_VORTEX(json);
-            case 241: return handle_VWAP(json);
-            case 242: return handle_VWMA(json);
-            case 243: return handle_WAD(json);
-            case 244: return handle_WAVETREND(json);
-            case 245: return handle_WCLPRICE(json);
-            case 246: return handle_WILLR(json);
-            case 247: return handle_WMA(json);
-            case 248: return handle_ZIGZAG(json);
-            case 249: return handle_ZLEMA(json);
+            case 13: return handle_APO_EMA(json);
+            case 14: return handle_APO_SMA(json);
+            case 15: return handle_AROON(json);
+            case 16: return handle_AROONOSC(json);
+            case 17: return handle_ASI(json);
+            case 18: return handle_ASIN(json);
+            case 19: return handle_ATAN(json);
+            case 20: return handle_ATR(json);
+            case 21: return handle_AVGDEV(json);
+            case 22: return handle_AVGPRICE(json);
+            case 23: return handle_BBANDS(json);
+            case 24: return handle_BBANDS_SMA(json);
+            case 25: return handle_BBW(json);
+            case 26: return handle_BBW_SMA(json);
+            case 27: return handle_BETA(json);
+            case 28: return handle_BOP(json);
+            case 29: return handle_CCI(json);
+            case 30: return handle_CDL2CROWS(json);
+            case 31: return handle_CDL3BLACKCROWS(json);
+            case 32: return handle_CDL3INSIDE(json);
+            case 33: return handle_CDL3LINESTRIKE(json);
+            case 34: return handle_CDL3OUTSIDE(json);
+            case 35: return handle_CDL3STARSINSOUTH(json);
+            case 36: return handle_CDL3WHITESOLDIERS(json);
+            case 37: return handle_CDLABANDONEDBABY(json);
+            case 38: return handle_CDLADVANCEBLOCK(json);
+            case 39: return handle_CDLBELTHOLD(json);
+            case 40: return handle_CDLBREAKAWAY(json);
+            case 41: return handle_CDLCLOSINGMARUBOZU(json);
+            case 42: return handle_CDLCONCEALBABYSWALL(json);
+            case 43: return handle_CDLCOUNTERATTACK(json);
+            case 44: return handle_CDLDARKCLOUDCOVER(json);
+            case 45: return handle_CDLDOJI(json);
+            case 46: return handle_CDLDOJISTAR(json);
+            case 47: return handle_CDLDRAGONFLYDOJI(json);
+            case 48: return handle_CDLENGULFING(json);
+            case 49: return handle_CDLEVENINGDOJISTAR(json);
+            case 50: return handle_CDLEVENINGSTAR(json);
+            case 51: return handle_CDLGAPSIDESIDEWHITE(json);
+            case 52: return handle_CDLGRAVESTONEDOJI(json);
+            case 53: return handle_CDLHAMMER(json);
+            case 54: return handle_CDLHANGINGMAN(json);
+            case 55: return handle_CDLHARAMI(json);
+            case 56: return handle_CDLHARAMICROSS(json);
+            case 57: return handle_CDLHIGHWAVE(json);
+            case 58: return handle_CDLHIKKAKE(json);
+            case 59: return handle_CDLHIKKAKEMOD(json);
+            case 60: return handle_CDLHOMINGPIGEON(json);
+            case 61: return handle_CDLIDENTICAL3CROWS(json);
+            case 62: return handle_CDLINNECK(json);
+            case 63: return handle_CDLINVERTEDHAMMER(json);
+            case 64: return handle_CDLKICKING(json);
+            case 65: return handle_CDLKICKINGBYLENGTH(json);
+            case 66: return handle_CDLLADDERBOTTOM(json);
+            case 67: return handle_CDLLONGLEGGEDDOJI(json);
+            case 68: return handle_CDLLONGLINE(json);
+            case 69: return handle_CDLMARUBOZU(json);
+            case 70: return handle_CDLMATCHINGLOW(json);
+            case 71: return handle_CDLMATHOLD(json);
+            case 72: return handle_CDLMORNINGDOJISTAR(json);
+            case 73: return handle_CDLMORNINGSTAR(json);
+            case 74: return handle_CDLONNECK(json);
+            case 75: return handle_CDLPIERCING(json);
+            case 76: return handle_CDLRICKSHAWMAN(json);
+            case 77: return handle_CDLRISEFALL3METHODS(json);
+            case 78: return handle_CDLSEPARATINGLINES(json);
+            case 79: return handle_CDLSHOOTINGSTAR(json);
+            case 80: return handle_CDLSHORTLINE(json);
+            case 81: return handle_CDLSPINNINGTOP(json);
+            case 82: return handle_CDLSTALLEDPATTERN(json);
+            case 83: return handle_CDLSTICKSANDWICH(json);
+            case 84: return handle_CDLTAKURI(json);
+            case 85: return handle_CDLTASUKIGAP(json);
+            case 86: return handle_CDLTHRUSTING(json);
+            case 87: return handle_CDLTRISTAR(json);
+            case 88: return handle_CDLUNIQUE3RIVER(json);
+            case 89: return handle_CDLUPSIDEGAP2CROWS(json);
+            case 90: return handle_CDLXSIDEGAP3METHODS(json);
+            case 91: return handle_CE(json);
+            case 92: return handle_CEIL(json);
+            case 93: return handle_CG(json);
+            case 94: return handle_CHOP(json);
+            case 95: return handle_CHOPTR(json);
+            case 96: return handle_CKSP(json);
+            case 97: return handle_CMF(json);
+            case 98: return handle_CMO(json);
+            case 99: return handle_CMOU(json);
+            case 100: return handle_COPPOCK(json);
+            case 101: return handle_CORREL(json);
+            case 102: return handle_COS(json);
+            case 103: return handle_COSH(json);
+            case 104: return handle_CPR(json);
+            case 105: return handle_CRSI(json);
+            case 106: return handle_CTI(json);
+            case 107: return handle_CUMSUM(json);
+            case 108: return handle_CVI(json);
+            case 109: return handle_DEMA(json);
+            case 110: return handle_DIV(json);
+            case 111: return handle_DONCHIAN(json);
+            case 112: return handle_DOSC(json);
+            case 113: return handle_DPO(json);
+            case 114: return handle_DX(json);
+            case 115: return handle_EFI(json);
+            case 116: return handle_EMA(json);
+            case 117: return handle_EMV(json);
+            case 118: return handle_ER(json);
+            case 119: return handle_ERI(json);
+            case 120: return handle_EXP(json);
+            case 121: return handle_FISHER(json);
+            case 122: return handle_FLOOR(json);
+            case 123: return handle_FOSC(json);
+            case 124: return handle_FRACTAL(json);
+            case 125: return handle_FRAMA(json);
+            case 126: return handle_GATOR(json);
+            case 127: return handle_HA(json);
+            case 128: return handle_HMA(json);
+            case 129: return handle_HT_DCPERIOD(json);
+            case 130: return handle_HT_DCPHASE(json);
+            case 131: return handle_HT_PHASOR(json);
+            case 132: return handle_HT_SINE(json);
+            case 133: return handle_HT_TRENDLINE(json);
+            case 134: return handle_HT_TRENDMODE(json);
+            case 135: return handle_IBS(json);
+            case 136: return handle_ICHIMOKU(json);
+            case 137: return handle_IMI(json);
+            case 138: return handle_KAMA(json);
+            case 139: return handle_KC(json);
+            case 140: return handle_KDJ(json);
+            case 141: return handle_KST(json);
+            case 142: return handle_KSTEXT(json);
+            case 143: return handle_KURTOSIS(json);
+            case 144: return handle_KVO(json);
+            case 145: return handle_LINEARREG(json);
+            case 146: return handle_LINEARREG_ANGLE(json);
+            case 147: return handle_LINEARREG_INTERCEPT(json);
+            case 148: return handle_LINEARREG_SLOPE(json);
+            case 149: return handle_LN(json);
+            case 150: return handle_LOG10(json);
+            case 151: return handle_MA(json);
+            case 152: return handle_MACD(json);
+            case 153: return handle_MACDEXT(json);
+            case 154: return handle_MACDFIX(json);
+            case 155: return handle_MACDV(json);
+            case 156: return handle_MAENV(json);
+            case 157: return handle_MAMA(json);
+            case 158: return handle_MARKETFI(json);
+            case 159: return handle_MASSI(json);
+            case 160: return handle_MAVP(json);
+            case 161: return handle_MAX(json);
+            case 162: return handle_MAXINDEX(json);
+            case 163: return handle_MCGD(json);
+            case 164: return handle_MEDIAN(json);
+            case 165: return handle_MEDPRICE(json);
+            case 166: return handle_MFI(json);
+            case 167: return handle_MIDPOINT(json);
+            case 168: return handle_MIDPRICE(json);
+            case 169: return handle_MIN(json);
+            case 170: return handle_MININDEX(json);
+            case 171: return handle_MINMAX(json);
+            case 172: return handle_MINMAXINDEX(json);
+            case 173: return handle_MINUS_DI(json);
+            case 174: return handle_MINUS_DM(json);
+            case 175: return handle_MOM(json);
+            case 176: return handle_MULT(json);
+            case 177: return handle_NATR(json);
+            case 178: return handle_NVI(json);
+            case 179: return handle_OBV(json);
+            case 180: return handle_PERCENTB(json);
+            case 181: return handle_PERCENTILE(json);
+            case 182: return handle_PERCENTRANK(json);
+            case 183: return handle_PLUS_DI(json);
+            case 184: return handle_PLUS_DM(json);
+            case 185: return handle_PPO(json);
+            case 186: return handle_PPO_EMA(json);
+            case 187: return handle_PPO_SMA(json);
+            case 188: return handle_PSO(json);
+            case 189: return handle_PSY(json);
+            case 190: return handle_PVI(json);
+            case 191: return handle_PVO(json);
+            case 192: return handle_PVT(json);
+            case 193: return handle_QSTICK(json);
+            case 194: return handle_RMA(json);
+            case 195: return handle_ROC(json);
+            case 196: return handle_ROCP(json);
+            case 197: return handle_ROCR(json);
+            case 198: return handle_ROCR100(json);
+            case 199: return handle_ROGERSSATCHELL(json);
+            case 200: return handle_RSI(json);
+            case 201: return handle_RVI(json);
+            case 202: return handle_RVIR(json);
+            case 203: return handle_RVOL(json);
+            case 204: return handle_SAR(json);
+            case 205: return handle_SAREXT(json);
+            case 206: return handle_SHARPE(json);
+            case 207: return handle_SI(json);
+            case 208: return handle_SIN(json);
+            case 209: return handle_SINH(json);
+            case 210: return handle_SKEW(json);
+            case 211: return handle_SMA(json);
+            case 212: return handle_SMI(json);
+            case 213: return handle_SORTINO(json);
+            case 214: return handle_SQRT(json);
+            case 215: return handle_SQZMOM(json);
+            case 216: return handle_SSF(json);
+            case 217: return handle_STC(json);
+            case 218: return handle_STDDEV(json);
+            case 219: return handle_STOCH(json);
+            case 220: return handle_STOCHF(json);
+            case 221: return handle_STOCHRSI(json);
+            case 222: return handle_SUB(json);
+            case 223: return handle_SUM(json);
+            case 224: return handle_SUPERTREND(json);
+            case 225: return handle_SWAK_2PHP(json);
+            case 226: return handle_SWAK_BP(json);
+            case 227: return handle_SWAK_BUTTER(json);
+            case 228: return handle_SWAK_GAUSS(json);
+            case 229: return handle_SWAK_HP(json);
+            case 230: return handle_T3(json);
+            case 231: return handle_TAN(json);
+            case 232: return handle_TANH(json);
+            case 233: return handle_TEMA(json);
+            case 234: return handle_TRANGE(json);
+            case 235: return handle_TRIMA(json);
+            case 236: return handle_TRIX(json);
+            case 237: return handle_TSF(json);
+            case 238: return handle_TSI(json);
+            case 239: return handle_TYPPRICE(json);
+            case 240: return handle_ULCER(json);
+            case 241: return handle_ULCER_ROLL(json);
+            case 242: return handle_ULTOSC(json);
+            case 243: return handle_VAR(json);
+            case 244: return handle_VHF(json);
+            case 245: return handle_VIDYA(json);
+            case 246: return handle_VORTEX(json);
+            case 247: return handle_VWAP(json);
+            case 248: return handle_VWMA(json);
+            case 249: return handle_WAD(json);
+            case 250: return handle_WAVETREND(json);
+            case 251: return handle_WCLPRICE(json);
+            case 252: return handle_WILLR(json);
+            case 253: return handle_WMA(json);
+            case 254: return handle_ZIGZAG(json);
+            case 255: return handle_ZLEMA(json);
             default: return null;
         }
     }
@@ -263807,6 +268043,266 @@ public class TaCodegenServe {
         return sb.toString();
     }
 
+    static String handle_APO_EMA(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInFastPeriod = jsonInt(json, "optInFastPeriod");
+        int optInSlowPeriod = jsonInt(json, "optInSlowPeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.apoEmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.apoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.apoEmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+            } else {
+                Core.ApoEmaStream _wh = core.apoEmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.apoEma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideApoEma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideApoEma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_APO_SMA(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInFastPeriod = jsonInt(json, "optInFastPeriod");
+        int optInSlowPeriod = jsonInt(json, "optInSlowPeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.apoSmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.apoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.apoSmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+            } else {
+                Core.ApoSmaStream _wh = core.apoSmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.apoSma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideApoSma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideApoSma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
     static String handle_AROON(String json) {
         int startIdx = jsonInt(json, "startIdx");
         int endIdx = jsonInt(json, "endIdx");
@@ -265053,6 +269549,145 @@ public class TaCodegenServe {
         return sb.toString();
     }
 
+    static String handle_BBANDS_SMA(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        double optInNbDevUp = jsonDouble(json, "optInNbDevUp");
+        double optInNbDevDn = jsonDouble(json, "optInNbDevDn");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        double[] outArr1 = new double[_outLen];
+        java.util.Arrays.fill(outArr1, Double.longBitsToDouble(TAIL_F64_BITS));
+        double[] outArr2 = new double[_outLen];
+        java.util.Arrays.fill(outArr2, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.bbandsSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.bbandsSmaOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            } else {
+                Core.BbandsSmaStream _wh = core.bbandsSmaOpenAndFill(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.bbandsSma(startIdx, endIdx, f_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value) + tailDirty(outArr1, outNBElement.value) + tailDirty(outArr2, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+                _h = svHashF64(_h, outArr1, outNBElement.value);
+                _h = svHashF64(_h, outArr2, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideBbandsSma(core, json, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"outReal1\":").append(doubleArrayToJson(outArr1, outNBElement.value));
+        sb.append(",\"outReal2\":").append(doubleArrayToJson(outArr2, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideBbandsSma(core, json, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
     static String handle_BBW(String json) {
         int startIdx = jsonInt(json, "startIdx");
         int endIdx = jsonInt(json, "endIdx");
@@ -265183,6 +269818,137 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideBbw(core, json, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_BBW_SMA(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        double optInNbDevUp = jsonDouble(json, "optInNbDevUp");
+        double optInNbDevDn = jsonDouble(json, "optInNbDevDn");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.bbwSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.bbwSmaOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            } else {
+                Core.BbwSmaStream _wh = core.bbwSmaOpenAndFill(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.bbwSma(startIdx, endIdx, f_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideBbwSma(core, json, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideBbwSma(core, json, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -287656,6 +292422,266 @@ public class TaCodegenServe {
         return sb.toString();
     }
 
+    static String handle_PPO_EMA(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInFastPeriod = jsonInt(json, "optInFastPeriod");
+        int optInSlowPeriod = jsonInt(json, "optInSlowPeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.ppoEmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.ppoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.ppoEmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+            } else {
+                Core.PpoEmaStream _wh = core.ppoEmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.ppoEma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            ridePpoEma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        ridePpoEma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_PPO_SMA(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInFastPeriod = jsonInt(json, "optInFastPeriod");
+        int optInSlowPeriod = jsonInt(json, "optInSlowPeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.ppoSmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.ppoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.ppoSmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+            } else {
+                Core.PpoSmaStream _wh = core.ppoSmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.ppoSma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            ridePpoSma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        ridePpoSma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
     static String handle_PSO(String json) {
         int startIdx = jsonInt(json, "startIdx");
         int endIdx = jsonInt(json, "endIdx");
@@ -299475,6 +304501,365 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_APO_EMA(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInFastPeriod = json.contains("\"optInFastPeriod\"") ? jsonInt(json, "optInFastPeriod") : 12;
+        int optInSlowPeriod = json.contains("\"optInSlowPeriod\"") ? jsonInt(json, "optInSlowPeriod") : 26;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[5] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.apoEma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.apoEmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.apoEmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.ApoEmaStream _fh = c2.apoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.apoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.ApoEmaStream st;
+                try { st = c2.apoEmaOpen(java.util.Arrays.copyOf(fz_c, p), optInFastPeriod, optInSlowPeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.ApoEmaStream sA = c2.apoEmaOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.ApoEmaStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.apoEmaOpen(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.apoEmaOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.ApoEmaStream sD = c2.apoEmaOpen(fz_c, Integer.MIN_VALUE, Integer.MIN_VALUE);
+                Core.ApoEmaStream sE = c2.apoEmaOpen(fz_c, 12, 26);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.apoEma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.ApoEmaStream stA = c2.apoEmaOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
+    static String sv_APO_SMA(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInFastPeriod = json.contains("\"optInFastPeriod\"") ? jsonInt(json, "optInFastPeriod") : 12;
+        int optInSlowPeriod = json.contains("\"optInSlowPeriod\"") ? jsonInt(json, "optInSlowPeriod") : 26;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { OutRange _svr = c2.apoSma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.apoSmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.apoSmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.ApoSmaStream _fh = c2.apoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.apoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.ApoSmaStream st;
+                try { st = c2.apoSmaOpen(java.util.Arrays.copyOf(fz_c, p), optInFastPeriod, optInSlowPeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.ApoSmaStream sA = c2.apoSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.ApoSmaStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.apoSmaOpen(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.apoSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.ApoSmaStream sD = c2.apoSmaOpen(fz_c, Integer.MIN_VALUE, Integer.MIN_VALUE);
+                Core.ApoSmaStream sE = c2.apoSmaOpen(fz_c, 12, 26);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.apoSma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.ApoSmaStream stA = c2.apoSmaOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_AROON(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -301152,6 +306537,237 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_BBANDS_SMA(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 20;
+        double optInNbDevUp = json.contains("\"optInNbDevUp\"") ? jsonDouble(json, "optInNbDevUp") : 2e0;
+        double optInNbDevDn = json.contains("\"optInNbDevDn\"") ? jsonDouble(json, "optInNbDevDn") : 2e0;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        double[] b1 = new double[svN];
+        double[] b2 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { OutRange _svr = c2.bbandsSma(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.bbandsSmaOpen(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashF64(svHash, b1, nb.value);
+            svHash = svHashF64(svHash, b2, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                double[] f1 = new double[svN];
+                java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                double[] f2 = new double[svN];
+                java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                Core.BbandsSmaStream _fh = c2.bbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f1[i], b1[i], zsign)) fillOk = false;
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f2[i], b2[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f1[i] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f2[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.bbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, fz_c, f1, f2); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+                try { c2.bbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f0, f2); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases output */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.BbandsSmaStream st;
+                try { st = c2.bbandsSmaOpen(java.util.Arrays.copyOf(fz_c, p), optInTimePeriod, optInNbDevUp, optInNbDevDn); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                Core.BbandsSmaOut v0 = new Core.BbandsSmaOut(); st.value(v0);
+                if (svXtierNe(v0.realUpperBand, b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                if (svXtierNe(v0.realMiddleBand, b1[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":1,\"where\":\"open\""; }
+                if (svXtierNe(v0.realLowerBand, b2[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":2,\"where\":\"open\""; }
+                Core.BbandsSmaOut pk = new Core.BbandsSmaOut();
+                Core.BbandsSmaOut up = new Core.BbandsSmaOut();
+                Core.BbandsSmaOut vc = new Core.BbandsSmaOut();
+                Core.BbandsSmaOut rp = new Core.BbandsSmaOut();
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    try { st.peek(fz_c[t], pk); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1], rp); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        try { st.peek(fz_c[t], rp); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp.realUpperBand, pk.realUpperBand)) peekRepAll = false;
+                            if (svBne(rp.realMiddleBand, pk.realMiddleBand)) peekRepAll = false;
+                            if (svBne(rp.realLowerBand, pk.realLowerBand)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    st.update(fz_c[t], up);
+                    if (pkTook && svBne(pk.realUpperBand, up.realUpperBand)) peekAll = false;
+                    if (pkTook && svBne(pk.realMiddleBand, up.realMiddleBand)) peekAll = false;
+                    if (pkTook && svBne(pk.realLowerBand, up.realLowerBand)) peekAll = false;
+                    try { st.peek(fz_c[t - 1], pk); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    st.value(vc);
+                    if (svBne(vc.realUpperBand, up.realUpperBand)) allOk = false;
+                    if (svBne(vc.realMiddleBand, up.realMiddleBand)) allOk = false;
+                    if (svBne(vc.realLowerBand, up.realLowerBand)) allOk = false;
+                    if (svXtierNe(up.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.realUpperBand)) + "\""; }
+                    if (svXtierNe(up.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":1,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b1[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.realMiddleBand)) + "\""; }
+                    if (svXtierNe(up.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":2,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b2[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.realLowerBand)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        double[] f1 = new double[svN];
+                        java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                        double[] f2 = new double[svN];
+                        java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                        Core.BbandsSmaStream sA = c2.bbandsSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2);
+                        int mid = (p0 + svN) / 2;
+                        Core.BbandsSmaOut uA = new Core.BbandsSmaOut();
+                        Core.BbandsSmaOut uB = new Core.BbandsSmaOut();
+                        for (int t = p0; t < mid; t++) {
+                            sA.update(fz_c[t], uA);
+                            if (svXtierNe(uA.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svXtierNe(uA.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svXtierNe(uA.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.BbandsSmaStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        double[] fk1 = new double[svN];
+                        double[] fk2 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            sB.update(fz_c[t], uB);
+                            fk0[t] = uB.realUpperBand;
+                            if (svXtierNe(uB.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            fk1[t] = uB.realMiddleBand;
+                            if (svXtierNe(uB.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            fk2[t] = uB.realLowerBand;
+                            if (svXtierNe(uB.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            sA.update(fz_c[t], uA);
+                            if (svBne(uA.realUpperBand, fk0[t]) || svXtierNe(uA.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svBne(uA.realMiddleBand, fk1[t]) || svXtierNe(uA.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svBne(uA.realLowerBand, fk2[t]) || svXtierNe(uA.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.bbandsSmaOpen(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, optInNbDevUp, optInNbDevDn); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    double[] f1 = new double[svN];
+                    java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                    double[] f2 = new double[svN];
+                    java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                    try { c2.bbandsSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.BbandsSmaStream sD = c2.bbandsSmaOpen(fz_c, Integer.MIN_VALUE, optInNbDevUp, optInNbDevDn);
+                Core.BbandsSmaStream sE = c2.bbandsSmaOpen(fz_c, 20, optInNbDevUp, optInNbDevDn);
+                Core.BbandsSmaOut vD = new Core.BbandsSmaOut(); sD.value(vD);
+                Core.BbandsSmaOut vE = new Core.BbandsSmaOut(); sE.value(vE);
+                if (svBne(vD.realUpperBand, vE.realUpperBand)) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+                if (svBne(vD.realMiddleBand, vE.realMiddleBand)) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+                if (svBne(vD.realLowerBand, vE.realLowerBand)) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.bbandsSma(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.BbandsSmaStream stA = c2.bbandsSmaOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_BBW(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -301336,6 +306952,186 @@ public class TaCodegenServe {
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
                             Core.BbwStream stA = c2.bbwOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
+    static String sv_BBW_SMA(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 20;
+        double optInNbDevUp = json.contains("\"optInNbDevUp\"") ? jsonDouble(json, "optInNbDevUp") : 2e0;
+        double optInNbDevDn = json.contains("\"optInNbDevDn\"") ? jsonDouble(json, "optInNbDevDn") : 2e0;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { OutRange _svr = c2.bbwSma(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.bbwSmaOpen(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.BbwSmaStream _fh = c2.bbwSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.bbwSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.BbwSmaStream st;
+                try { st = c2.bbwSmaOpen(java.util.Arrays.copyOf(fz_c, p), optInTimePeriod, optInNbDevUp, optInNbDevDn); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.BbwSmaStream sA = c2.bbwSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, optInNbDevUp, optInNbDevDn, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.BbwSmaStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.bbwSmaOpen(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, optInNbDevUp, optInNbDevDn); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.bbwSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, optInNbDevUp, optInNbDevDn, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.BbwSmaStream sD = c2.bbwSmaOpen(fz_c, Integer.MIN_VALUE, optInNbDevUp, optInNbDevDn);
+                Core.BbwSmaStream sE = c2.bbwSmaOpen(fz_c, 20, optInNbDevUp, optInNbDevDn);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.bbwSma(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.BbwSmaStream stA = c2.bbwSmaOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod, optInNbDevUp, optInNbDevDn);
                             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
                             if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
                         } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
@@ -330191,6 +335987,365 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_PPO_EMA(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInFastPeriod = json.contains("\"optInFastPeriod\"") ? jsonInt(json, "optInFastPeriod") : 12;
+        int optInSlowPeriod = json.contains("\"optInSlowPeriod\"") ? jsonInt(json, "optInSlowPeriod") : 26;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            c2.unstablePeriod[5] = svK;
+            RetCode rc;
+            try { OutRange _svr = c2.ppoEma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.ppoEmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.ppoEmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.PpoEmaStream _fh = c2.ppoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.ppoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.PpoEmaStream st;
+                try { st = c2.ppoEmaOpen(java.util.Arrays.copyOf(fz_c, p), optInFastPeriod, optInSlowPeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.PpoEmaStream sA = c2.ppoEmaOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.PpoEmaStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.ppoEmaOpen(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.ppoEmaOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.PpoEmaStream sD = c2.ppoEmaOpen(fz_c, Integer.MIN_VALUE, Integer.MIN_VALUE);
+                Core.PpoEmaStream sE = c2.ppoEmaOpen(fz_c, 12, 26);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.ppoEma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.PpoEmaStream stA = c2.ppoEmaOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
+    static String sv_PPO_SMA(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInFastPeriod = json.contains("\"optInFastPeriod\"") ? jsonInt(json, "optInFastPeriod") : 12;
+        int optInSlowPeriod = json.contains("\"optInSlowPeriod\"") ? jsonInt(json, "optInSlowPeriod") : 26;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { OutRange _svr = c2.ppoSma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.ppoSmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.ppoSmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.PpoSmaStream _fh = c2.ppoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.ppoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.PpoSmaStream st;
+                try { st = c2.ppoSmaOpen(java.util.Arrays.copyOf(fz_c, p), optInFastPeriod, optInSlowPeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.PpoSmaStream sA = c2.ppoSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.PpoSmaStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.ppoSmaOpen(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.ppoSmaOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.PpoSmaStream sD = c2.ppoSmaOpen(fz_c, Integer.MIN_VALUE, Integer.MIN_VALUE);
+                Core.PpoSmaStream sE = c2.ppoSmaOpen(fz_c, 12, 26);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.ppoSma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.PpoSmaStream stA = c2.ppoSmaOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_PSO(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -342656,6 +348811,8 @@ public class TaCodegenServe {
         case "TA_ALMA": return sv_ALMA(json);
         case "TA_AO": return sv_AO(json);
         case "TA_APO": return sv_APO(json);
+        case "TA_APO_EMA": return sv_APO_EMA(json);
+        case "TA_APO_SMA": return sv_APO_SMA(json);
         case "TA_AROON": return sv_AROON(json);
         case "TA_AROONOSC": return sv_AROONOSC(json);
         case "TA_ASI": return sv_ASI(json);
@@ -342665,7 +348822,9 @@ public class TaCodegenServe {
         case "TA_AVGDEV": return sv_AVGDEV(json);
         case "TA_AVGPRICE": return sv_AVGPRICE(json);
         case "TA_BBANDS": return sv_BBANDS(json);
+        case "TA_BBANDS_SMA": return sv_BBANDS_SMA(json);
         case "TA_BBW": return sv_BBW(json);
+        case "TA_BBW_SMA": return sv_BBW_SMA(json);
         case "TA_BETA": return sv_BETA(json);
         case "TA_BOP": return sv_BOP(json);
         case "TA_CCI": return sv_CCI(json);
@@ -342825,6 +348984,8 @@ public class TaCodegenServe {
         case "TA_PLUS_DI": return sv_PLUS_DI(json);
         case "TA_PLUS_DM": return sv_PLUS_DM(json);
         case "TA_PPO": return sv_PPO(json);
+        case "TA_PPO_EMA": return sv_PPO_EMA(json);
+        case "TA_PPO_SMA": return sv_PPO_SMA(json);
         case "TA_PSO": return sv_PSO(json);
         case "TA_PSY": return sv_PSY(json);
         case "TA_PVI": return sv_PVI(json);
@@ -344309,6 +350470,202 @@ public class TaCodegenServe {
         }
     }
 
+    static void rideApoEma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyApoEma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyApoEma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r) {
+        try { r.lb = core.apoEmaLookback(optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_APO_EMA");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInFastPeriod);
+        hash = rideMix(hash, optInSlowPeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.apoEma(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.apoEmaOpen(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.apoEmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.ApoEmaStream st = core.apoEmaOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInFastPeriod, optInSlowPeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.ApoEmaStream st2 = core.apoEmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideApoSma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyApoSma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyApoSma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r) {
+        try { r.lb = core.apoSmaLookback(optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_APO_SMA");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInFastPeriod);
+        hash = rideMix(hash, optInSlowPeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.apoSma(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.apoSmaOpen(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.apoSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.ApoSmaStream st = core.apoSmaOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInFastPeriod, optInSlowPeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.ApoSmaStream st2 = core.apoSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
     static void rideAroon(Core core, String json, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, StringBuilder sb) {
         if (!rideGate(json)) return;
         RideResult r = new RideResult();
@@ -345218,6 +351575,116 @@ public class TaCodegenServe {
         }
     }
 
+    static void rideBbandsSma(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyBbandsSma(core, json, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyBbandsSma(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, RideResult r) {
+        try { r.lb = core.bbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_BBANDS_SMA");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMix(hash, Double.doubleToRawLongBits(optInNbDevUp));
+        hash = rideMix(hash, Double.doubleToRawLongBits(optInNbDevDn));
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        double[] rb1 = new double[m];
+        double[] rb2 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.bbandsSma(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, rb0, rb1, rb2); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.bbandsSmaOpen(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try { core.bbandsSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0, fb1, fb2); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.BbandsSmaStream st = core.bbandsSmaOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            Core.BbandsSmaOut uo = new Core.BbandsSmaOut(); st.value(uo);
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uo.realUpperBand, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uo.realUpperBand); }
+            if (cmp && svXtierNe(rb1[lb - beg], uo.realMiddleBand, r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[lb - beg]); r.stream = Double.doubleToRawLongBits(uo.realMiddleBand); }
+            if (cmp && svXtierNe(rb2[lb - beg], uo.realLowerBand, r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[lb - beg]); r.stream = Double.doubleToRawLongBits(uo.realLowerBand); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                st.update(inReal[t], uo);
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uo.realUpperBand, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uo.realUpperBand); }
+                if (cmp && svXtierNe(rb1[t - beg], uo.realMiddleBand, r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[t - beg]); r.stream = Double.doubleToRawLongBits(uo.realMiddleBand); }
+                if (cmp && svXtierNe(rb2[t - beg], uo.realLowerBand, r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[t - beg]); r.stream = Double.doubleToRawLongBits(uo.realLowerBand); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try {
+                Core.BbandsSmaStream st2 = core.bbandsSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0, fb1, fb2);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp && svXtierNe(rb1[k], fb1[k], r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[k]); r.stream = Double.doubleToRawLongBits(fb1[k]); }
+                        if (cmp && svXtierNe(rb2[k], fb2[k], r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[k]); r.stream = Double.doubleToRawLongBits(fb2[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
     static void rideBbw(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, StringBuilder sb) {
         if (!rideGate(json)) return;
         RideResult r = new RideResult();
@@ -345300,6 +351767,105 @@ public class TaCodegenServe {
             double[] fb0 = new double[m];
             try {
                 Core.BbwStream st2 = core.bbwOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideBbwSma(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyBbwSma(core, json, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyBbwSma(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, RideResult r) {
+        try { r.lb = core.bbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_BBW_SMA");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMix(hash, Double.doubleToRawLongBits(optInNbDevUp));
+        hash = rideMix(hash, Double.doubleToRawLongBits(optInNbDevDn));
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.bbwSma(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.bbwSmaOpen(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.bbwSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.BbwSmaStream st = core.bbwSmaOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.BbwSmaStream st2 = core.bbwSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0);
                 if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
                 if (r.ok) {
                     for (int k = 0; k < nb; k++) {
@@ -361423,6 +367989,202 @@ public class TaCodegenServe {
             double[] fb0 = new double[m];
             try {
                 Core.PpoStream st2 = core.ppoOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, optInMAType, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void ridePpoEma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyPpoEma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyPpoEma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r) {
+        try { r.lb = core.ppoEmaLookback(optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_PPO_EMA");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInFastPeriod);
+        hash = rideMix(hash, optInSlowPeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.ppoEma(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.ppoEmaOpen(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.ppoEmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.PpoEmaStream st = core.ppoEmaOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInFastPeriod, optInSlowPeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.PpoEmaStream st2 = core.ppoEmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void ridePpoSma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyPpoSma(core, json, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyPpoSma(Core core, String json, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r) {
+        try { r.lb = core.ppoSmaLookback(optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_PPO_SMA");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInFastPeriod);
+        hash = rideMix(hash, optInSlowPeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.ppoSma(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.ppoSmaOpen(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.ppoSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.PpoSmaStream st = core.ppoSmaOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInFastPeriod, optInSlowPeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.PpoSmaStream st2 = core.ppoSmaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInFastPeriod, optInSlowPeriod, fb0);
                 if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
                 if (r.ok) {
                     for (int k = 0; k < nb; k++) {

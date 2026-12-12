@@ -212,6 +212,63 @@ fn out_c_type(func: &FuncDef, name: &str) -> &'static str {
     if is_int { "int" } else { "double" }
 }
 
+fn emit_fast_path_mode_check(o: &mut String, paths: &[streaming::FastPath]) {
+    if !paths.is_empty() {
+        let _ = writeln!(o, "   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;");
+    }
+}
+
+fn emit_fast_path_step(o: &mut String, func: &FuncDef, paths: &[streaming::FastPath], peek: bool) {
+    if paths.is_empty() {
+        return;
+    }
+    let inputs = streaming::input_array_names(func);
+    let outputs: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
+    let args = inputs.iter().chain(outputs.iter()).cloned().collect::<Vec<_>>().join(", ");
+    let op = if peek { "Peek" } else { "Update" };
+    let const_ = if peek { "const " } else { "" };
+    let _ = writeln!(o, "   switch( stream->fastPathArm )\n   {{");
+    for (i, path) in paths.iter().enumerate() {
+        let pre = callee_prefix(&path.callee);
+        let _ = writeln!(o, "   case {}:\n   {{", i + 1);
+        let _ = writeln!(o, "      TA_RetCode rc = {pre}_{op}( ({const_}{pre}_Stream *)stream->fastPathSub, {args} );");
+        let _ = writeln!(o, "      if( rc != TA_SUCCESS ) return rc;");
+        if !peek {
+            emit_cur_retain(o, "      ", "stream", func);
+            emit_range_head_advance(o, "      ", "stream");
+        }
+        let _ = writeln!(o, "      return TA_SUCCESS;\n   }}");
+    }
+    let _ = writeln!(o, "   default: break;\n   }}");
+}
+
+fn emit_fast_path_bulk(
+    o: &mut String,
+    paths: &[streaming::FastPath],
+    inputs: &[String],
+    outputs: &[String],
+) {
+    if paths.is_empty() {
+        return;
+    }
+    let args = inputs.iter().cloned()
+        .chain(["nbBars".to_string()])
+        .chain(outputs.iter().cloned())
+        .collect::<Vec<_>>().join(", ");
+    let _ = writeln!(o, "   switch( stream->fastPathArm )\n   {{");
+    for (i, path) in paths.iter().enumerate() {
+        let pre = callee_prefix(&path.callee);
+        let _ = writeln!(o, "   case {}:\n   {{", i + 1);
+        let _ = writeln!(o, "      TA_RetCode rc = {pre}_UpdateManyInternal( ({pre}_Stream *)stream->fastPathSub, {args} );");
+        let _ = writeln!(o, "      if( rc != TA_SUCCESS ) return rc;");
+        for output in outputs {
+            let _ = writeln!(o, "      stream->cur_{output} = {output}[nbBars - 1];");
+        }
+        let _ = writeln!(o, "      stream->outRangeCount += nbBars;\n      return TA_SUCCESS;\n   }}");
+    }
+    let _ = writeln!(o, "   default: break;\n   }}");
+}
+
 /// The per-output out-pointer piece: `double *outReal, int *outInteger, ...`.
 fn out_params_sig(func: &FuncDef) -> String {
     func.outputs
@@ -860,15 +917,32 @@ fn emit_clone(
     o: &mut String,
     func: &FuncDef,
     plan: &StreamPlan,
+    fast_paths: &[streaming::FastPath],
     enums: &HashMap<String, EnumDef>,
 ) {
     let n = uname(func);
-    let (disown, dup) = clone_owned_lines(plan, &n, enums);
+    let (mut disown, mut dup) = clone_owned_lines(plan, &n, enums);
+    if !fast_paths.is_empty() {
+        disown.push("   sp->fastPathSub = NULL;".to_string());
+        let mut lines = String::new();
+        let _ = writeln!(lines, "   switch( stream->fastPathArm )\n   {{");
+        for (i, path) in fast_paths.iter().enumerate() {
+            let pre = callee_prefix(&path.callee);
+            let _ = writeln!(lines, "   case {}:\n   {{", i + 1);
+            let _ = writeln!(lines, "      {pre}_Stream *sub = NULL;");
+            let _ = writeln!(lines, "      TA_RetCode rc = {pre}_Clone( (const {pre}_Stream *)stream->fastPathSub, &sub );");
+            let _ = writeln!(lines, "      sp->fastPathSub = sub;");
+            let _ = writeln!(lines, "      if( rc != TA_SUCCESS ) {{ TA_{n}_Close( sp ); return rc; }}\n      break;\n   }}");
+        }
+        let _ = writeln!(lines, "   default: break;\n   }}");
+        dup.push(lines);
+    }
     let _ = writeln!(o, "{}\n{{", clone_signature(func));
     let _ = writeln!(o, "   struct TA_{n}_Stream *sp;\n");
     let _ = writeln!(o, "   if( !clone ) return TA_BAD_PARAM;");
     let _ = writeln!(o, "   *clone = NULL;");
     let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
+    emit_fast_path_mode_check(o, fast_paths);
     let _ = writeln!(o, "   sp = (struct TA_{n}_Stream *)TA_Malloc( sizeof(*sp) );");
     let _ = writeln!(o, "   if( !sp ) return TA_ALLOC_ERR;");
     let _ = writeln!(o, "   *sp = *stream;");
@@ -1023,7 +1097,7 @@ fn period_bank_clone_lines(
 /// Total on a live handle: an Open that returned `TA_SUCCESS` produced at least
 /// one value and seeded these fields, so there is no "before the first update"
 /// answer to invent.
-fn emit_value(o: &mut String, func: &FuncDef) {
+fn emit_value(o: &mut String, func: &FuncDef, fast_paths: &[streaming::FastPath]) {
     let _ = writeln!(o, "{}\n{{", value_signature(func));
     let mut guard = String::from("   if( !stream");
     for out in &func.outputs {
@@ -1031,6 +1105,7 @@ fn emit_value(o: &mut String, func: &FuncDef) {
     }
     guard.push_str(" ) return TA_BAD_PARAM;");
     let _ = writeln!(o, "{guard}");
+    emit_fast_path_mode_check(o, fast_paths);
     for out in &func.outputs {
         let _ = writeln!(o, "   *{0} = stream->cur_{0};", out.name);
     }
@@ -1055,12 +1130,13 @@ pub fn advance_signature(func: &FuncDef) -> String {
 
 /// `TA_<N>_OutRange`: the range head, read out by name inside the translation
 /// unit that defines the struct.
-fn emit_out_range(o: &mut String, func: &FuncDef) {
+fn emit_out_range(o: &mut String, func: &FuncDef, fast_paths: &[streaming::FastPath]) {
     let _ = writeln!(o, "{}\n{{", out_range_signature(func));
     let _ = writeln!(
         o,
         "   if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;"
     );
+    emit_fast_path_mode_check(o, fast_paths);
     let _ = writeln!(o, "   *outBegIdx = stream->outRangeBegIdx;");
     let _ = writeln!(o, "   *outNBElement = stream->outRangeCount;");
     let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
@@ -1069,10 +1145,19 @@ fn emit_out_range(o: &mut String, func: &FuncDef) {
 /// `TA_<N>_Advance`: count a bar the caller declined to feed. Shares `Update`'s
 /// producer for the increment, so the two ways a handle counts a bar cannot
 /// drift apart at the ceiling.
-fn emit_advance(o: &mut String, func: &FuncDef) {
+fn emit_advance(o: &mut String, func: &FuncDef, fast_paths: &[streaming::FastPath]) {
     let _ = writeln!(o, "{}\n{{", advance_signature(func));
     let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
+    emit_fast_path_mode_check(o, fast_paths);
     o.push_str(step_index_guard());
+    if !fast_paths.is_empty() {
+        let _ = writeln!(o, "   switch( stream->fastPathArm )\n   {{");
+        for (i, path) in fast_paths.iter().enumerate() {
+            let pre = callee_prefix(&path.callee);
+            let _ = writeln!(o, "   case {}: {{ TA_RetCode rc = {pre}_Advance( ({pre}_Stream *)stream->fastPathSub ); if( rc != TA_SUCCESS ) return rc; break; }}", i + 1);
+        }
+        let _ = writeln!(o, "   default: break;\n   }}");
+    }
     emit_range_head_advance(o, "   ", "stream");
     let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
 }
@@ -1241,6 +1326,11 @@ pub fn generate(
 
     let counter = Cell::new(0usize);
     let mut o = String::new();
+    let fast_paths = if matches!(&plan, StreamPlan::Composed(_)) {
+        streaming::delegated_fast_paths(func, registry)
+    } else {
+        Vec::new()
+    };
 
     let _ = writeln!(o, "/**** Streaming API *****/\n");
     if let Some(m) = func.alt_marker(crate::ir::Tier::Stream, crate::ir::Lang::C) {
@@ -1253,7 +1343,7 @@ pub fn generate(
             emit_release(&mut o, func, model);
             emit_step(&mut o, func, model, enums, registry, helpers, &counter);
             emit_open_core_body(&mut o, func, model, model.body, enums, registry, helpers, &counter);
-            emit_update(&mut o, func, false);
+            emit_update(&mut o, func, false, &[]);
             emit_peek_loop(&mut o, func, model, enums, registry, helpers, &counter);
             emit_close(&mut o, func, model);
             if registry.in_tape_set(&func.name.to_lowercase()) {
@@ -1264,7 +1354,7 @@ pub fn generate(
             emit_dispatch(&mut o, func, dp, enums, registry, helpers, &counter);
         }
         StreamPlan::Composed(cp) => {
-            emit_composed(&mut o, func, cp, enums, registry, helpers, &counter);
+            emit_composed(&mut o, func, cp, &fast_paths, enums, registry, helpers, &counter);
         }
         StreamPlan::DualMode(dmp) => {
             emit_dual_mode(&mut o, func, dmp, enums, registry, helpers, &counter);
@@ -1280,14 +1370,14 @@ pub fn generate(
     // Tier-independent: every tier retains into the same `cur_` fields and
     // leads its struct with the same range head, so one call here covers all
     // five and a new tier gets them without being asked.
-    emit_update_many(&mut o, func, &plan, enums, registry, helpers, &counter);
-    emit_value(&mut o, func);
-    emit_out_range(&mut o, func);
-    emit_advance(&mut o, func);
+    emit_update_many(&mut o, func, &plan, &fast_paths, enums, registry, helpers, &counter);
+    emit_value(&mut o, func, &fast_paths);
+    emit_out_range(&mut o, func, &fast_paths);
+    emit_advance(&mut o, func, &fast_paths);
     // Tier-DEPENDENT: what a handle owns differs per tier, so `emit_clone` takes
     // the plan. It is still emitted here rather than per arm so that a tier
     // cannot be added without one.
-    emit_clone(&mut o, func, &plan, enums);
+    emit_clone(&mut o, func, &plan, &fast_paths, enums);
     mark_fma_multiversion(&mut o, func);
     split_open_body(&mut o, func);
 
@@ -1298,6 +1388,7 @@ fn emit_update_many(
     o: &mut String,
     func: &FuncDef,
     plan: &StreamPlan<'_>,
+    fast_paths: &[streaming::FastPath],
     enums: &HashMap<String, EnumDef>,
     registry: &Registry,
     helpers: &HelperRegistry,
@@ -1315,6 +1406,7 @@ fn emit_update_many(
     let _ = writeln!(o, "\n{}\n{{", update_many_signature(func));
     let _ = writeln!(o, "   int i;\n");
     let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
+    emit_fast_path_mode_check(o, fast_paths);
     let _ = writeln!(o, "   if( nbBars < 0 ) return TA_BAD_PARAM;");
     for input in &inputs {
         let _ = writeln!(o, "   if( nbBars > 0 && !{input} ) return TA_BAD_PARAM;");
@@ -1346,12 +1438,12 @@ fn emit_update_many(
     let _ = writeln!(o, "   return TA_{n}_UpdateManyInternal( stream, {args} );\n}}\n");
     if let StreamPlan::Composed(cp) = plan {
         if bulk_composed {
-            emit_composed_update_many_internal(o, func, cp, &inputs, &outputs);
+            emit_composed_update_many_internal(o, func, cp, fast_paths, &inputs, &outputs);
             return;
         }
     }
     if matches!(plan, StreamPlan::Loop(_) | StreamPlan::DualMode(_) | StreamPlan::Composed(_)) {
-        emit_local_update_many(o, func, plan, &inputs, &outputs, enums, registry, helpers, counter);
+        emit_local_update_many(o, func, plan, fast_paths, &inputs, &outputs, enums, registry, helpers, counter);
         return;
     }
     if let StreamPlan::PeriodBank(pbp) = plan {
@@ -1412,6 +1504,7 @@ fn emit_local_update_many(
     o: &mut String,
     func: &FuncDef,
     plan: &StreamPlan,
+    fast_paths: &[streaming::FastPath],
     inputs: &[String],
     outputs: &[String],
     enums: &HashMap<String, EnumDef>,
@@ -1487,7 +1580,9 @@ fn emit_local_update_many(
         let _ = writeln!(o, "   {} *bulk_output_{output} = {output};", out_c_type(func, output));
     }
     let _ = writeln!(o, "   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;");
+    emit_fast_path_mode_check(o, fast_paths);
     let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
+    emit_fast_path_bulk(o, fast_paths, inputs, outputs);
     for field in &used {
         let _ = writeln!(o, "   bulk_state_{field} = sp->{field};");
     }
@@ -1571,6 +1666,7 @@ fn emit_composed_update_many_internal(
     o: &mut String,
     func: &FuncDef,
     cp: &streaming::ComposedPlan,
+    fast_paths: &[streaming::FastPath],
     inputs: &[String],
     outputs: &[String],
 ) {
@@ -1585,7 +1681,9 @@ fn emit_composed_update_many_internal(
         let _ = writeln!(o, "   double smallScratch[16 * {count}];");
     }
     let _ = writeln!(o, "   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;");
+    emit_fast_path_mode_check(o, fast_paths);
     let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
+    emit_fast_path_bulk(o, fast_paths, inputs, outputs);
     if reuse_output {
         let _ = writeln!(o, "   scratch = {};", outputs[0]);
     } else {
@@ -1897,7 +1995,8 @@ pub fn state_struct_text(func: &FuncDef, lookup: &dyn streaming::CalleeLookup) -
         StreamPlan::Loop(model) => emit_state_struct(&mut o, func, model),
         StreamPlan::Dispatch(dp) => emit_dispatch_struct(&mut o, func, dp),
         StreamPlan::Composed(cp) => {
-            let extra = composed_extra_fields(cp);
+            let fast_paths = streaming::delegated_fast_paths(func, lookup);
+            let extra = composed_extra_fields(cp, &fast_paths);
             match &cp.producer {
                 Some(model) => emit_state_struct_ex(&mut o, func, model, extra),
                 None => emit_composed_struct_noproducer(&mut o, func, extra),
@@ -2154,10 +2253,18 @@ fn emit_composed_frame_body(
 
 /// Composed Close: release the sub handles, then the producer buffers + handle
 /// (a loopless pipeline has no producer buffers, so a plain free suffices).
-fn emit_composed_close(o: &mut String, func: &FuncDef, cp: &streaming::ComposedPlan) {
+fn emit_composed_close(o: &mut String, func: &FuncDef, cp: &streaming::ComposedPlan, fast_paths: &[streaming::FastPath]) {
     let n = uname(func);
     let _ = writeln!(o, "{}\n{{", close_signature(func));
     let _ = writeln!(o, "   if( !stream ) return TA_SUCCESS;");
+    if !fast_paths.is_empty() {
+        let _ = writeln!(o, "   switch( stream->fastPathArm )\n   {{");
+        for (i, path) in fast_paths.iter().enumerate() {
+            let pre = callee_prefix(&path.callee);
+            let _ = writeln!(o, "   case {}: {pre}_Close( ({pre}_Stream *)stream->fastPathSub ); break;", i + 1);
+        }
+        let _ = writeln!(o, "   default: break;\n   }}");
+    }
     for (i, sub) in cp.subs.iter().enumerate() {
         let _ = writeln!(o, "   {}_Close( stream->sub{i} );", callee_prefix(&sub.callee));
     }
@@ -2177,6 +2284,7 @@ fn emit_composed(
     o: &mut String,
     func: &FuncDef,
     cp: &streaming::ComposedPlan,
+    fast_paths: &[streaming::FastPath],
     enums: &HashMap<String, EnumDef>,
     registry: &Registry,
     helpers: &HelperRegistry,
@@ -2187,7 +2295,7 @@ fn emit_composed(
     let cleanup = composed_cleanup(cp, &outputs);
 
     // --- state struct: producer fields (if any) + peek mode + sub handles ---
-    let extra = composed_extra_fields(cp);
+    let extra = composed_extra_fields(cp, fast_paths);
     match &cp.producer {
         Some(model) => {
             emit_state_struct_ex(o, func, model, extra);
@@ -2218,14 +2326,14 @@ fn emit_composed(
     }
 
     // --- Open ------------------------------------------------------------------
-    emit_composed_open(o, func, cp, &outputs, &cleanup, enums, registry, helpers, counter);
+    emit_composed_open(o, func, cp, fast_paths, &outputs, &cleanup, enums, registry, helpers, counter);
     emit_open_internal_wrapper(o, func, false);
     emit_open_wrapper(o, func);
     emit_open_and_fill_wrapper(o, func);
     emit_open_and_fill_internal_wrapper(o, func);
 
     // --- Update / Peek / Close ---------------------------------------------------
-    emit_update(o, func, true);
+    emit_update(o, func, true, fast_paths);
     // Peek: the frame keeps every buffer behind the sub-handle pointers
     // read-only, and routes each sub-call to the callee's own `Peek`.
     {
@@ -2234,16 +2342,21 @@ fn emit_composed(
             &mut decls, &mut body, func, cp, &outputs, enums, registry, helpers, counter,
             StepFrame::Peek, false,
         );
-        emit_peek(o, func, &decls, &body, true);
+        emit_peek(o, func, &decls, &body, true, fast_paths);
     }
-    emit_composed_close(o, func, cp);
+    emit_composed_close(o, func, cp, fast_paths);
 }
 
 /// The trailing struct fields every composed tier carries after the producer's
 /// own: one typed handle per sub-stream, then the delay lines.
-fn composed_extra_fields(cp: &streaming::ComposedPlan) -> Vec<StructLine> {
+fn composed_extra_fields(cp: &streaming::ComposedPlan, fast_paths: &[streaming::FastPath]) -> Vec<StructLine> {
     use streaming::{lag_line_field, LineField};
     let mut extra = Vec::new();
+    if !fast_paths.is_empty() {
+        extra.push(StructLine::typed(&VarType::Integer, "fastPathMode", false));
+        extra.push(StructLine::typed(&VarType::Integer, "fastPathArm", false));
+        extra.push(StructLine::other("void *", "fastPathSub"));
+    }
     for (i, sub) in cp.subs.iter().enumerate() {
         extra.push(StructLine::other(&format!("{}_Stream *", callee_prefix(&sub.callee)), &format!("sub{i}")));
     }
@@ -2394,6 +2507,7 @@ fn emit_composed_open(
     o: &mut String,
     func: &FuncDef,
     cp: &streaming::ComposedPlan,
+    fast_paths: &[streaming::FastPath],
     outputs: &[String],
     cleanup: &str,
     enums: &HashMap<String, EnumDef>,
@@ -2403,9 +2517,9 @@ fn emit_composed_open(
 ) {
     let mut body = String::new();
     emit_composed_open_body(
-        &mut body, func, cp, outputs, cleanup, enums, registry, helpers, counter,
+        &mut body, func, cp, fast_paths, outputs, cleanup, enums, registry, helpers, counter,
     );
-    emit_composed_open_head(o, func, cp, outputs, enums, &body);
+    emit_composed_open_head(o, func, cp, fast_paths, outputs, enums, registry, helpers, counter, &body);
     o.push_str(&body);
 }
 
@@ -2437,8 +2551,12 @@ fn emit_composed_open_head(
     o: &mut String,
     func: &FuncDef,
     cp: &streaming::ComposedPlan,
+    fast_paths: &[streaming::FastPath],
     outputs: &[String],
     enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
     body: &str,
 ) {
     let n = uname(func);
@@ -2459,6 +2577,9 @@ fn emit_composed_open_head(
     let _ = writeln!(o, "{}\n{{", open_core_signature(func));
     let _ = writeln!(o, "   struct TA_{n}_Stream *sp;");
     let _ = writeln!(o, "   int endIdx;");
+    if !fast_paths.is_empty() {
+        let _ = writeln!(o, "   int fastPathMode;");
+    }
     for (ty, name, _) in &scaffold {
         let _ = writeln!(o, "   {ty} {name};");
     }
@@ -2474,10 +2595,45 @@ fn emit_composed_open_head(
     }
 
     emit_open_validation(o, func, enums);
+    // Keep the specialization in the body frame when OpenImpl is split.
+    let _ = writeln!(o, "\n   endIdx = historyLen - 1;");
+    if !fast_paths.is_empty() {
+        let _ = writeln!(o, "   fastPathMode = TA_FastPathMode();");
+        let _ = writeln!(o, "   if( fastPathMode < 0 ) return TA_BAD_PARAM;");
+    }
+    let inputs = streaming::input_array_names(func);
+    for (i, path) in fast_paths.iter().enumerate() {
+        let pre = callee_prefix(&path.callee);
+        let condition = render_expression(&path.condition, registry, helpers, counter);
+        let mut args = inputs.clone();
+        args.push("startIdx".to_string());
+        args.push("historyLen".to_string());
+        args.extend(path.opt_args.iter().map(|arg| render_expression(arg, registry, helpers, counter)));
+        let common = args.join(", ");
+        let output_args = outputs.join(", ");
+        let _ = writeln!(o, "   if( fastPathMode && ({condition}) )\n   {{");
+        let _ = writeln!(o, "      {pre}_Stream *sub = NULL;\n      TA_RetCode rc;");
+        let _ = writeln!(o, "      if( outStride )");
+        let _ = writeln!(o, "         rc = {pre}_OpenAndFillInternal( &sub, {common}, outBegIdx, outNBElement, {output_args} );");
+        let _ = writeln!(o, "      else");
+        let _ = writeln!(o, "      {{");
+        let _ = writeln!(o, "         rc = {pre}_OpenInternal( &sub, {common}, {output_args} );");
+        let _ = writeln!(o, "         if( rc == TA_SUCCESS ) rc = {pre}_OutRange( sub, outBegIdx, outNBElement );");
+        let _ = writeln!(o, "      }}");
+        let _ = writeln!(o, "      if( rc != TA_SUCCESS ) {{ {pre}_Close( sub ); return rc; }}");
+        let _ = writeln!(o, "      sp = (struct TA_{n}_Stream *)TA_Malloc( sizeof(*sp) );");
+        let _ = writeln!(o, "      if( !sp ) {{ {pre}_Close( sub ); return TA_ALLOC_ERR; }}");
+        let _ = writeln!(o, "      memset( sp, 0, sizeof(*sp) );");
+        let _ = writeln!(o, "      sp->fastPathMode = fastPathMode;");
+        let _ = writeln!(o, "      sp->fastPathArm = {};", i + 1);
+        let _ = writeln!(o, "      sp->fastPathSub = sub;");
+        emit_range_head_capture(o, "      ");
+        emit_cur_capture(o, "      ", func, true);
+        let _ = writeln!(o, "      *stream = sp;\n      return TA_SUCCESS;\n   }}");
+    }
 
     // startIdx arrives as a parameter: 0 for both public entry points, the
     // caller's own startIdx when a composed function opens this as a sub-stream.
-    let _ = writeln!(o, "\n   endIdx = historyLen - 1;");
     for (_, name, init) in &scaffold {
         let _ = writeln!(o, "   {name} = {init};");
     }
@@ -2533,6 +2689,7 @@ fn emit_composed_open_body(
     o: &mut String,
     func: &FuncDef,
     cp: &streaming::ComposedPlan,
+    fast_paths: &[streaming::FastPath],
     outputs: &[String],
     cleanup: &str,
     enums: &HashMap<String, EnumDef>,
@@ -2657,6 +2814,9 @@ fn emit_composed_open_body(
         } else {
             let _ = writeln!(o, "      TA_Free( sc_{out} );");
         }
+    }
+    if !fast_paths.is_empty() {
+        let _ = writeln!(o, "      sp->fastPathMode = fastPathMode;");
     }
     emit_range_head_capture(o, "      ");
     emit_cur_capture(o, "      ", func, true);
@@ -3993,11 +4153,11 @@ fn emit_dual_mode(
 
     // --- Update / Peek / Close (mode-fixed handle; Close releases the union of
     // both modes' buffers) ---------------------------------------------------
-    emit_update(o, func, false);
+    emit_update(o, func, false, &[]);
     {
         let mut body = String::new();
         emit_dual_frame_body(&mut body, func, dmp, enums, registry, helpers, counter, StepFrame::Peek, None);
-        emit_peek(o, func, "", &body, false);
+        emit_peek(o, func, "", &body, false, &[]);
     }
     emit_close_from(o, func, ma.needs_release() || mb.needs_release());
 }
@@ -6608,7 +6768,7 @@ fn build_open_body_from(model: &StreamModel, body: &[Statement]) -> Vec<Statemen
     streaming::rewrite_stmts(&body, &fe, &fs)
 }
 
-fn emit_update(o: &mut String, func: &FuncDef, step_ret: bool) {
+fn emit_update(o: &mut String, func: &FuncDef, step_ret: bool, fast_paths: &[streaming::FastPath]) {
     let n = uname(func);
     let bars: Vec<String> = streaming::input_array_names(func);
     let outs: Vec<String> = func.outputs.iter().map(|x| x.name.clone()).collect();
@@ -6617,6 +6777,8 @@ fn emit_update(o: &mut String, func: &FuncDef, step_ret: bool) {
         let _ = writeln!(o, "   TA_RetCode retCode;\n");
     }
     o.push_str(&step_prologue(func, Frame::Step, true));
+    emit_fast_path_mode_check(o, fast_paths);
+    emit_fast_path_step(o, func, fast_paths, false);
     let args: Vec<String> = bars
         .iter()
         .cloned()
@@ -6653,6 +6815,7 @@ fn emit_peek(
     frame_decls: &str,
     frame_body: &str,
     fallible: bool,
+    fast_paths: &[streaming::FastPath],
 ) {
     let n = uname(func);
     let _ = writeln!(o, "{}\n{{", peek_signature(func));
@@ -6667,6 +6830,8 @@ fn emit_peek(
         let _ = writeln!(o);
     }
     o.push_str(&step_prologue(func, Frame::Step, false));
+    emit_fast_path_mode_check(o, fast_paths);
+    emit_fast_path_step(o, func, fast_paths, true);
     o.push_str(frame_body);
     if !fallible {
         let _ = writeln!(o, "   return TA_SUCCESS;");
@@ -6687,7 +6852,7 @@ fn emit_peek_loop(
 ) {
     let (mut decls, mut body) = (String::new(), String::new());
     emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 3, StepFrame::Peek, None);
-    emit_peek(o, func, &decls, &body, false);
+    emit_peek(o, func, &decls, &body, false, &[]);
 }
 
 fn emit_close_from(o: &mut String, func: &FuncDef, needs_release: bool) {

@@ -190,6 +190,28 @@ unsigned int TA_APO_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_APO_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_APO_EMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_APO_EMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_APO_EMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
+TA_RetCode TA_APO_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_APO_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_APO_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_AROON_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
@@ -289,6 +311,17 @@ unsigned int TA_BBANDS_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_BBANDS_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_BBANDS_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_BBANDS_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_BBANDS_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_BBW_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
@@ -298,6 +331,17 @@ TA_RetCode TA_BBW_FramePP( const TA_ParamHolderPriv *params,
 unsigned int TA_BBW_FramePPLB( const TA_ParamHolderPriv *params )
 ;
 int TA_BBW_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
+TA_RetCode TA_BBW_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_BBW_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_BBW_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
 TA_RetCode TA_BETA_FramePP( const TA_ParamHolderPriv *params,
@@ -2047,6 +2091,28 @@ TA_RetCode TA_PPO_FramePP( const TA_ParamHolderPriv *params,
 unsigned int TA_PPO_FramePPLB( const TA_ParamHolderPriv *params )
 ;
 int TA_PPO_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
+TA_RetCode TA_PPO_EMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_PPO_EMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_PPO_EMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
+TA_RetCode TA_PPO_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_PPO_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_PPO_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
 TA_RetCode TA_PSO_FramePP( const TA_ParamHolderPriv *params,

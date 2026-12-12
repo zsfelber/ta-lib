@@ -39,6 +39,8 @@
 #include "ta_ALMA.c"
 #include "ta_AO.c"
 #include "ta_APO.c"
+#include "ta_APO_EMA.c"
+#include "ta_APO_SMA.c"
 #include "ta_AROON.c"
 #include "ta_AROONOSC.c"
 #include "ta_ASI.c"
@@ -48,7 +50,9 @@
 #include "ta_AVGDEV.c"
 #include "ta_AVGPRICE.c"
 #include "ta_BBANDS.c"
+#include "ta_BBANDS_SMA.c"
 #include "ta_BBW.c"
+#include "ta_BBW_SMA.c"
 #include "ta_BETA.c"
 #include "ta_BOP.c"
 #include "ta_CCI.c"
@@ -207,6 +211,8 @@
 #include "ta_PLUS_DI.c"
 #include "ta_PLUS_DM.c"
 #include "ta_PPO.c"
+#include "ta_PPO_EMA.c"
+#include "ta_PPO_SMA.c"
 #include "ta_PSO.c"
 #include "ta_PSY.c"
 #include "ta_PVI.c"
@@ -589,6 +595,38 @@ static void bench_all(const char *filter, int iters) {
         printf("APO %lld\n", best / iters);
         fflush(stdout);
     }
+    if( func_matches(filter, "APO_EMA") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_APO_EMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("APO_EMA %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "APO_SMA") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_APO_SMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("APO_SMA %lld\n", best / iters);
+        fflush(stdout);
+    }
     if( func_matches(filter, "AROON") ) {
         long long best = 0;
         for( int pass = 0; pass < 3; pass++ ) {
@@ -736,6 +774,24 @@ static void bench_all(const char *filter, int iters) {
         printf("BBANDS %lld\n", best / iters);
         fflush(stdout);
     }
+    if( func_matches(filter, "BBANDS_SMA") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_BBANDS_SMA(0, g_nPoints - 1, g_close, 20, 2.000000000000000, 2.000000000000000, &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+            g_sink += g_outBuf1[0];
+            g_sink += g_outBuf2[0];
+        }
+        printf("BBANDS_SMA %lld\n", best / iters);
+        fflush(stdout);
+    }
     if( func_matches(filter, "BBW") ) {
         long long best = 0;
         for( int pass = 0; pass < 3; pass++ ) {
@@ -750,6 +806,22 @@ static void bench_all(const char *filter, int iters) {
             g_sink += g_outBuf0[0];
         }
         printf("BBW %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "BBW_SMA") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_BBW_SMA(0, g_nPoints - 1, g_close, 20, 2.000000000000000, 2.000000000000000, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("BBW_SMA %lld\n", best / iters);
         fflush(stdout);
     }
     if( func_matches(filter, "BETA") ) {
@@ -3332,6 +3404,38 @@ static void bench_all(const char *filter, int iters) {
             g_sink += g_outBuf0[0];
         }
         printf("PPO %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "PPO_EMA") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_PPO_EMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("PPO_EMA %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "PPO_SMA") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_PPO_SMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("PPO_SMA %lld\n", best / iters);
         fflush(stdout);
     }
     if( func_matches(filter, "PSO") ) {

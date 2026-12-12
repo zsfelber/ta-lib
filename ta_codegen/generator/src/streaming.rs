@@ -627,6 +627,67 @@ pub struct SeriesFree {
     pub stmt: Statement,
 }
 
+/// A parameter-selected, whole-range delegation to another streamable function.
+#[derive(Debug, Clone)]
+pub struct FastPath {
+    pub statement_index: usize,
+    pub condition: Expr,
+    pub callee: String,
+    pub opt_args: Vec<Expr>,
+}
+
+/// Recognize direct delegations whose input and output order is unchanged.
+/// Anything more complicated remains a normal part of the source body.
+pub fn delegated_fast_paths(func: &FuncDef, lookup: &dyn CalleeLookup) -> Vec<FastPath> {
+    let params: BTreeSet<String> = func.optional_inputs.iter().map(|p| p.name.clone()).collect();
+    let inputs = input_array_names(func);
+    let outputs: Vec<String> = func.outputs.iter().map(|o| o.name.clone()).collect();
+    let is_var = |expr: &Expr, name: &str| matches!(expr, Expr::Var(v) if v == name);
+    let mut paths = Vec::new();
+    for (statement_index, stmt) in func.stream_source().iter().enumerate() {
+        if !is_parameter_guard(stmt, &params) {
+            continue;
+        }
+        let Statement::If { condition, then_body, .. } = stmt else { continue };
+        if then_body.iter().filter(|s| !matches!(s, Statement::Comment(_))).count() != 1 {
+            continue;
+        }
+        let Some(Statement::Return { value: Some(Expr::FuncCall(callee, args)) }) =
+            then_body.iter().rev().find(|s| !matches!(s, Statement::Comment(_)))
+        else { continue };
+        let Some(sig) = lookup.callee(callee) else { continue };
+        if !sig.streaming || sig.n_inputs != inputs.len() || sig.n_outputs != outputs.len()
+            || args.len() != 2 + sig.n_inputs + sig.n_opts + 2 + sig.n_outputs
+            || !is_var(&args[0], "startIdx") || !is_var(&args[1], "endIdx")
+        {
+            continue;
+        }
+        let opts_start = 2 + sig.n_inputs;
+        let meta = opts_start + sig.n_opts;
+        if !inputs.iter().enumerate().all(|(i, name)| is_var(&args[2 + i], name))
+            || !is_var(&args[meta], "outBegIdx")
+            || !is_var(&args[meta + 1], "outNBElement")
+            || !outputs.iter().enumerate().all(|(i, name)| is_var(&args[meta + 2 + i], name))
+        {
+            continue;
+        }
+        let opt_args = args[opts_start..meta].to_vec();
+        if opt_args.iter().any(|arg| {
+            let mut invalid = false;
+            walk_expr(arg, &mut |e| match e {
+                Expr::Var(v) if !params.contains(v) => invalid = true,
+                Expr::ArrayAccess(..) | Expr::PointerDeref(_) | Expr::FuncCall(..) => invalid = true,
+                _ => {}
+            });
+            invalid
+        }) {
+            continue;
+        }
+        paths.push(FastPath { statement_index, condition: condition.clone(), callee: callee.clone(), opt_args });
+    }
+    paths
+}
+
 /// A recognized composed body (STOCH/STOCHF class): a steady producer loop
 /// materializing an intermediate series, then a tail of whole-range
 /// sub-calls over materialized series + tail-aligning copies + guards/frees.
@@ -656,10 +717,8 @@ pub struct ComposedPlan<'a> {
     /// The region BEFORE the tail (`body[..tail_start]`): the producer loop
     /// and its setup for the producer case, or the pure-scalar prologue for
     /// loopless pipelines. Open transcribes this verbatim, then the tail.
-    /// (For the producer case this equals `producer.body`.) Owned because any
-    /// leading parameter-guarded fast-path block ([`is_fastpath_block`]) is
-    /// filtered out here — the stream composes the general path, not the
-    /// specialization.
+    /// (For the producer case this equals `producer.body`.) Owned because
+    /// recognized delegated fast paths are dispatched separately.
     pub region: Vec<Statement>,
     /// Non-returning frees of intermediate series (`if (bufferIsAllocated)
     /// free(tempBuffer)` or a bare `free(buf)`), replayed on the emitter's
@@ -2564,26 +2623,14 @@ pub fn analyze_composed<'a>(
     };
     let region = &body[..tail_start];
     let tail = &body[tail_start..];
-    // A leading parameter-guarded fast-path block (BBANDS's SMA path) is a
-    // batch-only specialization: exclude it from the region Open transcribes, so
-    // the stream composes the general path below for every parameter value. The
-    // sub-calls that make it non-streamable in place are nested inside the block,
-    // so the top-level `is_subcall` scan above never selected it as the tail
-    // start (`tail` therefore has no fast-path block to filter).
-    let params_pre: BTreeSet<String> =
-        func.optional_inputs.iter().map(|p| p.name.clone()).collect();
-    // Enum (MA-type) optional params: an enum-guarded fast-path block is a
-    // batch-only specialization even without a sub-call. See `is_fastpath_block`.
-    let enum_params: BTreeSet<String> = func
-        .optional_inputs
-        .iter()
-        .filter(|p| matches!(p.param_type, ParamType::Enum(_)))
-        .map(|p| p.name.clone())
-        .collect();
+    // The fallback Open transcribes the general path. Delegated paths are
+    // handled separately by the stream dispatcher, never silently discarded.
+    let fast_paths = delegated_fast_paths(func, lookup);
     let region_open: Vec<Statement> = region
         .iter()
-        .filter(|st| !is_fastpath_block(st, &params_pre, &enum_params, lookup))
-        .cloned()
+        .enumerate()
+        .filter(|(index, _)| !fast_paths.iter().any(|path| path.statement_index == *index))
+        .map(|(_, stmt)| stmt.clone())
         .collect();
     // Composed-shaped = the tail delegates to another indicator. A tail of
     // plain bookkeeping (outBegIdx writes, the final return) is an ordinary
@@ -4820,31 +4867,10 @@ fn guard_frees_series(st: &Statement, series: &str) -> bool {
                 && matches!(args.first(), Some(Expr::Var(v)) if v == series))
 }
 
-/// A parameter-guarded fast-path block `if( <param test> ) { ...; return; }`
-/// (empty else): a batch-only specialization EXCLUDED from the composed pipeline,
-/// so the stream composes the GENERAL path below for every parameter value.
-///
-/// Qualifies when it ends in `return` and EITHER its body calls a sub-indicator
-/// (MACDEXT's all-EMA shortcut delegates to TA_MACD) OR its guard tests an
-/// MA-type (enum) optional parameter AND it returns success (BBANDS's fused SMA
-/// path, which inlines its work with no sub-call). The success-return requirement
-/// keeps an enum-guarded ERROR guard (`return TA_BAD_PARAM`) in the stream; that
-/// the inlined body reproduces the general path is proven by `stream_verify`. The
-/// enum rule never matches an `optInTimePeriod == 1` identity (integer guard), so
-/// those still stream in place.
-///
-/// The condition must be a compile-time parameter test: it names at least one
-/// optional parameter and reads no series, pointers or calls (enum constants such
-/// as `TA_MAType_SMA` are plain `Var`s and are allowed).
-fn is_fastpath_block(
-    st: &Statement,
-    params: &BTreeSet<String>,
-    enum_params: &BTreeSet<String>,
-    lookup: &dyn CalleeLookup,
-) -> bool {
+/// A pure test of optional parameters and enum constants, fixed at Open.
+fn is_parameter_guard(st: &Statement, params: &BTreeSet<String>) -> bool {
     let Statement::If {
         condition,
-        then_body,
         else_body,
         ..
     } = st
@@ -4855,48 +4881,18 @@ fn is_fastpath_block(
         return false;
     }
     let mut refs_param = false;
-    let mut refs_enum_param = false;
     let mut data_dependent = false;
     walk_expr(condition, &mut |e| match e {
         Expr::Var(v) if params.contains(v) => {
             refs_param = true;
-            if enum_params.contains(v) {
-                refs_enum_param = true;
-            }
         }
+        Expr::Var(v) if !v.starts_with("TA_") => data_dependent = true,
         Expr::ArrayAccess(..) | Expr::PointerDeref(_) | Expr::FuncCall(..) => {
             data_dependent = true;
         }
         _ => {}
     });
-    if !refs_param || data_dependent {
-        return false;
-    }
-    let last_return = then_body
-        .iter()
-        .rev()
-        .find(|s| !matches!(s, Statement::Comment(_)));
-    if !matches!(last_return, Some(Statement::Return { .. })) {
-        return false;
-    }
-    // Delegates to a sub-indicator (MACDEXT's all-EMA shortcut -> TA_MACD): a
-    // proven batch-only specialization, regardless of the value it returns.
-    if !find_indicator_calls(then_body, lookup).is_empty() {
-        return true;
-    }
-    // Otherwise an MA-type (enum) guard whose body inlines a full computation with
-    // no sub-call (BBANDS's fused SMA path). Require a SUCCESS return: an
-    // enum-guarded ERROR guard (`return TA_BAD_PARAM`) must NOT be stripped, so the
-    // streamed call still rejects the MA types the batch call rejects. That the
-    // inlined body actually reproduces the general path is proven bit-exact by
-    // stream_verify. An `optInTimePeriod == 1` identity has an integer guard, so
-    // the enum rule never touches it.
-    refs_enum_param
-        && matches!(
-            last_return,
-            Some(Statement::Return { value: Some(Expr::Var(v)) })
-                if matches!(v.as_str(), "SUCCESS" | "TA_SUCCESS")
-        )
+    refs_param && !data_dependent
 }
 
 /// A composed-tail guard must be pure control flow over scalars: no
@@ -11944,34 +11940,38 @@ mod tests {
     }
 
     #[test]
-    fn fastpath_enum_guard_requires_success_return() {
-        // A sub-call-less fast-path block is recognized only when an MA-type (enum)
-        // guard returns SUCCESS -- a full batch-only specialization. An enum-guarded
-        // ERROR guard must NOT be classified as one (else the stream would silently
-        // drop it and accept an MA type the batch API rejects), and an integer
-        // `optInTimePeriod == 1` identity is never matched by the enum rule.
+    fn recognizes_whole_range_fast_path_delegations() {
+        let input = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../input");
+        let load = |name: &str| {
+            let dir = input.join(name);
+            let mut f = crate::parser::yaml::parse_yaml(&dir.join(format!("{name}.yaml")));
+            let source = crate::parser::c_source::parse_c_source(&dir.join(format!("{name}.c")));
+            crate::parser::c_source::wire_parsed_source(&mut f, &source);
+            f
+        };
+        let funcs = [load("bbands"), load("bbands_sma"), load("macdext"), load("macd")];
+        let lookup = FuncsLookup(&funcs);
+        let bbands = delegated_fast_paths(&funcs[0], &lookup);
+        assert_eq!(bbands.len(), 1);
+        assert_eq!(bbands[0].callee, "bbands_sma");
+        let macdext = delegated_fast_paths(&funcs[2], &lookup);
+        assert_eq!(macdext.len(), 1);
+        assert_eq!(macdext[0].callee, "macd");
+    }
+
+    #[test]
+    fn fastpath_guard_cannot_read_local_state() {
         let params: BTreeSet<String> =
             ["optInMAType".to_string(), "optInTimePeriod".to_string()].into_iter().collect();
-        let enum_params: BTreeSet<String> = ["optInMAType".to_string()].into_iter().collect();
         let eq = |l: Expr, r: Expr| Expr::BinOp(Box::new(l), BinOp::Eq, Box::new(r));
-        let guard = |cond: Expr, ret: &str| Statement::If {
+        let guard = |cond: Expr| Statement::If {
             condition: cond,
-            then_body: vec![Statement::Return { value: Some(var(ret)) }],
+            then_body: vec![],
             else_body: vec![],
             cond_comments: vec![],
         };
-
-        // Enum guard + SUCCESS return -> batch-only fast path (excluded from stream).
-        let sma_ok = guard(eq(var("optInMAType"), var("TA_MAType_SMA")), "TA_SUCCESS");
-        assert!(is_fastpath_block(&sma_ok, &params, &enum_params, &NoCallees));
-
-        // Enum guard + ERROR return -> NOT a fast path (the guard must stay).
-        let sma_err = guard(eq(var("optInMAType"), var("TA_MAType_SMA")), "TA_BAD_PARAM");
-        assert!(!is_fastpath_block(&sma_err, &params, &enum_params, &NoCallees));
-
-        // Integer (period == 1) identity guard -> the enum rule never touches it.
-        let p1 = guard(eq(var("optInTimePeriod"), Expr::IntLiteral(1)), "TA_SUCCESS");
-        assert!(!is_fastpath_block(&p1, &params, &enum_params, &NoCallees));
+        assert!(is_parameter_guard(&guard(eq(var("optInMAType"), var("TA_MAType_SMA"))), &params));
+        assert!(!is_parameter_guard(&guard(eq(var("optInMAType"), var("local"))), &params));
     }
 
     fn adxr_plan_with_a_second_tap(f: &FuncDef) -> ComposedPlan<'_> {

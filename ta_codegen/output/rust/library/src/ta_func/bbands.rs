@@ -255,7 +255,6 @@ impl Core {
         if (outRealUpperBand.as_ptr() == outRealMiddleBand.as_ptr()) || (outRealUpperBand.as_ptr() == outRealLowerBand.as_ptr()) || (outRealMiddleBand.as_ptr() == outRealLowerBand.as_ptr()) {
             return RetCode::BadParam;
         }
-        let mut startIdx = startIdx;
         let mut retCode: RetCode = RetCode::Success;
         let mut i: usize = 0_usize;
         let mut maBegIdx: usize = 0_usize;
@@ -264,203 +263,11 @@ impl Core {
         let mut tempReal2: f64 = 0.0_f64;
         let mut tempBuffer1: Vec<f64> = Vec::new();
         let mut tempBuffer2: Vec<f64> = Vec::new();
+        // The fused SMA implementation is shared with its streaming API.
         if optInMAType == MAType::SMA {
-            // SMA fast path: the middle band (SMA) and the standard deviation share one
-            // pass over the window below. Bit-identical to the general MA + STDDEV path
-            // (which the stream composes for every MA type).
-            //
-            // Identify TWO temporary buffers among the outputs so the calculation
-            // needs no memory allocation; whenever possible make tempBuffer1 be the
-            // middle band output, saving one copy operation.
-            // Rust: C's pointer election here is a rename, so the calculation runs
-            // directly in the caller's slices:
-            //   C's `tempBuffer1` is `outRealMiddleBand`
-            //   C's `tempBuffer2` is `outRealUpperBand`
-            // C's aliasing arms and any guard or copy-back they need are
-            // unreachable here: `&[T]` and `&mut [T]` parameters can never
-            // overlap, and neither can two `&mut [T]`. See issue #146.
-            // One pass with two independent recurrences: the SMA running sum (maTotal,
-            // mean -> tempBuffer1, bit-identical to TA_MA(SMA)) and the shifted-data
-            // variance (-> tempBuffer2, bit-identical to TA_STDDEV/TA_VAR - see var.c).
-            // The variance carries its own shift and reseed; the SMA sum is untouched by
-            // it. tempBuffer1/2 never alias inReal (checked above).
-            let mut maTotal: f64 = 0.0_f64;
-            let mut shift: f64 = 0.0_f64;
-            let mut varTotal1: f64 = 0.0_f64;
-            let mut varTotal2: f64 = 0.0_f64;
-            let mut meanValue1: f64 = 0.0_f64;
-            let mut variance: f64 = 0.0_f64;
-            let mut _invPeriod: f64 = 0.0_f64;
-            let mut _tempReal: f64 = 0.0_f64;
-            let mut _peakTotal2: f64 = 0.0_f64;
-            let mut _i: usize = 0_usize;
-            let mut _j: usize = 0_usize;
-            let mut _outIdx: usize = 0_usize;
-            let mut _trailingIdx: usize = 0_usize;
-            let mut _windowStart: usize = 0_usize;
-            let mut _lookbackTotal: usize = 0_usize;
-            let mut _barsSinceReseed: usize = 0_usize;
-            _lookbackTotal = (optInTimePeriod - 1) as usize;
-            if startIdx < _lookbackTotal {
-                startIdx = _lookbackTotal;
-            }
-            if startIdx > endIdx {
-                *outBegIdx = 0;
-                *outNBElement = 0;
-                return RetCode::Success;
-            }
-            _invPeriod = 1.0 / (optInTimePeriod as f64);
-            _trailingIdx = startIdx - _lookbackTotal;
-            shift = inReal[_trailingIdx];
-            maTotal = 0.0;
-            varTotal1 = 0.0;
-            varTotal2 = 0.0;
-            _j = _trailingIdx;
-            if _j < startIdx {
-                let _wn: usize = startIdx - _j;
-                let _w0 = &inReal[_j..][.._wn];
-                for _wk in 0.._wn {
-                    maTotal += _w0[_wk];
-                    _tempReal = _w0[_wk] - shift;
-                    varTotal1 += _tempReal;
-                    _tempReal *= _tempReal;
-                    varTotal2 += _tempReal;
-                    _j += 1;
-                }
-            }
-            _i = startIdx;
-            _outIdx = 0;
-            _barsSinceReseed = (32 * optInTimePeriod) as usize;
-            _peakTotal2 = varTotal2;
-            loop {
-                maTotal += inReal[_i];
-                _tempReal = inReal[_i] - shift;
-                varTotal1 += _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 += _tempReal;
-                _peakTotal2 = if varTotal2 > _peakTotal2 { varTotal2 } else { _peakTotal2 };
-                meanValue1 = varTotal1 * _invPeriod;
-                variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                outRealMiddleBand[_outIdx] = maTotal / (optInTimePeriod as f64);
-                maTotal -= inReal[_trailingIdx];
-                _tempReal = inReal[_trailingIdx] - shift;
-                varTotal1 -= _tempReal;
-                _tempReal *= _tempReal;
-                varTotal2 -= _tempReal;
-                _trailingIdx += 1;
-                _barsSinceReseed -= 1;
-                if variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 {
-                    _barsSinceReseed = (32 * optInTimePeriod) as usize;
-                    _windowStart = _i - _lookbackTotal;
-                    _tempReal = 0.0;
-                    _j = _windowStart;
-                    if _j <= _i {
-                        let _wn: usize = _i - _j + 1;
-                        let _w0 = &inReal[_j..][.._wn];
-                        for _wk in 0.._wn {
-                            _tempReal += _w0[_wk];
-                        }
-                    }
-                    shift = _tempReal * _invPeriod;
-                    varTotal1 = 0.0;
-                    varTotal2 = 0.0;
-                    _j = _windowStart;
-                    if _j <= _i {
-                        let _wn: usize = _i - _j + 1;
-                        let _w0 = &inReal[_j..][.._wn];
-                        for _wk in 0.._wn {
-                            _tempReal = _w0[_wk] - shift;
-                            varTotal1 += _tempReal;
-                            _tempReal *= _tempReal;
-                            varTotal2 += _tempReal;
-                            _j += 1;
-                        }
-                    }
-                    meanValue1 = varTotal1 * _invPeriod;
-                    variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                    if variance < 0.000001 * (varTotal2 * _invPeriod) {
-                        shift = inReal[_i];
-                        varTotal1 = 0.0;
-                        varTotal2 = 0.0;
-                        _j = _windowStart;
-                        if _j <= _i {
-                            let _wn: usize = _i - _j + 1;
-                            let _w0 = &inReal[_j..][.._wn];
-                            for _wk in 0.._wn {
-                                _tempReal = _w0[_wk] - shift;
-                                varTotal1 += _tempReal;
-                                _tempReal *= _tempReal;
-                                varTotal2 += _tempReal;
-                                _j += 1;
-                            }
-                        }
-                        meanValue1 = varTotal1 * _invPeriod;
-                        variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                    }
-                    _peakTotal2 = varTotal2;
-                    // The floor from var.c, verbatim: it owns the sign, so the
-                    // square root below can be unconditional.
-                    if variance < 0.000000000001 * (varTotal2 * _invPeriod) {
-                        variance = 0.0;
-                    }
-                    _tempReal = inReal[_windowStart] - shift;
-                    varTotal1 -= _tempReal;
-                    _tempReal *= _tempReal;
-                    varTotal2 -= _tempReal;
-                }
-                // The TA_EPSILON test that used to stand here compared a SQUARED
-                // quantity to a fixed 1e-14 and flattened all three bands onto each
-                // other for any finely quoted series (#243). What replaces it skips
-                // the root ONLY where the answer is already known, because the
-                // rebuild above has made it exactly 0 -- worth doing because
-                // this root, unlike stddev.c's, sits in the fused loop with a
-                // carried dependency and cannot vectorize, so running it on flat
-                // input cost 1.59x.
-                //
-                // `!= 0.0` and not `> 0.0`: the two differ only on NaN, and `> 0.0`
-                // sends it to the false arm, which would emit a zero-width band
-                // where stddev.c, BBANDS' own non-SMA paths and BBANDS_Open all
-                // return NaN. Reaching it needs a squared deviation to overflow
-                // (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
-                // declared domain can tell the two apart -- but there is no reason
-                // to buy the disagreement, and `!= 0.0` is what this is for.
-                outRealUpperBand[_outIdx] = if variance != 0.0 { variance.sqrt() } else { 0.0 };
-                _outIdx += 1;
-                _i += 1;
-                if !(_i <= endIdx) { break; }
-            }
-            *outNBElement = _outIdx;
-            *outBegIdx = startIdx;
-            // Now do a tight loop to calculate the upper/lower band at the same time.
-            if optInNbDevUp == optInNbDevDn {
-                i = 0;
-                if i < *outNBElement {
-                    let _wn: usize = *outNBElement - i;
-                    let _w0 = &mut outRealLowerBand[i..][.._wn];
-                    let _w1 = &outRealMiddleBand[i..][.._wn];
-                    let _w2 = &mut outRealUpperBand[i..][.._wn];
-                    for _wk in 0.._wn {
-                        tempReal = _w2[_wk] * optInNbDevUp;
-                        tempReal2 = _w1[_wk];
-                        _w2[_wk] = tempReal2 + tempReal;
-                        _w0[_wk] = tempReal2 - tempReal;
-                    }
-                }
-            } else {
-                i = 0;
-                if i < *outNBElement {
-                    let _wn: usize = *outNBElement - i;
-                    let _w0 = &mut outRealLowerBand[i..][.._wn];
-                    let _w1 = &outRealMiddleBand[i..][.._wn];
-                    let _w2 = &mut outRealUpperBand[i..][.._wn];
-                    for _wk in 0.._wn {
-                        tempReal = _w2[_wk];
-                        tempReal2 = _w1[_wk];
-                        _w2[_wk] = fmadd!(tempReal, optInNbDevUp, tempReal2);
-                        _w0[_wk] = tempReal2 - tempReal * optInNbDevDn;
-                    }
-                }
-            }
+            let _xr0 = match self.bbands_sma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outRealUpperBand, outRealMiddleBand, outRealLowerBand) { Ok(_r) => _r, Err(_e) => return _e };
+            *outBegIdx = _xr0.beg_idx;
+            *outNBElement = _xr0.count;
             return RetCode::Success;
         }
         // General path (every MA type other than SMA): the middle band is the moving
@@ -489,9 +296,9 @@ impl Core {
         tempBuffer1 = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         tempBuffer2 = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         // Calculate the middle band moving average.
-        let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempBuffer1[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        *outBegIdx = _xr0.beg_idx;
-        *outNBElement = _xr0.count;
+        let _xr1 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempBuffer1[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        *outBegIdx = _xr1.beg_idx;
+        *outNBElement = _xr1.count;
         retCode = RetCode::Success;
         if *outNBElement == 0 {
             *outNBElement = 0;
@@ -500,9 +307,9 @@ impl Core {
         // Remember where the moving average begins, to realign it below.
         maBegIdx = *outBegIdx;
         // Calculate the Standard Deviation into tempBuffer2.
-        let _xr1 = match self.stddev(*outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, &mut tempBuffer2[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        *outBegIdx = _xr1.beg_idx;
-        *outNBElement = _xr1.count;
+        let _xr2 = match self.stddev(*outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, &mut tempBuffer2[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        *outBegIdx = _xr2.beg_idx;
+        *outNBElement = _xr2.count;
         // When the standard deviation (lookback optInTimePeriod-1) clamps to a later
         // begIdx than the moving average did - as with TA_MAType_MAMA (constant
         // lookback 32) and optInTimePeriod >= 34 - the MA in tempBuffer1 still starts
@@ -817,6 +624,7 @@ impl Core {
         let mut tempReal2: f64 = 0.0_f64;
         let mut tempBuffer1: Vec<f64> = Vec::new();
         let mut tempBuffer2: Vec<f64> = Vec::new();
+        // The fused SMA implementation is shared with its streaming API.
         // General path (every MA type other than SMA): the middle band is the moving
         // average and the deviation is the standard deviation of the input, combined
         // at the same bar. Two intermediate buffers are allocated so the input may

@@ -336,6 +336,36 @@ func ExampleCore_APO() {
 	// Output: 227 values from bar 25: [-3.9399, ..., -0.2779]
 }
 
+func ExampleCore_apo_ema() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.APO_EMA(0, len(series)-1, series, 12, 26, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+}
+
+func ExampleCore_apo_sma() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.APO_SMA(0, len(series)-1, series, 12, 26, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+}
+
 func ExampleCore_AROON() {
 	high := make([]float64, 252) // your data, oldest first
 	for i := range high {
@@ -536,6 +566,26 @@ func ExampleCore_BBANDS() {
 	// lowerBand = [84.7086, ..., 92.4992]
 }
 
+func ExampleCore_bbands_sma() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	upperBand := make([]float64, 252)
+	middleBand := make([]float64, 252)
+	lowerBand := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.BBANDS_SMA(0, len(series)-1, series, 20, 2, 2, upperBand, middleBand, lowerBand)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d:\n", r.NBElement, r.BegIdx)
+	fmt.Printf("upperBand = [%.4f, ..., %.4f]\n", upperBand[0], upperBand[r.NBElement-1])
+	fmt.Printf("middleBand = [%.4f, ..., %.4f]\n", middleBand[0], middleBand[r.NBElement-1])
+	fmt.Printf("lowerBand = [%.4f, ..., %.4f]\n", lowerBand[0], lowerBand[r.NBElement-1])
+}
+
 func ExampleCore_BBW() {
 	series := make([]float64, 252) // your data, oldest first
 	for i := range series {
@@ -550,6 +600,21 @@ func ExampleCore_BBW() {
 	}
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
 	// Output: 233 values from bar 19: [25.6576, ..., 17.8702]
+}
+
+func ExampleCore_bbw_sma() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.BBW_SMA(0, len(series)-1, series, 20, 2, 2, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
 }
 
 func ExampleCore_BETA() {
@@ -4300,6 +4365,36 @@ func ExampleCore_PPO() {
 	}
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
 	// Output: 227 values from bar 25: [-4.1202, ..., -0.2805]
+}
+
+func ExampleCore_ppo_ema() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.PPO_EMA(0, len(series)-1, series, 12, 26, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+}
+
+func ExampleCore_ppo_sma() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.PPO_SMA(0, len(series)-1, series, 12, 26, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
 }
 
 func ExampleCore_PSO() {

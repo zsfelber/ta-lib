@@ -143,40 +143,6 @@ impl Core {
         startIdx: usize,
         endIdx: usize,
         inReal: &[f64],
-        optInFastPeriod: i32,
-        optInSlowPeriod: i32,
-        optInMAType: MAType,
-        outBegIdx: &mut usize,
-        outNBElement: &mut usize,
-        outReal: &mut [f64],
-    ) -> RetCode {
-        #[cfg(target_arch = "x86_64")]
-        return ta_lib_dispatch::dispatch_fma!(self, ppo_impl_fma, ppo_impl_scalar, (startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal));
-        #[cfg(not(target_arch = "x86_64"))]
-        self.ppo_impl_scalar(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal)
-    }
-    #[cfg(target_arch = "x86_64")]
-    #[target_feature(enable = "fma")]
-    fn ppo_impl_fma(
-        &self,
-        startIdx: usize,
-        endIdx: usize,
-        inReal: &[f64],
-        optInFastPeriod: i32,
-        optInSlowPeriod: i32,
-        optInMAType: MAType,
-        outBegIdx: &mut usize,
-        outNBElement: &mut usize,
-        outReal: &mut [f64],
-    ) -> RetCode {
-        self.ppo_impl_scalar(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal)
-    }
-    #[inline(always)]
-    fn ppo_impl_scalar(
-        &self,
-        startIdx: usize,
-        endIdx: usize,
-        inReal: &[f64],
         mut optInFastPeriod: i32,
         mut optInSlowPeriod: i32,
         mut optInMAType: MAType,
@@ -232,241 +198,17 @@ impl Core {
             *outNBElement = 0;
             return RetCode::Success;
         }
+        // PPO and PVO share the same percentage oscillator; PVO supplies volume.
         if optInMAType == MAType::SMA {
-            // SMA fast path: the fast window is the newest optInFastPeriod bars of the
-            // slow one, so ONE pass over the input serves both moving averages - two
-            // running sums, no intermediate buffer and no allocation, where the general
-            // path below makes two passes and allocates the fast MA in full.
-            //
-            // Bit-identical to that path. Each sum sees exactly the add/subtract
-            // sequence TA_SMA gives it at its own period, starting from its own first
-            // output bar - which is why the fast sum is walked alone over the bars the
-            // slow MA does not reach (its running total is path-dependent, so arriving
-            // at the first output bar by a shorter route would change the low bits) -
-            // and each quotient is formed as sma.c forms it: the total AFTER adding the
-            // new bar and BEFORE dropping the trailing one, divided by the period.
-            //
-            // SMA is one of the windowed types, so the dead-window rule of #454 applies
-            // here too: _zeroRun is the same counter the general path keeps, warmed over
-            // the same bars (which are the bars the slow sum is seeded from) and held at
-            // the slow lookback once the window is dead.
-            //
-            // inReal may alias outReal, as it may in the general path. outReal[_outIdx]
-            // is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
-            // indices, and every read of bar _i happens before that write, so no bar is
-            // overwritten before its last read.
-            //
-            // Every read is inside [0, endIdx]: the guard above leaves the slow
-            // lookback no greater than endIdx, and the public tier rejects
-            // endIdx < startIdx, so _slowStart <= endIdx and the seeding loops stop
-            // one bar below it. There is nothing left for an empty-output arm to
-            // catch, which is why this path has none.
-            let mut _fastTotal: f64 = 0.0_f64;
-            let mut _slowTotal: f64 = 0.0_f64;
-            let mut _fastValue: f64 = 0.0_f64;
-            let mut _slowValue: f64 = 0.0_f64;
-            let mut _slowMA: f64 = 0.0_f64;
-            let mut _i: usize = 0_usize;
-            let mut _j: usize = 0_usize;
-            let mut _outIdx: usize = 0_usize;
-            let mut _fastStart: usize = 0_usize;
-            let mut _slowStart: usize = 0_usize;
-            let mut _fastTrailing: usize = 0_usize;
-            let mut _slowTrailing: usize = 0_usize;
-            let mut _slowLookback: usize = 0_usize;
-            let mut _zeroRun: usize = 0_usize;
-            // Make sure slow is really slower than the fast period! if not, swap...
-            if optInSlowPeriod < optInFastPeriod {
-                tempInteger = optInSlowPeriod as usize;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger as i32;
-            }
-            _fastStart = (optInFastPeriod - 1) as usize;
-            if _fastStart < startIdx {
-                _fastStart = startIdx;
-            }
-            _slowStart = (optInSlowPeriod - 1) as usize;
-            if _slowStart < startIdx {
-                _slowStart = startIdx;
-            }
-            _fastTrailing = _fastStart - ((optInFastPeriod - 1) as usize);
-            _fastTotal = 0.0;
-            _j = _fastTrailing;
-            if _j < _fastStart {
-                let _wn: usize = _fastStart - _j;
-                let _w0 = &inReal[_j..][.._wn];
-                for _wk in 0.._wn {
-                    _fastTotal += _w0[_wk];
-                }
-            }
-            // One loop seeds the slow sum and warms the dead-window counter: the bars
-            // it walks, [_slowStart-_slowLookback, _slowStart), are exactly the ones
-            // the general path warms _zeroRun over.
-            _slowLookback = (optInSlowPeriod - 1) as usize;
-            _zeroRun = 0;
-            _slowTrailing = _slowStart - _slowLookback;
-            _slowTotal = 0.0;
-            _j = _slowTrailing;
-            if _j < _slowStart {
-                let _wn: usize = _slowStart - _j;
-                let _w0 = &inReal[_j..][.._wn];
-                for _wk in 0.._wn {
-                    _slowTotal += _w0[_wk];
-                    _zeroRun = if _w0[_wk].abs() <= 0.0 { _zeroRun + 1 } else { 0 };
-                }
-            }
-            // The bars the fast MA has and the slow one does not: advance the fast sum
-            // alone. No output, but the sum must arrive at _slowStart along the same
-            // path TA_SMA would have taken.
-            _i = _fastStart;
-            if _i < _slowStart {
-                let _wn: usize = _slowStart - _i;
-                let _w0 = &inReal[_fastTrailing..][.._wn];
-                let _w1 = &inReal[_i..][.._wn];
-                for _wk in 0.._wn {
-                    _fastTotal += _w1[_wk];
-                    _fastTotal -= _w0[_wk];
-                    _fastTrailing += 1;
-                }
-            }
-            _outIdx = 0;
-            for _i in _slowStart..endIdx + 1 {
-                _zeroRun = if inReal[_i].abs() <= 0.0 { _zeroRun + 1 } else { 0 };
-                _fastTotal += inReal[_i];
-                _fastValue = _fastTotal;
-                _fastTotal -= inReal[_fastTrailing];
-                _fastTrailing += 1;
-                _slowTotal += inReal[_i];
-                _slowValue = _slowTotal;
-                _slowTotal -= inReal[_slowTrailing];
-                _slowTrailing += 1;
-                _slowMA = _slowValue / (optInSlowPeriod as f64);
-                if _zeroRun > _slowLookback {
-                    _zeroRun = _slowLookback;
-                    outReal[_outIdx] = 0.0;
-                } else if !(_slowMA.abs() < 1e-14) {
-                    outReal[_outIdx] = (_fastValue / (optInFastPeriod as f64) - _slowMA) / _slowMA * 100.0;
-                } else {
-                    outReal[_outIdx] = 0.0;
-                }
-                _outIdx += 1;
-            }
-            *outBegIdx = _slowStart;
-            *outNBElement = _outIdx;
+            let _xr0 = match self.ppo_sma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+            *outBegIdx = _xr0.beg_idx;
+            *outNBElement = _xr0.count;
             return RetCode::Success;
         }
         if optInMAType == MAType::EMA {
-            // EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-            // the general path only while each EMA is seeded on the bar TA_EMA seeds
-            // it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-            // starts earlier than the slow one, and a shared seed bar would change
-            // every output.
-            let mut _eFastK: f64 = 0.0_f64;
-            let mut _eSlowK: f64 = 0.0_f64;
-            let mut _eFast: f64 = 0.0_f64;
-            let mut _eSlow: f64 = 0.0_f64;
-            let mut _eX: f64 = 0.0_f64;
-            let mut _eFastBeta: f64 = 0.0_f64;
-            let mut _eSlowBeta: f64 = 0.0_f64;
-            let mut _eN: usize = 0_usize;
-            let mut _eToday: usize = 0_usize;
-            let mut _eFastToday: usize = 0_usize;
-            let mut _eSlowToday: usize = 0_usize;
-            let mut _eSlowStart: usize = 0_usize;
-            let mut _eOutIdx: usize = 0_usize;
-            if optInSlowPeriod < optInFastPeriod {
-                tempInteger = optInSlowPeriod as usize;
-                optInSlowPeriod = optInFastPeriod;
-                optInFastPeriod = tempInteger as i32;
-            }
-            _eFastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
-            _eFastK = 1.0 - _eFastBeta;
-            if _eFastBeta < 0.5 {
-                guard_arm!();
-                _eFastBeta = 1.0 - _eFastK;
-            }
-            _eSlowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
-            _eSlowK = 1.0 - _eSlowBeta;
-            if _eSlowBeta < 0.5 {
-                guard_arm!();
-                _eSlowBeta = 1.0 - _eSlowK;
-            }
-            _eFastToday = self.ema_lookback(optInFastPeriod).unwrap_or(usize::MAX);
-            if _eFastToday < startIdx {
-                _eFastToday = startIdx;
-            }
-            _eFastToday -= self.ema_lookback(optInFastPeriod).unwrap_or(usize::MAX);
-            _eSlowStart = self.ema_lookback(optInSlowPeriod).unwrap_or(usize::MAX);
-            if _eSlowStart < startIdx {
-                _eSlowStart = startIdx;
-            }
-            _eSlowToday = _eSlowStart - self.ema_lookback(optInSlowPeriod).unwrap_or(usize::MAX);
-            // The first-bar seed: both EMA start on inReal[0], as each does in
-            // the general path, so the two stay bit-identical.
-            if self.ema_variation == EMAVariation::FirstBarSeed {
-                _eFast = inReal[0];
-                _eSlow = inReal[0];
-                _eToday = 1;
-                carry!(let _eFast_c = _eFast);
-                carry!(let _eSlow_c = _eSlow);
-                if _eToday <= _eSlowStart {
-                    let _wn: usize = _eSlowStart - _eToday + 1;
-                    let _w0 = &inReal[_eToday..][.._wn];
-                    for _wk in 0.._wn {
-                        _eX = _w0[_wk];
-                        _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
-                        _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
-                    }
-                }
-            } else {
-                _eFast = 0.0;
-                // for( _eN = 0; _eN < ((optInFastPeriod) as usize); _eN += 1 )
-                _eN = 0;
-                while _eN < (optInFastPeriod as usize) {
-                    _eFast += inReal[{ let _v = _eFastToday; _eFastToday += 1; _v }];
-                    _eN += 1;
-                }
-                _eFast = _eFast / (optInFastPeriod as f64);
-                carry!(let _eFast_c = _eFast);
-                while _eFastToday <= _eSlowStart {
-                    _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * inReal[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
-                }
-                _eSlow = 0.0;
-                // for( _eN = 0; _eN < ((optInSlowPeriod) as usize); _eN += 1 )
-                _eN = 0;
-                while _eN < (optInSlowPeriod as usize) {
-                    _eSlow += inReal[{ let _v = _eSlowToday; _eSlowToday += 1; _v }];
-                    _eN += 1;
-                }
-                _eSlow = _eSlow / (optInSlowPeriod as f64);
-                carry!(let _eSlow_c = _eSlow);
-                while _eSlowToday <= _eSlowStart {
-                    _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * inReal[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
-                }
-            }
-            _eOutIdx = 0;
-            if !(_eSlow.abs() < 1e-14) {
-                outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-            } else {
-                outReal[_eOutIdx] = 0.0;
-            }
-            _eOutIdx += 1;
-            _eToday = _eSlowStart + 1;
-            carry!(let _eFast_c = _eFast);
-            carry!(let _eSlow_c = _eSlow);
-            while _eToday <= endIdx {
-                _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
-                _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
-                _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
-                if !(_eSlow.abs() < 1e-14) {
-                    outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-                } else {
-                    outReal[_eOutIdx] = 0.0;
-                }
-                _eOutIdx += 1;
-            }
-            *outBegIdx = _eSlowStart;
-            *outNBElement = _eOutIdx;
+            let _xr1 = match self.ppo_ema(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+            *outBegIdx = _xr1.beg_idx;
+            *outNBElement = _xr1.count;
             return RetCode::Success;
         }
         // Allocate an intermediate buffer.
@@ -480,12 +222,12 @@ impl Core {
             optInFastPeriod = tempInteger as i32;
         }
         // Calculate the fast MA into the tempBuffer.
-        let _xr0 = match self.ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, &mut tempBuffer[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        fastNb = _xr0.count;
+        let _xr2 = match self.ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, &mut tempBuffer[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        fastNb = _xr2.count;
         // Calculate the slow MA into the output.
-        let _xr1 = match self.ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal) { Ok(_r) => _r, Err(_e) => return _e };
-        *outBegIdx = _xr1.beg_idx;
-        *outNBElement = _xr1.count;
+        let _xr3 = match self.ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+        *outBegIdx = _xr3.beg_idx;
+        *outNBElement = _xr3.count;
         // fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
         // many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
         // outReal[i], with a non-negative index. An empty slow MA skips the loop.
@@ -778,6 +520,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
+        // PPO and PVO share the same percentage oscillator; PVO supplies volume.
         // Allocate an intermediate buffer.
         tempBuffer = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         // Make sure slow is really slower than

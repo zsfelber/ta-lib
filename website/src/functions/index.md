@@ -56,6 +56,8 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [ADXR](/functions/adxr.md) — Average Directional Movement Index Rating
 - [AO](/functions/ao.md) — Awesome Oscillator
 - [APO](/functions/apo.md) — Absolute Price Oscillator
+- [APO_EMA](/functions/apo_ema.md) — Absolute Price Oscillator with exponential moving averages
+- [APO_SMA](/functions/apo_sma.md) — Absolute Price Oscillator with simple moving averages
 - [AROON](/functions/aroon.md) — Aroon
 - [AROONOSC](/functions/aroonosc.md) — Aroon Oscillator
 - [ASI](/functions/asi.md) — Wilder Accumulative Swing Index
@@ -94,6 +96,8 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [PLUS_DI](/functions/plus_di.md) — Plus Directional Indicator
 - [PLUS_DM](/functions/plus_dm.md) — Plus Directional Movement
 - [PPO](/functions/ppo.md) — Percentage Price Oscillator
+- [PPO_EMA](/functions/ppo_ema.md) — Percentage oscillator with exponential moving averages
+- [PPO_SMA](/functions/ppo_sma.md) — Percentage oscillator with simple moving averages
 - [PSO](/functions/pso.md) — Premier Stochastic Oscillator
 - [PSY](/functions/psy.md) — Psychological Line
 - [QSTICK](/functions/qstick.md) — Qstick
@@ -124,6 +128,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [ALLIGATOR](/functions/alligator.md) — Williams Alligator
 - [ALMA](/functions/alma.md) — Arnaud Legoux Moving Average
 - [BBANDS](/functions/bbands.md) — Bollinger Bands
+- [BBANDS_SMA](/functions/bbands_sma.md) — Bollinger Bands with a simple moving average
 - [CE](/functions/ce.md) — Chandelier Exit
 - [CKSP](/functions/cksp.md) — Chande Kroll Stop
 - [CPR](/functions/cpr.md) — Central Pivot Range
@@ -257,6 +262,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [ADR](/functions/adr.md) — Average Day Range
 - [ATR](/functions/atr.md) — Average True Range
 - [BBW](/functions/bbw.md) — Bollinger BandWidth
+- [BBW_SMA](/functions/bbw_sma.md) — Bollinger BandWidth with a simple moving average
 - [CVI](/functions/cvi.md) — Chaikin's Volatility
 - [MASSI](/functions/massi.md) — Mass Index
 - [NATR](/functions/natr.md) — Normalized Average True Range

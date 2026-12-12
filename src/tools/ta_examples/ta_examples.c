@@ -349,6 +349,42 @@ static int example_APO( void )
    return 0;
 }
 
+static int example_APO_EMA( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_APO_EMA( 0, n - 1, series, 12, 26, &outBegIdx, &outNBElement, out );
+   if( !check( "APO_EMA", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "APO_EMA", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
+static int example_APO_SMA( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_APO_SMA( 0, n - 1, series, 12, 26, &outBegIdx, &outNBElement, out );
+   if( !check( "APO_SMA", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "APO_SMA", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_AROON( void )
 {
    int n = 252;
@@ -537,6 +573,28 @@ static int example_BBANDS( void )
    return 0;
 }
 
+static int example_BBANDS_SMA( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double upperBand[252], middleBand[252], lowerBand[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_BBANDS_SMA( 0, n - 1, series, 20, 2.0, 2.0,
+                  &outBegIdx, &outNBElement, upperBand, middleBand, lowerBand );
+   if( !check( "BBANDS_SMA", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d:\n", outNBElement, outBegIdx );
+   printf( "upperBand = [%.4f, ..., %.4f]\n", upperBand[0], upperBand[outNBElement - 1] );
+   printf( "middleBand = [%.4f, ..., %.4f]\n", middleBand[0], middleBand[outNBElement - 1] );
+   printf( "lowerBand = [%.4f, ..., %.4f]\n", lowerBand[0], lowerBand[outNBElement - 1] );
+   if( !check( "BBANDS_SMA", all_finite( upperBand, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_BBW( void )
 {
    int n = 252;
@@ -551,6 +609,24 @@ static int example_BBW( void )
    if( !check( "BBW", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
    printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
    if( !check( "BBW", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
+static int example_BBW_SMA( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_BBW_SMA( 0, n - 1, series, 20, 2.0, 2.0, &outBegIdx, &outNBElement, out );
+   if( !check( "BBW_SMA", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "BBW_SMA", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
    TA_Shutdown();
    return 0;
 }
@@ -3929,6 +4005,42 @@ static int example_PPO( void )
    return 0;
 }
 
+static int example_PPO_EMA( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_PPO_EMA( 0, n - 1, series, 12, 26, &outBegIdx, &outNBElement, out );
+   if( !check( "PPO_EMA", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "PPO_EMA", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
+static int example_PPO_SMA( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_PPO_SMA( 0, n - 1, series, 12, 26, &outBegIdx, &outNBElement, out );
+   if( !check( "PPO_SMA", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "PPO_SMA", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_PSO( void )
 {
    int n = 252;
@@ -5286,6 +5398,8 @@ int main( void )
    example_ALMA();
    example_AO();
    example_APO();
+   example_APO_EMA();
+   example_APO_SMA();
    example_AROON();
    example_AROONOSC();
    example_ASI();
@@ -5295,7 +5409,9 @@ int main( void )
    example_AVGDEV();
    example_AVGPRICE();
    example_BBANDS();
+   example_BBANDS_SMA();
    example_BBW();
+   example_BBW_SMA();
    example_BETA();
    example_BOP();
    example_CCI();
@@ -5455,6 +5571,8 @@ int main( void )
    example_PLUS_DI();
    example_PLUS_DM();
    example_PPO();
+   example_PPO_EMA();
+   example_PPO_SMA();
    example_PSO();
    example_PSY();
    example_PVI();
@@ -5523,6 +5641,6 @@ int main( void )
    example_WMA();
    example_ZIGZAG();
    example_ZLEMA();
-   printf( "ta_examples: %d examples, %d failures\n", 250, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 256, failures );
    return failures == 0 ? 0 : 1;
 }

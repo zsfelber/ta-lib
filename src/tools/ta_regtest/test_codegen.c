@@ -865,7 +865,9 @@ static const UnstableLookup UNSTABLE_MAP[] = {
      * by whole multiples across startIdx (4.7 at 40, 25.1 at 80) where a
      * genuine EPSILON function moves by ~1e-13. */
     {"APO",          TA_FUNC_UNST_EMA},
+    {"APO_EMA",      TA_FUNC_UNST_EMA},
     {"PPO",          TA_FUNC_UNST_EMA},
+    {"PPO_EMA",      TA_FUNC_UNST_EMA},
     {"PVO",          TA_FUNC_UNST_EMA},
     /* EFI smooths its force series with the same EMA. */
     {"EFI",          TA_FUNC_UNST_EMA},

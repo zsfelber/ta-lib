@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 558
+next: 564
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -34,10 +34,14 @@ sites:
   ALMA.wincap.j: 460
   AO.ringcap.trailingFastIdx: 186
   AO.ringcap.trailingSlowIdx: 187
+  APO_SMA.ringcap.fastTrailing: 559
+  APO_SMA.ringcap.slowTrailing: 560
   AROON.extrema: 188
   AROONOSC.extrema: 189
   AVGDEV.wincap.i: 190
   BBANDS.lagzero.tempBuffer1.1.copy0: 521
+  BBANDS_SMA.extrema: 558
+  BBW_SMA.extrema: 561
   BETA.extrema: 191
   CCI.cbsize.circBuffer: 193
   CCI.circbuf.circBuffer: 192
@@ -313,6 +317,8 @@ sites:
   PERCENTRANK.wincap.i: 415
   PLUS_DI.dualmode: 376
   PLUS_DM.dualmode: 377
+  PPO_SMA.ringcap.fastTrailing: 562
+  PPO_SMA.ringcap.slowTrailing: 563
   PSO.circbuf.preHighest: 492
   PSO.circbuf.preLowest: 494
   PSO.circbuf.sufHighest: 491

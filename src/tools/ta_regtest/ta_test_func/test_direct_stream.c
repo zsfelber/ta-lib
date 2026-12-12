@@ -31,6 +31,7 @@
 #include <math.h>
 #include <float.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "ta_test_priv.h"
@@ -64,6 +65,383 @@ typedef struct
 } DirectStreamCtx;
 
 static DirectStreamCtx g_das;
+
+static int das_set_fast_paths( const char *value )
+{
+#ifdef _WIN32
+   return _putenv_s( "TA_LIB_FAST_PATHS", value ? value : "" );
+#else
+   return value ? setenv( "TA_LIB_FAST_PATHS", value, 1 ) : unsetenv( "TA_LIB_FAST_PATHS" );
+#endif
+}
+
+static int das_fast_values_equal( const double *a, const double *b, int count )
+{
+   int i;
+   for( i = 0; i < count; i++ )
+      if( !isfinite( a[i] ) || !isfinite( b[i] ) ||
+          fabs( a[i] - b[i] ) > 1e-9 * (1.0 + fabs( a[i] )) )
+         return 0;
+   return 1;
+}
+
+#define DAS_OSC_STREAM_TEST(NAME) \
+static int das_##NAME##_stream( const double *input, int fast, int slow, TA_MAType ma, \
+                                int refBeg, int refCount, const double *expected ) \
+{ \
+   enum { N = 300, PREFIX = 80 }; \
+   TA_##NAME##_Stream *stream = NULL, *clone = NULL; \
+   double output[N], peek, cloned; \
+   int beg, count, ok = 0; \
+   if( TA_##NAME##_OpenAndFill( &stream, input, PREFIX, fast, slow, ma, \
+                                 &beg, &count, output ) != TA_SUCCESS || \
+       beg != refBeg || count != PREFIX - refBeg || \
+       !das_fast_values_equal( expected, output, count ) || \
+       TA_##NAME##_Peek( stream, input[PREFIX], &peek ) != TA_SUCCESS || \
+       !das_fast_values_equal( expected + count, &peek, 1 ) || \
+       TA_##NAME##_Clone( stream, &clone ) != TA_SUCCESS || \
+       TA_##NAME##_UpdateMany( stream, input + PREFIX, N - PREFIX, output + count ) != TA_SUCCESS || \
+       !das_fast_values_equal( expected, output, refCount ) || \
+       TA_##NAME##_Update( clone, input[PREFIX], &cloned ) != TA_SUCCESS || \
+       !das_fast_values_equal( expected + count, &cloned, 1 ) ) \
+      goto done; \
+   ok = 1; \
+done: \
+   if( TA_##NAME##_Close( clone ) != TA_SUCCESS ) \
+      ok = 0; \
+   if( TA_##NAME##_Close( stream ) != TA_SUCCESS ) \
+      ok = 0; \
+   return ok; \
+}
+
+DAS_OSC_STREAM_TEST(APO)
+DAS_OSC_STREAM_TEST(PPO)
+DAS_OSC_STREAM_TEST(PVO)
+#undef DAS_OSC_STREAM_TEST
+
+static ErrorNumber das_fast_path_matrix( void )
+{
+   enum { N = 300 };
+   typedef TA_RetCode (*Oscillator)( int, int, const double *, int, int,
+                                     TA_MAType, int *, int *, double * );
+   const Oscillator oscillators[] = { TA_APO, TA_PPO, TA_PVO };
+   typedef int (*OscStream)( const double *, int, int, TA_MAType, int, int, const double * );
+   const OscStream streams[] = { das_APO_stream, das_PPO_stream, das_PVO_stream };
+   const char *names[] = { "APO", "PPO", "PVO" };
+   TA_EMAVariation savedSeed = TA_GetEMAVariation();
+   unsigned int savedUnstable = TA_GetUnstablePeriod( TA_FUNC_UNST_EMA );
+   double input[N], expected[3][N], actual[3][N], aliased[N];
+   int shape, seed, unstable, scenario, type, fn, start, mode, beg, count, refBeg, refCount, i, c;
+   ErrorNumber result = TA_DIRECT_API_MISMATCH;
+
+   for( shape = 0; shape < 3; shape++ )
+   {
+      for( i = 0; i < N; i++ )
+         input[i] = shape == 0 ? g_das.close[i] : shape == 1 ? 0.0 : 17.0;
+      for( seed = 0; seed < 2; seed++ )
+      for( unstable = 0; unstable < 2; unstable++ )
+      {
+         if( TA_SetEMAVariation( seed ? TA_EMAVariation_FIRST_BAR_SEED : TA_EMAVariation_SMA_SEED ) != TA_SUCCESS ||
+             TA_SetUnstablePeriod( TA_FUNC_UNST_EMA, unstable ? 4 : 0 ) != TA_SUCCESS )
+            goto cleanup;
+         for( scenario = 0; scenario < 3; scenario++ )
+         for( type = 0; type < 2; type++ )
+         for( fn = 0; fn < 3; fn++ )
+         for( start = 0; start <= 80; start += 80 )
+         {
+            int fast = scenario == 1 ? 20 : 7;
+            int slow = scenario == 2 ? 7 : scenario == 1 ? 7 : 20;
+            TA_MAType ma = type ? TA_MAType_EMA : TA_MAType_SMA;
+            if( das_set_fast_paths( "0" ) != 0 ||
+                oscillators[fn]( start, N-1, input, fast, slow, ma, &refBeg, &refCount, expected[0] ) != TA_SUCCESS ||
+                das_set_fast_paths( "1" ) != 0 ||
+                oscillators[fn]( start, N-1, input, fast, slow, ma, &beg, &count, actual[0] ) != TA_SUCCESS ||
+                beg != refBeg || count != refCount ||
+                !das_fast_values_equal( expected[0], actual[0], count ) )
+            {
+               printf( "Fail: %s fast-path parity (shape=%d seed=%d unstable=%d scenario=%d type=%d start=%d)\n",
+                       names[fn], shape, seed, unstable, scenario, type, start );
+               goto cleanup;
+            }
+            memcpy( aliased, input, sizeof(input) );
+            if( oscillators[fn]( start, N-1, aliased, fast, slow, ma, &beg, &count, aliased ) != TA_SUCCESS ||
+                beg != refBeg || count != refCount ||
+                !das_fast_values_equal( expected[0], aliased, count ) )
+            {
+               printf( "Fail: %s fast-path alias\n", names[fn] );
+               goto cleanup;
+            }
+            if( start == 0 )
+               for( mode = 0; mode < 2; mode++ )
+                  if( das_set_fast_paths( mode ? "1" : "0" ) != 0 ||
+                      !streams[fn]( input, fast, slow, ma, refBeg, refCount, expected[0] ) )
+                  {
+                     printf( "Fail: %s stream mode=%d shape=%d seed=%d unstable=%d scenario=%d type=%d\n",
+                             names[fn], mode, shape, seed, unstable, scenario, type );
+                     goto cleanup;
+                  }
+         }
+      }
+      if( das_set_fast_paths( "0" ) != 0 ||
+          TA_BBW( 0, N-1, input, 20, 2.0, 1.5, TA_MAType_SMA, &refBeg, &refCount, expected[0] ) != TA_SUCCESS ||
+          das_set_fast_paths( "1" ) != 0 ||
+          TA_BBW( 0, N-1, input, 20, 2.0, 1.5, TA_MAType_SMA, &beg, &count, actual[0] ) != TA_SUCCESS ||
+          beg != refBeg || count != refCount ||
+          !das_fast_values_equal( expected[0], actual[0], count ) )
+      {
+         printf( "Fail: BBW fast-path parity (shape=%d)\n", shape );
+         goto cleanup;
+      }
+      if( das_set_fast_paths( "0" ) != 0 ||
+          TA_MACDEXT( 0, N-1, input, 12, TA_MAType_EMA, 26, TA_MAType_EMA, 9, TA_MAType_EMA,
+                      &refBeg, &refCount, expected[0], expected[1], expected[2] ) != TA_SUCCESS ||
+          das_set_fast_paths( "1" ) != 0 ||
+          TA_MACDEXT( 0, N-1, input, 12, TA_MAType_EMA, 26, TA_MAType_EMA, 9, TA_MAType_EMA,
+                      &beg, &count, actual[0], actual[1], actual[2] ) != TA_SUCCESS ||
+          beg != refBeg || count != refCount )
+         goto cleanup;
+      for( c = 0; c < 3; c++ )
+         if( !das_fast_values_equal( expected[c], actual[c], count ) )
+         {
+            printf( "Fail: MACDEXT fast-path parity (shape=%d output=%d)\n", shape, c );
+            goto cleanup;
+         }
+   }
+   result = TA_TEST_PASS;
+cleanup:
+   if( TA_SetEMAVariation( savedSeed ) != TA_SUCCESS ||
+       TA_SetUnstablePeriod( TA_FUNC_UNST_EMA, savedUnstable ) != TA_SUCCESS )
+      result = TA_DIRECT_API_CALL_FAILED;
+   return result;
+}
+
+static ErrorNumber das_fast_path_modes( void )
+{
+   enum { N = 300, PREFIX = 80 };
+   const char *env = getenv( "TA_LIB_FAST_PATHS" );
+   char *saved = NULL;
+   double expected[3][N], actual[3][N], current[3];
+   int expectedBeg = 0, expectedCount = 0, beg, count, mode, c, scenario;
+   TA_BBANDS_Stream *stream = NULL, *clone = NULL, *rejectedClone = NULL;
+   TA_APO_Stream *apo = NULL;
+   ErrorNumber result = TA_DIRECT_API_MISMATCH;
+
+   if( env )
+   {
+      saved = malloc( strlen( env ) + 1 );
+      if( !saved )
+         return TA_DIRECT_API_CALL_FAILED;
+      strcpy( saved, env );
+   }
+   if( das_set_fast_paths( "0" ) != 0 ||
+       TA_BBANDS( 0, N - 1, g_das.close, 20, 2.0, 1.5, TA_MAType_SMA,
+                  &expectedBeg, &expectedCount, expected[0], expected[1], expected[2] ) != TA_SUCCESS )
+      goto cleanup;
+
+   for( mode = 0; mode <= 1; mode++ )
+   {
+      if( das_set_fast_paths( mode ? "1" : "0" ) != 0 ||
+          TA_BBANDS( 0, N - 1, g_das.close, 20, 2.0, 1.5, TA_MAType_SMA,
+                     &beg, &count, actual[0], actual[1], actual[2] ) != TA_SUCCESS ||
+          beg != expectedBeg || count != expectedCount )
+         goto cleanup;
+      for( c = 0; c < 3; c++ )
+         if( memcmp( expected[c], actual[c], count * sizeof(double) ) != 0 )
+            goto cleanup;
+      if( TA_BBANDS_OpenAndFill( &stream, g_das.close, PREFIX, 20, 2.0, 1.5,
+                                 TA_MAType_SMA, &beg, &count,
+                                 actual[0], actual[1], actual[2] ) != TA_SUCCESS ||
+          beg != expectedBeg || count != PREFIX - expectedBeg )
+         goto cleanup;
+      if( TA_BBANDS_Peek( stream, g_das.close[PREFIX], &current[0], &current[1], &current[2] ) != TA_SUCCESS )
+         goto cleanup;
+      for( c = 0; c < 3; c++ )
+         if( memcmp( &current[c], &expected[c][count], sizeof(double) ) != 0 )
+            goto cleanup;
+      if( TA_BBANDS_Clone( stream, &clone ) != TA_SUCCESS ||
+          TA_BBANDS_UpdateMany( stream, g_das.close + PREFIX, N - PREFIX,
+                                actual[0] + count, actual[1] + count, actual[2] + count ) != TA_SUCCESS )
+         goto cleanup;
+      for( c = 0; c < 3; c++ )
+         if( memcmp( expected[c], actual[c], expectedCount * sizeof(double) ) != 0 )
+            goto cleanup;
+      if( TA_BBANDS_Update( clone, g_das.close[PREFIX], &current[0], &current[1], &current[2] ) != TA_SUCCESS )
+         goto cleanup;
+      for( c = 0; c < 3; c++ )
+         if( memcmp( &current[c], &expected[c][count], sizeof(double) ) != 0 )
+            goto cleanup;
+      if( das_set_fast_paths( mode ? "0" : "1" ) != 0 ||
+          TA_BBANDS_Update( stream, 1.0, &current[0], &current[1], &current[2] ) != TA_BAD_PARAM ||
+          TA_BBANDS_UpdateMany( stream, NULL, 0, NULL, NULL, NULL ) != TA_BAD_PARAM ||
+          TA_BBANDS_Peek( stream, 1.0, &current[0], &current[1], &current[2] ) != TA_BAD_PARAM ||
+          TA_BBANDS_Clone( stream, &rejectedClone ) != TA_BAD_PARAM || rejectedClone != NULL ||
+          TA_BBANDS_Value( stream, &current[0], &current[1], &current[2] ) != TA_BAD_PARAM ||
+          TA_BBANDS_OutRange( stream, &beg, &count ) != TA_BAD_PARAM ||
+          TA_BBANDS_Advance( stream ) != TA_BAD_PARAM )
+         goto cleanup;
+      if( TA_BBANDS_Close( clone ) != TA_SUCCESS || TA_BBANDS_Close( stream ) != TA_SUCCESS )
+         goto cleanup;
+      clone = NULL;
+      stream = NULL;
+   }
+   for( scenario = 0; scenario < 3; scenario++ )
+   {
+      int fast = scenario == 1 ? 20 : 7;
+      int slow = scenario == 2 ? 7 : scenario == 1 ? 7 : 20;
+      if( das_set_fast_paths( "0" ) != 0 ||
+          TA_APO( 0, N - 1, g_das.close, fast, slow, TA_MAType_SMA,
+                  &expectedBeg, &expectedCount, expected[0] ) != TA_SUCCESS )
+         goto cleanup;
+      for( mode = 0; mode <= 1; mode++ )
+      {
+         if( das_set_fast_paths( mode ? "1" : "0" ) != 0 ||
+             TA_APO( 0, N - 1, g_das.close, fast, slow, TA_MAType_SMA,
+                     &beg, &count, actual[0] ) != TA_SUCCESS ||
+             beg != expectedBeg || count != expectedCount ||
+             memcmp( expected[0], actual[0], count * sizeof(double) ) != 0 ||
+             TA_APO_OpenAndFill( &apo, g_das.close, PREFIX, fast, slow, TA_MAType_SMA,
+                                 &beg, &count, actual[0] ) != TA_SUCCESS ||
+             beg != expectedBeg || count != PREFIX - expectedBeg ||
+             TA_APO_UpdateMany( apo, g_das.close + PREFIX, N - PREFIX, actual[0] + count ) != TA_SUCCESS ||
+             memcmp( expected[0], actual[0], expectedCount * sizeof(double) ) != 0 )
+            goto cleanup;
+         if( das_set_fast_paths( mode ? "0" : "1" ) != 0 ||
+             TA_APO_Peek( apo, 1.0, &current[0] ) != TA_BAD_PARAM )
+            goto cleanup;
+         if( TA_APO_Close( apo ) != TA_SUCCESS )
+            goto cleanup;
+         apo = NULL;
+      }
+   }
+   if( das_fast_path_matrix() != TA_TEST_PASS )
+      goto cleanup;
+   if( das_set_fast_paths( "invalid" ) != 0 ||
+       TA_BBANDS( 0, N - 1, g_das.close, 20, 2.0, 1.5, TA_MAType_SMA,
+                  &beg, &count, actual[0], actual[1], actual[2] ) != TA_BAD_PARAM ||
+       TA_BBANDS_Open( &stream, g_das.close, PREFIX, 20, 2.0, 1.5, TA_MAType_SMA,
+                       &current[0], &current[1], &current[2] ) != TA_BAD_PARAM )
+      goto cleanup;
+   result = TA_TEST_PASS;
+
+cleanup:
+   TA_BBANDS_Close( rejectedClone );
+   TA_BBANDS_Close( clone );
+   TA_BBANDS_Close( stream );
+   TA_APO_Close( apo );
+   if( das_set_fast_paths( saved ) != 0 )
+      result = TA_DIRECT_API_CALL_FAILED;
+   free( saved );
+   if( result != TA_TEST_PASS )
+      printf( "Fail: fast-path mode parity or lifecycle\n" );
+   return result;
+}
+
+static ErrorNumber das_bbands_sma_parity( void )
+{
+   enum { N = 300 };
+   const int periods[] = { 2, 5, 20 };
+   double input[N], expected[3][N], actual[3][N];
+   int p, scenario, alias, beg, count, actualBeg, actualCount, i, c, prefixCount;
+   TA_BBANDS_SMA_Stream *stream = NULL;
+   TA_BBANDS_SMA_Stream *clone = NULL;
+   TA_BBANDS_Stream *general = NULL;
+
+   for( p = 0; p < 3; p++ )
+      for( scenario = 0; scenario < 3; scenario++ )
+      {
+         double up = 2.0, down = scenario == 1 ? 1.5 : 2.0;
+         for( i = 0; i < N; i++ )
+            input[i] = scenario == 2 ? 10.0 : g_das.close[i];
+         if( TA_BBANDS_OpenAndFill( &general, input, N, periods[p], up, down, TA_MAType_SMA,
+                                    &beg, &count, expected[0], expected[1], expected[2] ) != TA_SUCCESS )
+            goto mismatch;
+         if( TA_BBANDS_Close( general ) != TA_SUCCESS )
+            goto mismatch;
+         general = NULL;
+         for( alias = -1; alias < 3; alias++ )
+         {
+            double *upper = alias == 0 ? input : actual[0];
+            double *middle = alias == 1 ? input : actual[1];
+            double *lower = alias == 2 ? input : actual[2];
+            for( i = 0; i < N; i++ )
+               input[i] = scenario == 2 ? 10.0 : g_das.close[i];
+            if( TA_BBANDS_SMA( 0, N - 1, input, periods[p], up, down,
+                               &actualBeg, &actualCount, upper, middle, lower ) != TA_SUCCESS ||
+                actualBeg != beg || actualCount != count ||
+                memcmp( expected[0], upper, count * sizeof(double) ) != 0 ||
+                memcmp( expected[1], middle, count * sizeof(double) ) != 0 ||
+                memcmp( expected[2], lower, count * sizeof(double) ) != 0 )
+               goto mismatch;
+         }
+         for( alias = 0; alias < 3; alias++ )
+         {
+            double *upper = alias == 2 ? actual[0] : input;
+            double *middle = alias == 1 ? actual[1] : input;
+            double *lower = alias == 0 ? actual[2] : input;
+            if( TA_BBANDS_SMA( 0, N - 1, input, periods[p], up, down,
+                               &actualBeg, &actualCount, upper, middle, lower ) != TA_BAD_PARAM ||
+                TA_BBANDS( 0, N - 1, input, periods[p], up, down, TA_MAType_SMA,
+                           &actualBeg, &actualCount, upper, middle, lower ) != TA_BAD_PARAM )
+               goto mismatch;
+         }
+         for( i = 0; i < N; i++ )
+            input[i] = scenario == 2 ? 10.0 : g_das.close[i];
+         if( TA_BBANDS_SMA_OpenAndFill( &stream, input, N, periods[p], up, down,
+                                       &actualBeg, &actualCount, actual[0], actual[1],
+                                       actual[2] ) != TA_SUCCESS ||
+             actualBeg != beg || actualCount != count )
+            goto mismatch;
+         for( c = 0; c < 3; c++ )
+            if( memcmp( expected[c], actual[c], count * sizeof(double) ) != 0 )
+               goto mismatch;
+         if( TA_BBANDS_SMA_Close( stream ) != TA_SUCCESS )
+            goto mismatch;
+         stream = NULL;
+
+         if( TA_BBANDS_SMA_OpenAndFill( &stream, input, 80, periods[p], up, down,
+                                       &actualBeg, &prefixCount, actual[0], actual[1],
+                                       actual[2] ) != TA_SUCCESS ||
+             actualBeg != beg || prefixCount != 80 - beg )
+            goto mismatch;
+         for( c = 0; c < 3; c++ )
+            if( memcmp( expected[c], actual[c], prefixCount * sizeof(double) ) != 0 )
+               goto mismatch;
+         if( TA_BBANDS_SMA_Peek( stream, input[80], &actual[0][prefixCount],
+                                 &actual[1][prefixCount], &actual[2][prefixCount] ) != TA_SUCCESS )
+            goto mismatch;
+         for( c = 0; c < 3; c++ )
+            if( memcmp( &expected[c][prefixCount], &actual[c][prefixCount], sizeof(double) ) != 0 )
+               goto mismatch;
+         if( TA_BBANDS_SMA_Clone( stream, &clone ) != TA_SUCCESS ||
+             TA_BBANDS_SMA_UpdateMany( stream, input + 80, N - 80,
+                                      actual[0] + prefixCount, actual[1] + prefixCount,
+                                      actual[2] + prefixCount ) != TA_SUCCESS )
+            goto mismatch;
+         for( c = 0; c < 3; c++ )
+            if( memcmp( expected[c], actual[c], count * sizeof(double) ) != 0 )
+               goto mismatch;
+         if( TA_BBANDS_SMA_Update( clone, input[80], &actual[0][0],
+                                   &actual[1][0], &actual[2][0] ) != TA_SUCCESS )
+            goto mismatch;
+         for( c = 0; c < 3; c++ )
+            if( memcmp( &expected[c][prefixCount], &actual[c][0], sizeof(double) ) != 0 )
+               goto mismatch;
+         if( TA_BBANDS_SMA_Close( clone ) != TA_SUCCESS )
+            goto mismatch;
+         clone = NULL;
+         if( TA_BBANDS_SMA_Close( stream ) != TA_SUCCESS )
+            goto mismatch;
+         stream = NULL;
+      }
+   return TA_TEST_PASS;
+
+mismatch:
+   printf( "Fail: BBANDS_SMA parity (period index %d, scenario %d)\n", p, scenario );
+   TA_BBANDS_SMA_Close( clone );
+   TA_BBANDS_SMA_Close( stream );
+   TA_BBANDS_Close( general );
+   return TA_DIRECT_API_MISMATCH;
+}
 
 static int das_same_values( const double *a, const double *b, int count )
 {
@@ -755,6 +1133,12 @@ ErrorNumber test_func_direct_stream( TA_History *history )
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
    das_fill_inputs();
 
+   rc = das_fast_path_modes();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_bbands_sma_parity();
+   if( rc != TA_TEST_PASS )
+      return rc;
    rc = das_update_many_rejection();
    if( rc != TA_TEST_PASS )
       return rc;

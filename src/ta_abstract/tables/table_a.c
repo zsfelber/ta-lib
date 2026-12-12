@@ -759,6 +759,156 @@ DEF_FUNCTION( APO,
              );
 /* APO END */
 
+/* APO_EMA BEGIN */
+static const TA_IntegerRange TA_DEF_APO_EMA_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_APO_EMA_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_APO_EMA_FastPeriod,
+   12,
+   "Period of the fast EMA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_APO_EMA_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_APO_EMA_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_APO_EMA_SlowPeriod,
+   26,
+   "Period of the slow EMA",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_APO_EMA_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo    *TA_APO_EMA_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_APO_EMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_APO_EMA_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_APO_EMA_OptInputs[] =
+{ &TA_DEF_UI_D_APO_EMA_FastPeriod,
+  &TA_DEF_UI_D_APO_EMA_SlowPeriod,
+  NULL
+};
+
+DEF_FUNCTION( APO_EMA,
+              TA_GroupId_MomentumIndicators,
+              "Absolute Price Oscillator with exponential moving averages",
+              TA_FUNC_FLG_STREAM
+             );
+/* APO_EMA END */
+
+/* APO_SMA BEGIN */
+static const TA_IntegerRange TA_DEF_APO_SMA_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_APO_SMA_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_APO_SMA_FastPeriod,
+   12,
+   "Period of the fast SMA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_APO_SMA_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_APO_SMA_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_APO_SMA_SlowPeriod,
+   26,
+   "Period of the slow SMA",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_APO_SMA_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo    *TA_APO_SMA_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_APO_SMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_APO_SMA_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_APO_SMA_OptInputs[] =
+{ &TA_DEF_UI_D_APO_SMA_FastPeriod,
+  &TA_DEF_UI_D_APO_SMA_SlowPeriod,
+  NULL
+};
+
+DEF_FUNCTION( APO_SMA,
+              TA_GroupId_MomentumIndicators,
+              "Absolute Price Oscillator with simple moving averages",
+              TA_FUNC_FLG_STREAM
+             );
+/* APO_SMA END */
+
 /* AROON BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_AROON_outAroonDown =
                                { TA_Output_Real, "outAroonDown", TA_OUT_DASH_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
@@ -1022,6 +1172,8 @@ const TA_FuncDef *TA_DEF_TableA[] =
    ADD_TO_TABLE(ALMA),
    ADD_TO_TABLE(AO),
    ADD_TO_TABLE(APO),
+   ADD_TO_TABLE(APO_EMA),
+   ADD_TO_TABLE(APO_SMA),
    ADD_TO_TABLE(AROON),
    ADD_TO_TABLE(AROONOSC),
    ADD_TO_TABLE(ASI),

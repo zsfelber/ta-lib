@@ -302,6 +302,32 @@ public static class ExamplesTest
         Check("APO", AllFinite(outReal, r.Count));
     }
 
+    private static void ApoEma()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.ApoEma(0, series.Length - 1, series, 12, 26, outReal);
+        if (!Check("APO_EMA", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("APO_EMA", AllFinite(outReal, r.Count));
+    }
+
+    private static void ApoSma()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.ApoSma(0, series.Length - 1, series, 12, 26, outReal);
+        if (!Check("APO_SMA", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("APO_SMA", AllFinite(outReal, r.Count));
+    }
+
     private static void Aroon()
     {
         var high = new double[252]; // your data, oldest first
@@ -448,6 +474,25 @@ public static class ExamplesTest
         Check("BBANDS", AllFinite(upperBand, r.Count));
     }
 
+    private static void BbandsSma()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var upperBand = new double[252];
+        var middleBand = new double[252];
+        var lowerBand = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.BbandsSma(0, series.Length - 1, series, 20, 2.0, 2.0,
+                                    upperBand, middleBand, lowerBand);
+        if (!Check("BBANDS_SMA", r.Count > 2)) return;
+        Console.WriteLine($"{r.Count} values from bar {r.BegIdx}:");
+        Console.WriteLine(FormattableString.Invariant($"upperBand = [{upperBand[0]:F4}, ..., {upperBand[r.Count - 1]:F4}]"));
+        Console.WriteLine(FormattableString.Invariant($"middleBand = [{middleBand[0]:F4}, ..., {middleBand[r.Count - 1]:F4}]"));
+        Console.WriteLine(FormattableString.Invariant($"lowerBand = [{lowerBand[0]:F4}, ..., {lowerBand[r.Count - 1]:F4}]"));
+        Check("BBANDS_SMA", AllFinite(upperBand, r.Count));
+    }
+
     private static void Bbw()
     {
         var series = new double[252]; // your data, oldest first
@@ -459,6 +504,19 @@ public static class ExamplesTest
         if (!Check("BBW", r.Count > 2)) return;
         Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
         Check("BBW", AllFinite(outReal, r.Count));
+    }
+
+    private static void BbwSma()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.BbwSma(0, series.Length - 1, series, 20, 2.0, 2.0, outReal);
+        if (!Check("BBW_SMA", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("BBW_SMA", AllFinite(outReal, r.Count));
     }
 
     private static void Beta()
@@ -3077,6 +3135,32 @@ public static class ExamplesTest
         Check("PPO", AllFinite(outReal, r.Count));
     }
 
+    private static void PpoEma()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.PpoEma(0, series.Length - 1, series, 12, 26, outReal);
+        if (!Check("PPO_EMA", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("PPO_EMA", AllFinite(outReal, r.Count));
+    }
+
+    private static void PpoSma()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.PpoSma(0, series.Length - 1, series, 12, 26, outReal);
+        if (!Check("PPO_SMA", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("PPO_SMA", AllFinite(outReal, r.Count));
+    }
+
     private static void Pso()
     {
         var high = new double[252]; // your data, oldest first
@@ -4100,6 +4184,8 @@ public static class ExamplesTest
         Alma();
         Ao();
         Apo();
+        ApoEma();
+        ApoSma();
         Aroon();
         Aroonosc();
         Asi();
@@ -4109,7 +4195,9 @@ public static class ExamplesTest
         Avgdev();
         Avgprice();
         Bbands();
+        BbandsSma();
         Bbw();
+        BbwSma();
         Beta();
         Bop();
         Cci();
@@ -4269,6 +4357,8 @@ public static class ExamplesTest
         PlusDi();
         PlusDm();
         Ppo();
+        PpoEma();
+        PpoSma();
         Pso();
         Psy();
         Pvi();

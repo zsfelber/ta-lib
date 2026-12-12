@@ -186,7 +186,7 @@ static int quExemptSeen[QU_NB_EXEMPT];
  * So the band stays, and so do these entries. The sweep ASSERTS both still
  * fail, so the pair cannot rot into a silent pass.
  */
-static const char * const quKnownOpen[] = { "PPO", "PVO" };
+static const char * const quKnownOpen[] = { "PPO", "PPO_EMA", "PPO_SMA", "PVO" };
 #define QU_NB_KNOWN_OPEN ((int)(sizeof(quKnownOpen)/sizeof(quKnownOpen[0])))
 static int quKnownOpenFailed[QU_NB_KNOWN_OPEN];
 

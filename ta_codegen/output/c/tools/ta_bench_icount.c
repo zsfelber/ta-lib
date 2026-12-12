@@ -799,6 +799,108 @@ static void icount_APO(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_APO_EMA(int iters) {
+    const char *nm = "APO_EMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_APO_EMA_Stream *st = NULL;
+    TA_APO_EMA_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_APO_EMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("APO_EMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_APO_EMA_OpenAndFill(&stf, g_close, g_nPoints, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("APO_EMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_APO_EMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_APO_EMA_Open(&st, g_close, g_nPoints, 12, 26, &v0);
+    ICOUNT_DUMP("APO_EMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_APO_EMA_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("APO_EMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_APO_EMA_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("APO_EMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_APO_EMA_Close(st);
+    g_sink += acc + outNBElement;
+}
+
+static void icount_APO_SMA(int iters) {
+    const char *nm = "APO_SMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_APO_SMA_Stream *st = NULL;
+    TA_APO_SMA_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_APO_SMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("APO_SMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_APO_SMA_OpenAndFill(&stf, g_close, g_nPoints, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("APO_SMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_APO_SMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_APO_SMA_Open(&st, g_close, g_nPoints, 12, 26, &v0);
+    ICOUNT_DUMP("APO_SMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_APO_SMA_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("APO_SMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_APO_SMA_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("APO_SMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_APO_SMA_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_AROON(int iters) {
     const char *nm = "AROON";
     int outBegIdx = 0, outNBElement = 0;
@@ -1273,6 +1375,67 @@ static void icount_BBANDS(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_BBANDS_SMA(int iters) {
+    const char *nm = "BBANDS_SMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_BBANDS_SMA_Stream *st = NULL;
+    TA_BBANDS_SMA_Stream *stf = NULL;
+    double v0 = 0.0;
+    double v1 = 0.0;
+    double v2 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_BBANDS_SMA(0, g_nPoints - 1, g_close, 20, 2.000000000000000, 2.000000000000000, &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2);
+    ICOUNT_DUMP("BBANDS_SMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+    acc += g_outBuf1[0];
+    acc += g_outBuf2[0];
+
+    ICOUNT_ZERO();
+    rc = TA_BBANDS_SMA_OpenAndFill(&stf, g_close, g_nPoints, 20, 2.000000000000000, 2.000000000000000, &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2);
+    ICOUNT_DUMP("BBANDS_SMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    acc += g_outBuf1[0];
+    acc += g_outBuf2[0];
+    if( stf ) TA_BBANDS_SMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_BBANDS_SMA_Open(&st, g_close, g_nPoints, 20, 2.000000000000000, 2.000000000000000, &v0, &v1, &v2);
+    ICOUNT_DUMP("BBANDS_SMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_BBANDS_SMA_Update(st, g_close[it & ICOUNT_MASK], &v0, &v1, &v2);
+            acc += v0;
+            acc += v1;
+            acc += v2;
+        }
+        ICOUNT_DUMP("BBANDS_SMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_BBANDS_SMA_Peek(st, g_close[it & ICOUNT_MASK], &v0, &v1, &v2);
+            acc += v0;
+            acc += v1;
+            acc += v2;
+        }
+        ICOUNT_DUMP("BBANDS_SMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_BBANDS_SMA_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_BBW(int iters) {
     const char *nm = "BBW";
     int outBegIdx = 0, outNBElement = 0;
@@ -1321,6 +1484,57 @@ static void icount_BBW(int iters) {
         icount_row(nm, "peek", 0, rc);
     }
     if( st ) TA_BBW_Close(st);
+    g_sink += acc + outNBElement;
+}
+
+static void icount_BBW_SMA(int iters) {
+    const char *nm = "BBW_SMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_BBW_SMA_Stream *st = NULL;
+    TA_BBW_SMA_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_BBW_SMA(0, g_nPoints - 1, g_close, 20, 2.000000000000000, 2.000000000000000, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("BBW_SMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_BBW_SMA_OpenAndFill(&stf, g_close, g_nPoints, 20, 2.000000000000000, 2.000000000000000, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("BBW_SMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_BBW_SMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_BBW_SMA_Open(&st, g_close, g_nPoints, 20, 2.000000000000000, 2.000000000000000, &v0);
+    ICOUNT_DUMP("BBW_SMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_BBW_SMA_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("BBW_SMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_BBW_SMA_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("BBW_SMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_BBW_SMA_Close(st);
     g_sink += acc + outNBElement;
 }
 
@@ -9623,6 +9837,108 @@ static void icount_PPO(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_PPO_EMA(int iters) {
+    const char *nm = "PPO_EMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_PPO_EMA_Stream *st = NULL;
+    TA_PPO_EMA_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_PPO_EMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("PPO_EMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_PPO_EMA_OpenAndFill(&stf, g_close, g_nPoints, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("PPO_EMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_PPO_EMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_PPO_EMA_Open(&st, g_close, g_nPoints, 12, 26, &v0);
+    ICOUNT_DUMP("PPO_EMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_PPO_EMA_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("PPO_EMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_PPO_EMA_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("PPO_EMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_PPO_EMA_Close(st);
+    g_sink += acc + outNBElement;
+}
+
+static void icount_PPO_SMA(int iters) {
+    const char *nm = "PPO_SMA";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_PPO_SMA_Stream *st = NULL;
+    TA_PPO_SMA_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_PPO_SMA(0, g_nPoints - 1, g_close, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("PPO_SMA/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_PPO_SMA_OpenAndFill(&stf, g_close, g_nPoints, 12, 26, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("PPO_SMA/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_PPO_SMA_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_PPO_SMA_Open(&st, g_close, g_nPoints, 12, 26, &v0);
+    ICOUNT_DUMP("PPO_SMA/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_PPO_SMA_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("PPO_SMA/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_PPO_SMA_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("PPO_SMA/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_PPO_SMA_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_PSO(int iters) {
     const char *nm = "PSO";
     int outBegIdx = 0, outNBElement = 0;
@@ -13155,6 +13471,8 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "ALMA") ) { icount_ALMA(iters); fflush(stdout); }
     if( func_matches(filter, "AO") ) { icount_AO(iters); fflush(stdout); }
     if( func_matches(filter, "APO") ) { icount_APO(iters); fflush(stdout); }
+    if( func_matches(filter, "APO_EMA") ) { icount_APO_EMA(iters); fflush(stdout); }
+    if( func_matches(filter, "APO_SMA") ) { icount_APO_SMA(iters); fflush(stdout); }
     if( func_matches(filter, "AROON") ) { icount_AROON(iters); fflush(stdout); }
     if( func_matches(filter, "AROONOSC") ) { icount_AROONOSC(iters); fflush(stdout); }
     if( func_matches(filter, "ASI") ) { icount_ASI(iters); fflush(stdout); }
@@ -13164,7 +13482,9 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "AVGDEV") ) { icount_AVGDEV(iters); fflush(stdout); }
     if( func_matches(filter, "AVGPRICE") ) { icount_AVGPRICE(iters); fflush(stdout); }
     if( func_matches(filter, "BBANDS") ) { icount_BBANDS(iters); fflush(stdout); }
+    if( func_matches(filter, "BBANDS_SMA") ) { icount_BBANDS_SMA(iters); fflush(stdout); }
     if( func_matches(filter, "BBW") ) { icount_BBW(iters); fflush(stdout); }
+    if( func_matches(filter, "BBW_SMA") ) { icount_BBW_SMA(iters); fflush(stdout); }
     if( func_matches(filter, "BETA") ) { icount_BETA(iters); fflush(stdout); }
     if( func_matches(filter, "BOP") ) { icount_BOP(iters); fflush(stdout); }
     if( func_matches(filter, "CCI") ) { icount_CCI(iters); fflush(stdout); }
@@ -13324,6 +13644,8 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "PLUS_DI") ) { icount_PLUS_DI(iters); fflush(stdout); }
     if( func_matches(filter, "PLUS_DM") ) { icount_PLUS_DM(iters); fflush(stdout); }
     if( func_matches(filter, "PPO") ) { icount_PPO(iters); fflush(stdout); }
+    if( func_matches(filter, "PPO_EMA") ) { icount_PPO_EMA(iters); fflush(stdout); }
+    if( func_matches(filter, "PPO_SMA") ) { icount_PPO_SMA(iters); fflush(stdout); }
     if( func_matches(filter, "PSO") ) { icount_PSO(iters); fflush(stdout); }
     if( func_matches(filter, "PSY") ) { icount_PSY(iters); fflush(stdout); }
     if( func_matches(filter, "PVI") ) { icount_PVI(iters); fflush(stdout); }

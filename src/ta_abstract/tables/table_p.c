@@ -414,6 +414,162 @@ DEF_FUNCTION( PPO,
              );
 /* PPO END */
 
+/* PPO_EMA BEGIN */
+static const TA_IntegerRange TA_DEF_PPO_EMA_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_EMA_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_PPO_EMA_FastPeriod,
+   12,
+   "Period of the fast EMA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_PPO_EMA_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_EMA_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_PPO_EMA_SlowPeriod,
+   26,
+   "Period of the slow EMA",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PPO_EMA_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo TA_PPO_EMA_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_PPO_EMA_Inputs[]    =
+{
+  &TA_PPO_EMA_Input0,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_PPO_EMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_PPO_EMA_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_PPO_EMA_OptInputs[] =
+{ &TA_DEF_UI_D_PPO_EMA_FastPeriod,
+  &TA_DEF_UI_D_PPO_EMA_SlowPeriod,
+  NULL
+};
+
+DEF_FUNCTION( PPO_EMA,
+              TA_GroupId_MomentumIndicators,
+              "Percentage oscillator with exponential moving averages",
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
+             );
+/* PPO_EMA END */
+
+/* PPO_SMA BEGIN */
+static const TA_IntegerRange TA_DEF_PPO_SMA_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_SMA_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_PPO_SMA_FastPeriod,
+   12,
+   "Period of the fast SMA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_PPO_SMA_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_SMA_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_PPO_SMA_SlowPeriod,
+   26,
+   "Period of the slow SMA",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PPO_SMA_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo TA_PPO_SMA_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_PPO_SMA_Inputs[]    =
+{
+  &TA_PPO_SMA_Input0,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_PPO_SMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_PPO_SMA_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_PPO_SMA_OptInputs[] =
+{ &TA_DEF_UI_D_PPO_SMA_FastPeriod,
+  &TA_DEF_UI_D_PPO_SMA_SlowPeriod,
+  NULL
+};
+
+DEF_FUNCTION( PPO_SMA,
+              TA_GroupId_MomentumIndicators,
+              "Percentage oscillator with simple moving averages",
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
+             );
+/* PPO_SMA END */
+
 /* PSO BEGIN */
 static const TA_OptInputParameterInfo TA_DEF_UI_D_PSO_FastK_Period =
 {
@@ -675,6 +831,8 @@ const TA_FuncDef *TA_DEF_TableP[] =
    ADD_TO_TABLE(PLUS_DI),
    ADD_TO_TABLE(PLUS_DM),
    ADD_TO_TABLE(PPO),
+   ADD_TO_TABLE(PPO_EMA),
+   ADD_TO_TABLE(PPO_SMA),
    ADD_TO_TABLE(PSO),
    ADD_TO_TABLE(PSY),
    ADD_TO_TABLE(PVI),

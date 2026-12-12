@@ -40,6 +40,19 @@ toc: false
 </ul>
 <p>You must first <a href="/install/c/">install the C/C++ library</a>, which will provide all the shared/static libraries and headers needed to compile and link your program.</p>
 
+### Optional fast paths
+
+The C library enables its optional batch and streaming fast paths by default.
+Set `TA_LIB_FAST_PATHS=0` before calling TA-Lib to use the general
+implementations instead; `1` enables them. Other values, including an empty
+value, are invalid and affected calls return `TA_BAD_PARAM`.
+
+Keep the setting unchanged while a stream using one of these paths is open.
+Its operations reject a changed or invalid setting with `TA_BAD_PARAM`;
+`Close` still releases the handle. Do not modify the process environment
+concurrently with TA-Lib calls. The setting is intended mainly for comparing
+optimized and general implementations.
+
 ## 2.0 How to add TA-Lib to your app {#build}
 
 <p>In your source code, add <b>#include &quot;ta_libc.h&quot;</b> and link to the library named "ta-lib".</p>

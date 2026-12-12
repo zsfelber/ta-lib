@@ -148,6 +148,115 @@ DEF_FUNCTION( BBANDS,
              );
 /* BBANDS END */
 
+/* BBANDS_SMA BEGIN */
+static const TA_IntegerRange TA_DEF_BBANDS_SMA_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBANDS_SMA_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_BBANDS_SMA_TimePeriod,
+   20,
+   "Time period",
+
+   NULL
+};
+
+static const TA_RealRange TA_DEF_BBANDS_SMA_NbDevUp =
+{
+   TA_REAL_MIN,
+   TA_REAL_MAX,
+   2,
+   -2.0,
+   2.0,
+   0.2
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBANDS_SMA_NbDevUp =
+{
+   TA_OptInput_RealRange,
+   "optInNbDevUp",
+   0,
+
+   "Deviations up",
+   (const void *)&TA_DEF_BBANDS_SMA_NbDevUp,
+   2.0,
+   "Deviation multiplier for upper band",
+
+   NULL
+};
+
+static const TA_RealRange TA_DEF_BBANDS_SMA_NbDevDn =
+{
+   TA_REAL_MIN,
+   TA_REAL_MAX,
+   2,
+   -2.0,
+   2.0,
+   0.2
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBANDS_SMA_NbDevDn =
+{
+   TA_OptInput_RealRange,
+   "optInNbDevDn",
+   0,
+
+   "Deviations down",
+   (const void *)&TA_DEF_BBANDS_SMA_NbDevDn,
+   2.0,
+   "Deviation multiplier for lower band",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BBANDS_SMA_UpperBand =
+                               { TA_Output_Real, "outRealUpperBand", TA_OUT_UPPER_LIMIT };
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BBANDS_SMA_MiddleBand =
+                               { TA_Output_Real, "outRealMiddleBand", TA_OUT_LINE };
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BBANDS_SMA_LowerBand =
+                               { TA_Output_Real, "outRealLowerBand", TA_OUT_LOWER_LIMIT };
+
+static const TA_InputParameterInfo    *TA_BBANDS_SMA_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_BBANDS_SMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_BBANDS_SMA_UpperBand,
+  &TA_DEF_UI_Output_Real_BBANDS_SMA_MiddleBand,
+  &TA_DEF_UI_Output_Real_BBANDS_SMA_LowerBand,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_BBANDS_SMA_OptInputs[] =
+{ &TA_DEF_UI_D_BBANDS_SMA_TimePeriod,
+  &TA_DEF_UI_D_BBANDS_SMA_NbDevUp,
+  &TA_DEF_UI_D_BBANDS_SMA_NbDevDn,
+  NULL
+};
+
+DEF_FUNCTION( BBANDS_SMA,
+              TA_GroupId_OverlapStudies,
+              "Bollinger Bands with a simple moving average",
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM
+             );
+/* BBANDS_SMA END */
+
 /* BBW BEGIN */
 static const TA_IntegerRange TA_DEF_BBW_TimePeriod =
 {
@@ -253,6 +362,110 @@ DEF_FUNCTION( BBW,
              );
 /* BBW END */
 
+/* BBW_SMA BEGIN */
+static const TA_IntegerRange TA_DEF_BBW_SMA_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBW_SMA_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_BBW_SMA_TimePeriod,
+   20,
+   "Time period",
+
+   NULL
+};
+
+static const TA_RealRange TA_DEF_BBW_SMA_NbDevUp =
+{
+   TA_REAL_MIN,
+   TA_REAL_MAX,
+   2,
+   -2.0,
+   2.0,
+   0.2
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBW_SMA_NbDevUp =
+{
+   TA_OptInput_RealRange,
+   "optInNbDevUp",
+   0,
+
+   "Deviations up",
+   (const void *)&TA_DEF_BBW_SMA_NbDevUp,
+   2.0,
+   "Deviation multiplier for upper band",
+
+   NULL
+};
+
+static const TA_RealRange TA_DEF_BBW_SMA_NbDevDn =
+{
+   TA_REAL_MIN,
+   TA_REAL_MAX,
+   2,
+   -2.0,
+   2.0,
+   0.2
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBW_SMA_NbDevDn =
+{
+   TA_OptInput_RealRange,
+   "optInNbDevDn",
+   0,
+
+   "Deviations down",
+   (const void *)&TA_DEF_BBW_SMA_NbDevDn,
+   2.0,
+   "Deviation multiplier for lower band",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BBW_SMA_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo TA_BBW_SMA_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_BBW_SMA_Inputs[]    =
+{
+  &TA_BBW_SMA_Input0,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_BBW_SMA_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_BBW_SMA_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_BBW_SMA_OptInputs[] =
+{ &TA_DEF_UI_D_BBW_SMA_TimePeriod,
+  &TA_DEF_UI_D_BBW_SMA_NbDevUp,
+  &TA_DEF_UI_D_BBW_SMA_NbDevDn,
+  NULL
+};
+
+DEF_FUNCTION( BBW_SMA,
+              TA_GroupId_VolatilityIndicators,
+              "Bollinger BandWidth with a simple moving average",
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
+             );
+/* BBW_SMA END */
+
 /* BETA BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BETA_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
@@ -321,7 +534,9 @@ DEF_FUNCTION( BOP,
 const TA_FuncDef *TA_DEF_TableB[] =
 {
    ADD_TO_TABLE(BBANDS),
+   ADD_TO_TABLE(BBANDS_SMA),
    ADD_TO_TABLE(BBW),
+   ADD_TO_TABLE(BBW_SMA),
    ADD_TO_TABLE(BETA),
    ADD_TO_TABLE(BOP),
    NULL

@@ -99,6 +99,7 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
                               int          *outNBElement,
                               double        outReal[] )
 {
+   int fastPathMode;
    TA_RetCode retCode;
    int i;
    int maBegIdx;
@@ -139,184 +140,15 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   if( optInMAType == TA_MAType_SMA )
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
+   /* Use the same fused SMA recurrence in batch and streaming mode. */
+   if( fastPathMode )
    {
-      /* Keep the middle band's divide in the recurrence, where the running
-       * sums' dependency chain hides it; everything downstream of the
-       * variance, the square root included, belongs in the tile pass, where
-       * it vectorizes.
-       */
-      double _mid[256];
-      double maTotal;
-      double shift;
-      double varTotal1;
-      double varTotal2;
-      double meanValue1;
-      double variance;
-      double _invPeriod;
-      double _tempReal;
-      double _peakTotal2;
-      int _i;
-      int _j;
-      int _k;
-      int _outIdx;
-      int _tileBase;
-      int _tileEnd;
-      int _trailingIdx;
-      int _windowStart;
-      int _lookbackTotal;
-      int _barsSinceReseed;
-      _lookbackTotal = optInTimePeriod - 1;
-      if( startIdx < _lookbackTotal )
+      if( optInMAType == TA_MAType_SMA )
       {
-         startIdx = _lookbackTotal;
+         return TA_BBW_SMA(startIdx,endIdx,inReal,optInTimePeriod,optInNbDevUp,optInNbDevDn,outBegIdx,outNBElement,outReal);
       }
-      if( startIdx > endIdx )
-      {
-         *outBegIdx= 0;
-         *outNBElement= 0;
-         return TA_SUCCESS;
-      }
-      _invPeriod = 1.0 / (double)optInTimePeriod;
-      _trailingIdx = startIdx - _lookbackTotal;
-      shift = inReal[_trailingIdx];
-      maTotal = 0.0;
-      varTotal1 = 0.0;
-      varTotal2 = 0.0;
-      for( _j = _trailingIdx; _j < startIdx; _j += 1 )
-      {
-         maTotal += inReal[_j];
-         _tempReal = inReal[_j] - shift;
-         varTotal1 += _tempReal;
-         _tempReal *= _tempReal;
-         varTotal2 += _tempReal;
-      }
-      _i = startIdx;
-      _outIdx = 0;
-      _barsSinceReseed = 32 * optInTimePeriod;
-      _peakTotal2 = varTotal2;
-      do
-      {
-         if( endIdx - _i > 255 )
-         {
-            _tileEnd = _i + 255;
-         } else 
-         {
-            _tileEnd = endIdx;
-         }
-         _tileBase = _outIdx;
-         do
-         {
-            maTotal += inReal[_i];
-            _tempReal = inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;
-            maTotal -= inReal[_trailingIdx];
-            _tempReal = inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 )
-            {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 )
-               {
-                  _tempReal += inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 )
-               {
-                  _tempReal = inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
-               meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) )
-               {
-                  shift = inReal[_i];
-                  varTotal1 = 0.0;
-                  varTotal2 = 0.0;
-                  for( _j = _windowStart; _j <= _i; _j += 1 )
-                  {
-                     _tempReal = inReal[_j] - shift;
-                     varTotal1 += _tempReal;
-                     _tempReal *= _tempReal;
-                     varTotal2 += _tempReal;
-                  }
-                  meanValue1 = varTotal1 * _invPeriod;
-                  variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               }
-               _peakTotal2 = varTotal2;
-               if( variance < 0.000000000001 * (varTotal2 * _invPeriod) )
-               {
-                  variance = 0.0;
-               }
-               _tempReal = inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
-            }
-            /* outReal may be inReal: at startIdx == optInTimePeriod-1 this
-             * slot is the first one the rebuild above reads.
-             */
-            outReal[_outIdx] = variance;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= _tileEnd );
-         /* Each band is rounded as TA_BBANDS rounds it and the width is taken
-          * from the two rounded bands, then scaled after the divide, which
-          * keeps BBW bit-identical to ((upper - lower) / middle) * 100 over
-          * TA_BBANDS' outputs.
-          *
-          * Store, then overwrite: gcc keeps a guarded or selected quotient
-          * scalar under -ftrapping-math, and says nothing.
-          */
-         if( optInNbDevUp == optInNbDevDn )
-         {
-            for( _k = 0; _k < _outIdx - _tileBase; _k += 1 )
-            {
-               middle = _mid[_k];
-               tempReal = sqrt(outReal[_tileBase + _k]) * optInNbDevUp;
-               upper = middle + tempReal;
-               lower = middle - tempReal;
-               outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-               if( middle == 0.0 )
-               {
-                  outReal[_tileBase + _k] = 0.0;
-               }
-            }
-         } else 
-         {
-            for( _k = 0; _k < _outIdx - _tileBase; _k += 1 )
-            {
-               middle = _mid[_k];
-               deviation = sqrt(outReal[_tileBase + _k]);
-               upper = fma(deviation, optInNbDevUp, middle);
-               lower = middle - deviation * optInNbDevDn;
-               outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-               if( middle == 0.0 )
-               {
-                  outReal[_tileBase + _k] = 0.0;
-               }
-            }
-         }
-      } while( _i <= endIdx );
-      *outNBElement= _outIdx;
-      *outBegIdx= startIdx;
-      return TA_SUCCESS;
    }
    if( TA_BBW_Lookback(optInTimePeriod,optInNbDevUp,optInNbDevDn,optInMAType) > endIdx )
    {
@@ -397,6 +229,7 @@ TA_RetCode TA_S_BBW( int    startIdx,
                      int          *outNBElement,
                      double        outReal[] )
 {
+   int fastPathMode;
    TA_RetCode retCode;
    int i;
    int maBegIdx;
@@ -437,168 +270,14 @@ TA_RetCode TA_S_BBW( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   if( optInMAType == TA_MAType_SMA )
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
+   if( fastPathMode )
    {
-      double _mid[256];
-      double maTotal;
-      double shift;
-      double varTotal1;
-      double varTotal2;
-      double meanValue1;
-      double variance;
-      double _invPeriod;
-      double _tempReal;
-      double _peakTotal2;
-      int _i;
-      int _j;
-      int _k;
-      int _outIdx;
-      int _tileBase;
-      int _tileEnd;
-      int _trailingIdx;
-      int _windowStart;
-      int _lookbackTotal;
-      int _barsSinceReseed;
-      _lookbackTotal = optInTimePeriod - 1;
-      if( startIdx < _lookbackTotal )
+      if( optInMAType == TA_MAType_SMA )
       {
-         startIdx = _lookbackTotal;
+         return TA_S_BBW_SMA(startIdx,endIdx,inReal,optInTimePeriod,optInNbDevUp,optInNbDevDn,outBegIdx,outNBElement,outReal);
       }
-      if( startIdx > endIdx )
-      {
-         *outBegIdx= 0;
-         *outNBElement= 0;
-         return TA_SUCCESS;
-      }
-      _invPeriod = 1.0 / (double)optInTimePeriod;
-      _trailingIdx = startIdx - _lookbackTotal;
-      shift = (double)inReal[_trailingIdx];
-      maTotal = 0.0;
-      varTotal1 = 0.0;
-      varTotal2 = 0.0;
-      for( _j = _trailingIdx; _j < startIdx; _j += 1 )
-      {
-         maTotal += (double)inReal[_j];
-         _tempReal = (double)inReal[_j] - shift;
-         varTotal1 += _tempReal;
-         _tempReal *= _tempReal;
-         varTotal2 += _tempReal;
-      }
-      _i = startIdx;
-      _outIdx = 0;
-      _barsSinceReseed = 32 * optInTimePeriod;
-      _peakTotal2 = varTotal2;
-      do
-      {
-         if( endIdx - _i > 255 )
-         {
-            _tileEnd = _i + 255;
-         } else 
-         {
-            _tileEnd = endIdx;
-         }
-         _tileBase = _outIdx;
-         do
-         {
-            maTotal += (double)inReal[_i];
-            _tempReal = (double)inReal[_i] - shift;
-            varTotal1 += _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
-            meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;
-            maTotal -= (double)inReal[_trailingIdx];
-            _tempReal = (double)inReal[_trailingIdx] - shift;
-            varTotal1 -= _tempReal;
-            _tempReal *= _tempReal;
-            varTotal2 -= _tempReal;
-            _trailingIdx += 1;
-            _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 )
-            {
-               _barsSinceReseed = 32 * optInTimePeriod;
-               _windowStart = _i - _lookbackTotal;
-               _tempReal = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 )
-               {
-                  _tempReal += (double)inReal[_j];
-               }
-               shift = _tempReal * _invPeriod;
-               varTotal1 = 0.0;
-               varTotal2 = 0.0;
-               for( _j = _windowStart; _j <= _i; _j += 1 )
-               {
-                  _tempReal = (double)inReal[_j] - shift;
-                  varTotal1 += _tempReal;
-                  _tempReal *= _tempReal;
-                  varTotal2 += _tempReal;
-               }
-               meanValue1 = varTotal1 * _invPeriod;
-               variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               if( variance < 0.000001 * (varTotal2 * _invPeriod) )
-               {
-                  shift = (double)inReal[_i];
-                  varTotal1 = 0.0;
-                  varTotal2 = 0.0;
-                  for( _j = _windowStart; _j <= _i; _j += 1 )
-                  {
-                     _tempReal = (double)inReal[_j] - shift;
-                     varTotal1 += _tempReal;
-                     _tempReal *= _tempReal;
-                     varTotal2 += _tempReal;
-                  }
-                  meanValue1 = varTotal1 * _invPeriod;
-                  variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-               }
-               _peakTotal2 = varTotal2;
-               if( variance < 0.000000000001 * (varTotal2 * _invPeriod) )
-               {
-                  variance = 0.0;
-               }
-               _tempReal = (double)inReal[_windowStart] - shift;
-               varTotal1 -= _tempReal;
-               _tempReal *= _tempReal;
-               varTotal2 -= _tempReal;
-            }
-            outReal[_outIdx] = variance;
-            _outIdx += 1;
-            _i += 1;
-         } while( _i <= _tileEnd );
-         if( optInNbDevUp == optInNbDevDn )
-         {
-            for( _k = 0; _k < _outIdx - _tileBase; _k += 1 )
-            {
-               middle = _mid[_k];
-               tempReal = sqrt(outReal[_tileBase + _k]) * optInNbDevUp;
-               upper = middle + tempReal;
-               lower = middle - tempReal;
-               outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-               if( middle == 0.0 )
-               {
-                  outReal[_tileBase + _k] = 0.0;
-               }
-            }
-         } else 
-         {
-            for( _k = 0; _k < _outIdx - _tileBase; _k += 1 )
-            {
-               middle = _mid[_k];
-               deviation = sqrt(outReal[_tileBase + _k]);
-               upper = fma(deviation, optInNbDevUp, middle);
-               lower = middle - deviation * optInNbDevDn;
-               outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-               if( middle == 0.0 )
-               {
-                  outReal[_tileBase + _k] = 0.0;
-               }
-            }
-         }
-      } while( _i <= endIdx );
-      *outNBElement= _outIdx;
-      *outBegIdx= startIdx;
-      return TA_SUCCESS;
    }
    if( TA_BBW_Lookback(optInTimePeriod,optInNbDevUp,optInNbDevDn,optInMAType) > endIdx )
    {
@@ -675,6 +354,9 @@ struct TA_BBW_Stream {
    double optInNbDevUp;
    double optInNbDevDn;
    TA_MAType optInMAType;
+   int fastPathMode;
+   int fastPathArm;
+   void *fastPathSub;
    TA_MA_Stream *sub0;
    TA_VAR_Stream *sub1;
 };
@@ -732,6 +414,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_OpenImpl( struct TA_BBW_Stream **str
 {
    struct TA_BBW_Stream *sp;
    int endIdx;
+   int fastPathMode;
    int dummyBegIdx;
    int dummyNBElement;
    TA_RetCode subRc;
@@ -767,6 +450,32 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_OpenImpl( struct TA_BBW_Stream **str
    }
 
    endIdx = historyLen - 1;
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
+   if( fastPathMode && (optInMAType == TA_MAType_SMA) )
+   {
+      TA_BBW_SMA_Stream *sub = NULL;
+      TA_RetCode rc;
+      if( outStride )
+         rc = TA_BBW_SMA_OpenAndFillInternal( &sub, inReal, startIdx, historyLen, optInTimePeriod, optInNbDevUp, optInNbDevDn, outBegIdx, outNBElement, outReal );
+      else
+      {
+         rc = TA_BBW_SMA_OpenInternal( &sub, inReal, startIdx, historyLen, optInTimePeriod, optInNbDevUp, optInNbDevDn, outReal );
+         if( rc == TA_SUCCESS ) rc = TA_BBW_SMA_OutRange( sub, outBegIdx, outNBElement );
+      }
+      if( rc != TA_SUCCESS ) { TA_BBW_SMA_Close( sub ); return rc; }
+      sp = (struct TA_BBW_Stream *)TA_Malloc( sizeof(*sp) );
+      if( !sp ) { TA_BBW_SMA_Close( sub ); return TA_ALLOC_ERR; }
+      memset( sp, 0, sizeof(*sp) );
+      sp->fastPathMode = fastPathMode;
+      sp->fastPathArm = 1;
+      sp->fastPathSub = sub;
+      sp->outRangeBegIdx = *outBegIdx;
+      sp->outRangeCount = *outNBElement;
+      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      *stream = sp;
+      return TA_SUCCESS;
+   }
    dummyBegIdx = 0;
    dummyNBElement = 0;
    subRc = TA_SUCCESS;
@@ -791,6 +500,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_OpenImpl( struct TA_BBW_Stream **str
       double upper;
       double lower;
       double *tempBuffer;
+      /* Use the same fused SMA recurrence in batch and streaming mode. */
       if( TA_BBW_Lookback(optInTimePeriod,optInNbDevUp,optInNbDevDn,optInMAType) > endIdx )
       {
          dummyBegIdx = 0;
@@ -896,6 +606,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_OpenImpl( struct TA_BBW_Stream **str
       *outNBElement = dummyNBElement;
       if( !outStride ) outReal[0] = sc_outReal[dummyNBElement - 1];
       if( !outStride ) TA_Free( sc_outReal );
+      sp->fastPathMode = fastPathMode;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
@@ -978,6 +689,19 @@ TA_LIB_API TA_RetCode TA_BBW_Update( TA_BBW_Stream *stream, double inReal, doubl
       return TA_OUT_OF_RANGE_END_INDEX;
    if( !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_BBW_SMA_Update( (TA_BBW_SMA_Stream *)stream->fastPathSub, inReal, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outReal = *outReal;
+      stream->outRangeCount++;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
    retCode = TA_BBW_StepImpl( stream, inReal, outReal );
    if( retCode != TA_SUCCESS ) return retCode;
    stream->cur_outReal = *outReal;
@@ -999,6 +723,17 @@ TA_LIB_API TA_RetCode TA_BBW_Peek( const TA_BBW_Stream *stream, double inReal, d
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_BBW_SMA_Peek( (const TA_BBW_SMA_Stream *)stream->fastPathSub, inReal, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
 
    /* Pipeline the new bar through the sub-streams (batch tail order). */
    {
@@ -1040,6 +775,11 @@ TA_LIB_API TA_RetCode TA_BBW_Peek( const TA_BBW_Stream *stream, double inReal, d
 TA_LIB_API TA_RetCode TA_BBW_Close( TA_BBW_Stream *stream )
 {
    if( !stream ) return TA_SUCCESS;
+   switch( stream->fastPathArm )
+   {
+   case 1: TA_BBW_SMA_Close( (TA_BBW_SMA_Stream *)stream->fastPathSub ); break;
+   default: break;
+   }
    TA_MA_Close( stream->sub0 );
    TA_VAR_Close( stream->sub1 );
    TA_Free( stream );
@@ -1095,6 +835,7 @@ TA_LIB_API TA_RetCode TA_BBW_UpdateMany( TA_BBW_Stream *stream, const double inR
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
@@ -1115,7 +856,20 @@ TA_RetCode TA_BBW_UpdateManyInternal( struct TA_BBW_Stream *stream, const double
    int i;
    double smallScratch[16 * 2];
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_BBW_SMA_UpdateManyInternal( (TA_BBW_SMA_Stream *)stream->fastPathSub, inReal, nbBars, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outReal = outReal[nbBars - 1];
+      stream->outRangeCount += nbBars;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
    if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 2 ) return TA_ALLOC_ERR;
    scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 2 );
    if( !scratch ) return TA_ALLOC_ERR;
@@ -1137,6 +891,7 @@ done:
 TA_LIB_API TA_RetCode TA_BBW_Value( const TA_BBW_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    *outReal = stream->cur_outReal;
    return TA_SUCCESS;
 }
@@ -1144,6 +899,7 @@ TA_LIB_API TA_RetCode TA_BBW_Value( const TA_BBW_Stream *stream, double *outReal
 TA_LIB_API TA_RetCode TA_BBW_OutRange( const TA_BBW_Stream *stream, int *outBegIdx, int *outNBElement )
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
    *outNBElement = stream->outRangeCount;
    return TA_SUCCESS;
@@ -1152,8 +908,14 @@ TA_LIB_API TA_RetCode TA_BBW_OutRange( const TA_BBW_Stream *stream, int *outBegI
 TA_LIB_API TA_RetCode TA_BBW_Advance( TA_BBW_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
+   switch( stream->fastPathArm )
+   {
+   case 1: { TA_RetCode rc = TA_BBW_SMA_Advance( (TA_BBW_SMA_Stream *)stream->fastPathSub ); if( rc != TA_SUCCESS ) return rc; break; }
+   default: break;
+   }
    stream->outRangeCount++;
    return TA_SUCCESS;
 }
@@ -1165,17 +927,32 @@ TA_LIB_API TA_RetCode TA_BBW_Clone( const TA_BBW_Stream *stream, TA_BBW_Stream *
    if( !clone ) return TA_BAD_PARAM;
    *clone = NULL;
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    sp = (struct TA_BBW_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
    sp->sub0 = NULL;
    sp->sub1 = NULL;
+   sp->fastPathSub = NULL;
    if( stream->sub0 )
    { TA_RetCode subRc = TA_MA_Clone( stream->sub0, &sp->sub0 );
      if( subRc != TA_SUCCESS ) { TA_BBW_Close( sp ); return subRc; } }
    if( stream->sub1 )
    { TA_RetCode subRc = TA_VAR_Clone( stream->sub1, &sp->sub1 );
      if( subRc != TA_SUCCESS ) { TA_BBW_Close( sp ); return subRc; } }
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_BBW_SMA_Stream *sub = NULL;
+      TA_RetCode rc = TA_BBW_SMA_Clone( (const TA_BBW_SMA_Stream *)stream->fastPathSub, &sub );
+      sp->fastPathSub = sub;
+      if( rc != TA_SUCCESS ) { TA_BBW_Close( sp ); return rc; }
+      break;
+   }
+   default: break;
+   }
+
    *clone = sp;
    return TA_SUCCESS;
 }

@@ -53,6 +53,8 @@ import * as m_alligator from '../src/func/alligator.ts';
 import * as m_alma from '../src/func/alma.ts';
 import * as m_ao from '../src/func/ao.ts';
 import * as m_apo from '../src/func/apo.ts';
+import * as m_apoEma from '../src/func/apoEma.ts';
+import * as m_apoSma from '../src/func/apoSma.ts';
 import * as m_aroon from '../src/func/aroon.ts';
 import * as m_aroonosc from '../src/func/aroonosc.ts';
 import * as m_asi from '../src/func/asi.ts';
@@ -62,7 +64,9 @@ import * as m_atr from '../src/func/atr.ts';
 import * as m_avgdev from '../src/func/avgdev.ts';
 import * as m_avgprice from '../src/func/avgprice.ts';
 import * as m_bbands from '../src/func/bbands.ts';
+import * as m_bbandsSma from '../src/func/bbandsSma.ts';
 import * as m_bbw from '../src/func/bbw.ts';
+import * as m_bbwSma from '../src/func/bbwSma.ts';
 import * as m_beta from '../src/func/beta.ts';
 import * as m_bop from '../src/func/bop.ts';
 import * as m_cci from '../src/func/cci.ts';
@@ -222,6 +226,8 @@ import * as m_percentrank from '../src/func/percentrank.ts';
 import * as m_plusDi from '../src/func/plusDi.ts';
 import * as m_plusDm from '../src/func/plusDm.ts';
 import * as m_ppo from '../src/func/ppo.ts';
+import * as m_ppoEma from '../src/func/ppoEma.ts';
+import * as m_ppoSma from '../src/func/ppoSma.ts';
 import * as m_pso from '../src/func/pso.ts';
 import * as m_psy from '../src/func/psy.ts';
 import * as m_pvi from '../src/func/pvi.ts';
@@ -705,6 +711,34 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'APO_EMA',
+    batch: m_apoEma.apoEmaPositional,
+    body: m_apoEma.apoEmaImpl,
+    lookback: m_apoEma.apoEmaLookbackPositional,
+    open: m_apoEma.apoEmaOpenPositional,
+    fill: m_apoEma.apoEmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
+    name: 'APO_SMA',
+    batch: m_apoSma.apoSmaPositional,
+    body: m_apoSma.apoSmaImpl,
+    lookback: m_apoSma.apoSmaLookbackPositional,
+    open: m_apoSma.apoSmaOpenPositional,
+    fill: m_apoSma.apoSmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
     name: 'AROON',
     batch: m_aroon.aroonPositional,
     body: m_aroon.aroonImpl,
@@ -862,6 +896,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'BBANDS_SMA',
+    batch: m_bbandsSma.bbandsSmaPositional,
+    body: m_bbandsSma.bbandsSmaImpl,
+    lookback: m_bbandsSma.bbandsSmaLookbackPositional,
+    open: m_bbandsSma.bbandsSmaOpenPositional,
+    fill: m_bbandsSma.bbandsSmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f', 'f', 'f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT],
+      ['minimums', 2, -3e37, -3e37],
+    ],
+  },
+  {
     name: 'BBW',
     batch: m_bbw.bbwPositional,
     body: m_bbw.bbwImpl,
@@ -907,6 +955,20 @@ const PROBES: Probe[] = [
       ['optInMAType=ALMA, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.ALMA],
       ['optInMAType=SSF', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
       ['optInMAType=SSF, periods doubled', 40, Core.REAL_DEFAULT, Core.REAL_DEFAULT, MAType.SSF],
+    ],
+  },
+  {
+    name: 'BBW_SMA',
+    batch: m_bbwSma.bbwSmaPositional,
+    body: m_bbwSma.bbwSmaImpl,
+    lookback: m_bbwSma.bbwSmaLookbackPositional,
+    open: m_bbwSma.bbwSmaOpenPositional,
+    fill: m_bbwSma.bbwSmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT, Core.REAL_DEFAULT],
+      ['minimums', 2, -3e37, -3e37],
     ],
   },
   {
@@ -3466,6 +3528,34 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'PPO_EMA',
+    batch: m_ppoEma.ppoEmaPositional,
+    body: m_ppoEma.ppoEmaImpl,
+    lookback: m_ppoEma.ppoEmaLookbackPositional,
+    open: m_ppoEma.ppoEmaOpenPositional,
+    fill: m_ppoEma.ppoEmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
+    name: 'PPO_SMA',
+    batch: m_ppoSma.ppoSmaPositional,
+    body: m_ppoSma.ppoSmaImpl,
+    lookback: m_ppoSma.ppoSmaLookbackPositional,
+    open: m_ppoSma.ppoSmaOpenPositional,
+    fill: m_ppoSma.ppoSmaOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.INTEGER_DEFAULT],
+      ['minimums', 2, 2],
+    ],
+  },
+  {
     name: 'PSO',
     batch: m_pso.psoPositional,
     body: m_pso.psoImpl,
@@ -4576,7 +4666,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 250;
+const CORPUS = 256;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

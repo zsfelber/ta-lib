@@ -38,8 +38,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   MAType, ac, acOpen, acOpenAndFill, adx, adxOpen, adxOpenAndFill, adxr,
-  adxrOpen, adxrOpenAndFill, ao, aoOpen, aoOpenAndFill, apo, apoOpen,
-  apoOpenAndFill, aroon, aroonOpen, aroonOpenAndFill, aroonosc, aroonoscOpen,
+  adxrOpen, adxrOpenAndFill, ao, aoOpen, aoOpenAndFill, apo, apoEma, apoEmaOpen,
+  apoEmaOpenAndFill, apoOpen, apoOpenAndFill, apoSma, apoSmaOpen,
+  apoSmaOpenAndFill, aroon, aroonOpen, aroonOpenAndFill, aroonosc, aroonoscOpen,
   aroonoscOpenAndFill, asi, asiOpen, asiOpenAndFill, bop, bopOpen,
   bopOpenAndFill, cci, cciOpen, cciOpenAndFill, cg, cgOpen, cgOpenAndFill, chop,
   chopOpen, chopOpenAndFill, choptr, choptrOpen, choptrOpenAndFill, cmo,
@@ -57,7 +58,8 @@ import {
   mfiOpenAndFill, minusDi, minusDiOpen, minusDiOpenAndFill, minusDm,
   minusDmOpen, minusDmOpenAndFill, mom, momOpen, momOpenAndFill, plusDi,
   plusDiOpen, plusDiOpenAndFill, plusDm, plusDmOpen, plusDmOpenAndFill, ppo,
-  ppoOpen, ppoOpenAndFill, pso, psoOpen, psoOpenAndFill, psy, psyOpen,
+  ppoEma, ppoEmaOpen, ppoEmaOpenAndFill, ppoOpen, ppoOpenAndFill, ppoSma,
+  ppoSmaOpen, ppoSmaOpenAndFill, pso, psoOpen, psoOpenAndFill, psy, psyOpen,
   psyOpenAndFill, qstick, qstickOpen, qstickOpenAndFill, roc, rocOpen,
   rocOpenAndFill, rocp, rocpOpen, rocpOpenAndFill, rocr, rocr100, rocr100Open,
   rocr100OpenAndFill, rocrOpen, rocrOpenAndFill, rsi, rsiOpen, rsiOpenAndFill,
@@ -348,6 +350,96 @@ test('APO: apoOpenAndFill example', () => {
     slowPeriod: 26,
     maType: MAType.EMA,
   });
+  assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
+  assert.ok(values.length > 0);
+  for (let k = 0; k < values.length; k++) {
+    assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('APO_EMA: apoEma example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const { begIdx, values } = apoEma(series, { fastPeriod: 12, slowPeriod: 26 });
+  console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+
+  const count = values.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.ok(values.every(Number.isFinite));
+});
+
+test('APO_EMA: apoEmaOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = apoEmaOpen(series, { fastPeriod: 12, slowPeriod: 26 });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked, updated));
+  assert.ok(Object.is(stream.value(), updated));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('APO_EMA: apoEmaOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const { stream, begIdx, values } = apoEmaOpenAndFill(series, {
+    fastPeriod: 12,
+    slowPeriod: 26,
+  });
+  // values[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = apoEma(series, { fastPeriod: 12, slowPeriod: 26 });
+  assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
+  assert.ok(values.length > 0);
+  for (let k = 0; k < values.length; k++) {
+    assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('APO_SMA: apoSma example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const { begIdx, values } = apoSma(series, { fastPeriod: 12, slowPeriod: 26 });
+  console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+
+  const count = values.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.ok(values.every(Number.isFinite));
+});
+
+test('APO_SMA: apoSmaOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = apoSmaOpen(series, { fastPeriod: 12, slowPeriod: 26 });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked, updated));
+  assert.ok(Object.is(stream.value(), updated));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('APO_SMA: apoSmaOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const { stream, begIdx, values } = apoSmaOpenAndFill(series, {
+    fastPeriod: 12,
+    slowPeriod: 26,
+  });
+  // values[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = apoSma(series, { fastPeriod: 12, slowPeriod: 26 });
   assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
   assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
   assert.ok(values.length > 0);
@@ -2602,6 +2694,96 @@ test('PPO: ppoOpenAndFill example', () => {
     slowPeriod: 26,
     maType: MAType.EMA,
   });
+  assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
+  assert.ok(values.length > 0);
+  for (let k = 0; k < values.length; k++) {
+    assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('PPO_EMA: ppoEma example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const { begIdx, values } = ppoEma(series, { fastPeriod: 12, slowPeriod: 26 });
+  console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+
+  const count = values.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.ok(values.every(Number.isFinite));
+});
+
+test('PPO_EMA: ppoEmaOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = ppoEmaOpen(series, { fastPeriod: 12, slowPeriod: 26 });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked, updated));
+  assert.ok(Object.is(stream.value(), updated));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('PPO_EMA: ppoEmaOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const { stream, begIdx, values } = ppoEmaOpenAndFill(series, {
+    fastPeriod: 12,
+    slowPeriod: 26,
+  });
+  // values[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = ppoEma(series, { fastPeriod: 12, slowPeriod: 26 });
+  assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
+  assert.ok(values.length > 0);
+  for (let k = 0; k < values.length; k++) {
+    assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('PPO_SMA: ppoSma example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const { begIdx, values } = ppoSma(series, { fastPeriod: 12, slowPeriod: 26 });
+  console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+
+  const count = values.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.ok(values.every(Number.isFinite));
+});
+
+test('PPO_SMA: ppoSmaOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = ppoSmaOpen(series, { fastPeriod: 12, slowPeriod: 26 });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked, updated));
+  assert.ok(Object.is(stream.value(), updated));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('PPO_SMA: ppoSmaOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const { stream, begIdx, values } = ppoSmaOpenAndFill(series, {
+    fastPeriod: 12,
+    slowPeriod: 26,
+  });
+  // values[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = ppoSma(series, { fastPeriod: 12, slowPeriod: 26 });
   assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
   assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
   assert.ok(values.length > 0);

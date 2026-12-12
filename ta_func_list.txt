@@ -11,6 +11,8 @@ ALLIGATOR           Williams Alligator
 ALMA                Arnaud Legoux Moving Average
 AO                  Awesome Oscillator
 APO                 Absolute Price Oscillator
+APO_EMA             Absolute Price Oscillator with exponential moving averages
+APO_SMA             Absolute Price Oscillator with simple moving averages
 AROON               Aroon
 AROONOSC            Aroon Oscillator
 ASI                 Wilder Accumulative Swing Index
@@ -20,7 +22,9 @@ ATR                 Average True Range
 AVGDEV              Average Deviation
 AVGPRICE            Average Price
 BBANDS              Bollinger Bands
+BBANDS_SMA          Bollinger Bands with a simple moving average
 BBW                 Bollinger BandWidth
+BBW_SMA             Bollinger BandWidth with a simple moving average
 BETA                Beta
 BOP                 Balance Of Power
 CCI                 Commodity Channel Index
@@ -180,6 +184,8 @@ PERCENTRANK         Percent Rank
 PLUS_DI             Plus Directional Indicator
 PLUS_DM             Plus Directional Movement
 PPO                 Percentage Price Oscillator
+PPO_EMA             Percentage oscillator with exponential moving averages
+PPO_SMA             Percentage oscillator with simple moving averages
 PSO                 Premier Stochastic Oscillator
 PSY                 Psychological Line
 PVI                 Positive Volume Index

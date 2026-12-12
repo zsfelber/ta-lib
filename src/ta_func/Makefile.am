@@ -16,6 +16,8 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_ALMA.c \
 	ta_AO.c \
 	ta_APO.c \
+	ta_APO_EMA.c \
+	ta_APO_SMA.c \
 	ta_AROON.c \
 	ta_AROONOSC.c \
 	ta_ASI.c \
@@ -25,7 +27,9 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_AVGDEV.c \
 	ta_AVGPRICE.c \
 	ta_BBANDS.c \
+	ta_BBANDS_SMA.c \
 	ta_BBW.c \
+	ta_BBW_SMA.c \
 	ta_BETA.c \
 	ta_BOP.c \
 	ta_CCI.c \
@@ -185,6 +189,8 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_PLUS_DI.c \
 	ta_PLUS_DM.c \
 	ta_PPO.c \
+	ta_PPO_EMA.c \
+	ta_PPO_SMA.c \
 	ta_PSO.c \
 	ta_PSY.c \
 	ta_PVI.c \

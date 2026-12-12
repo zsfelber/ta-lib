@@ -129,6 +129,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeAlma(),
             MakeAo(),
             MakeApo(),
+            MakeApoEma(),
+            MakeApoSma(),
             MakeAroon(),
             MakeAroonosc(),
             MakeAsi(),
@@ -138,7 +140,9 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeAvgdev(),
             MakeAvgprice(),
             MakeBbands(),
+            MakeBbandsSma(),
             MakeBbw(),
+            MakeBbwSma(),
             MakeBeta(),
             MakeBop(),
             MakeCci(),
@@ -298,6 +302,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakePlusDi(),
             MakePlusDm(),
             MakePpo(),
+            MakePpoEma(),
+            MakePpoSma(),
             MakePso(),
             MakePsy(),
             MakePvi(),
@@ -742,6 +748,58 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             core.Apo(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), c.RealOut(0)));
 
+    private static FuncInfo MakeApoEma() => new(
+        name: "APO_EMA",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Absolute Price Oscillator with exponential moving averages",
+        flags: FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast EMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow EMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.ApoEmaLookback(c.IntOpt(0), c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.ApoEmaDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.ApoEma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), c.RealOut(0)));
+
+    private static FuncInfo MakeApoSma() => new(
+        name: "APO_SMA",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Absolute Price Oscillator with simple moving averages",
+        flags: FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast SMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow SMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.ApoSmaLookback(c.IntOpt(0), c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.ApoSmaDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.ApoSma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), c.RealOut(0)));
+
     private static FuncInfo MakeAroon() => new(
         name: "AROON",
         group: FunctionGroup.MomentumIndicators,
@@ -964,6 +1022,35 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             core.Bbands(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), c.RealOut(0), c.RealOut(1), c.RealOut(2)));
 
+    private static FuncInfo MakeBbandsSma() => new(
+        name: "BBANDS_SMA",
+        group: FunctionGroup.OverlapStudies,
+        hint: "Bollinger Bands with a simple moving average",
+        flags: FuncFlags.Overlap | FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 20, 4, 200, 1)),
+            new OptInputInfo("optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
+            new OptInputInfo("optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outRealUpperBand", OutputFlags.UpperLimit),
+            new OutputInfo(OutputKind.Real, "outRealMiddleBand", OutputFlags.Line),
+            new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.BbandsSmaLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
+        displayShift: static (core, c, outputIdx) => core.BbandsSmaDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.BbandsSma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), c.RealOut(0), c.RealOut(1), c.RealOut(2)));
+
     private static FuncInfo MakeBbw() => new(
         name: "BBW",
         group: FunctionGroup.VolatilityIndicators,
@@ -991,6 +1078,33 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Bbw(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), c.RealOut(0)));
+
+    private static FuncInfo MakeBbwSma() => new(
+        name: "BBW_SMA",
+        group: FunctionGroup.VolatilityIndicators,
+        hint: "Bollinger BandWidth with a simple moving average",
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 20, 4, 200, 1)),
+            new OptInputInfo("optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
+            new OptInputInfo("optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.BbwSmaLookback(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
+        displayShift: static (core, c, outputIdx) => core.BbwSmaDisplayShift(c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.BbwSma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), c.RealOut(0)));
 
     private static FuncInfo MakeBeta() => new(
         name: "BETA",
@@ -4845,6 +4959,58 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Ppo(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), c.RealOut(0)));
+
+    private static FuncInfo MakePpoEma() => new(
+        name: "PPO_EMA",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Percentage oscillator with exponential moving averages",
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast EMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow EMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.PpoEmaLookback(c.IntOpt(0), c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.PpoEmaDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.PpoEma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), c.RealOut(0)));
+
+    private static FuncInfo MakePpoSma() => new(
+        name: "PPO_SMA",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Percentage oscillator with simple moving averages",
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast SMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow SMA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.PpoSmaLookback(c.IntOpt(0), c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.PpoSmaDisplayShift(c.IntOpt(0), c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.PpoSma(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), c.RealOut(0)));
 
     private static FuncInfo MakePso() => new(
         name: "PSO",

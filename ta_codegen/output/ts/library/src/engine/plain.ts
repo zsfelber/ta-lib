@@ -67,6 +67,10 @@ export { ao, aoLookback, aoDisplayShift, aoOpen, aoOpenAndFill, AoStream } from 
 export type { AoOptions, AoResult } from '../func/ao.ts';
 export { apo, apoLookback, apoDisplayShift, apoOpen, apoOpenAndFill, ApoStream } from '../func/apo.ts';
 export type { ApoOptions, ApoResult } from '../func/apo.ts';
+export { apoEma, apoEmaLookback, apoEmaDisplayShift, apoEmaOpen, apoEmaOpenAndFill, ApoEmaStream } from '../func/apoEma.ts';
+export type { ApoEmaOptions, ApoEmaResult } from '../func/apoEma.ts';
+export { apoSma, apoSmaLookback, apoSmaDisplayShift, apoSmaOpen, apoSmaOpenAndFill, ApoSmaStream } from '../func/apoSma.ts';
+export type { ApoSmaOptions, ApoSmaResult } from '../func/apoSma.ts';
 export { aroon, aroonLookback, aroonDisplayShift, aroonOpen, aroonOpenAndFill, AroonStream, AroonOut } from '../func/aroon.ts';
 export type { AroonOptions, AroonResult } from '../func/aroon.ts';
 export { aroonosc, aroonoscLookback, aroonoscDisplayShift, aroonoscOpen, aroonoscOpenAndFill, AroonoscStream } from '../func/aroonosc.ts';
@@ -85,8 +89,12 @@ export { avgprice, avgpriceLookback, avgpriceDisplayShift, avgpriceOpen, avgpric
 export type { AvgpriceOptions, AvgpriceResult } from '../func/avgprice.ts';
 export { bbands, bbandsLookback, bbandsDisplayShift, bbandsOpen, bbandsOpenAndFill, BbandsStream, BbandsOut } from '../func/bbands.ts';
 export type { BbandsOptions, BbandsResult } from '../func/bbands.ts';
+export { bbandsSma, bbandsSmaLookback, bbandsSmaDisplayShift, bbandsSmaOpen, bbandsSmaOpenAndFill, BbandsSmaStream, BbandsSmaOut } from '../func/bbandsSma.ts';
+export type { BbandsSmaOptions, BbandsSmaResult } from '../func/bbandsSma.ts';
 export { bbw, bbwLookback, bbwDisplayShift, bbwOpen, bbwOpenAndFill, BbwStream } from '../func/bbw.ts';
 export type { BbwOptions, BbwResult } from '../func/bbw.ts';
+export { bbwSma, bbwSmaLookback, bbwSmaDisplayShift, bbwSmaOpen, bbwSmaOpenAndFill, BbwSmaStream } from '../func/bbwSma.ts';
+export type { BbwSmaOptions, BbwSmaResult } from '../func/bbwSma.ts';
 export { beta, betaLookback, betaDisplayShift, betaOpen, betaOpenAndFill, BetaStream } from '../func/beta.ts';
 export type { BetaOptions, BetaResult } from '../func/beta.ts';
 export { bop, bopLookback, bopDisplayShift, bopOpen, bopOpenAndFill, BopStream } from '../func/bop.ts';
@@ -405,6 +413,10 @@ export { plusDm, plusDmLookback, plusDmDisplayShift, plusDmOpen, plusDmOpenAndFi
 export type { PlusDmOptions, PlusDmResult } from '../func/plusDm.ts';
 export { ppo, ppoLookback, ppoDisplayShift, ppoOpen, ppoOpenAndFill, PpoStream } from '../func/ppo.ts';
 export type { PpoOptions, PpoResult } from '../func/ppo.ts';
+export { ppoEma, ppoEmaLookback, ppoEmaDisplayShift, ppoEmaOpen, ppoEmaOpenAndFill, PpoEmaStream } from '../func/ppoEma.ts';
+export type { PpoEmaOptions, PpoEmaResult } from '../func/ppoEma.ts';
+export { ppoSma, ppoSmaLookback, ppoSmaDisplayShift, ppoSmaOpen, ppoSmaOpenAndFill, PpoSmaStream } from '../func/ppoSma.ts';
+export type { PpoSmaOptions, PpoSmaResult } from '../func/ppoSma.ts';
 export { pso, psoLookback, psoDisplayShift, psoOpen, psoOpenAndFill, PsoStream } from '../func/pso.ts';
 export type { PsoOptions, PsoResult } from '../func/pso.ts';
 export { psy, psyLookback, psyDisplayShift, psyOpen, psyOpenAndFill, PsyStream } from '../func/psy.ts';

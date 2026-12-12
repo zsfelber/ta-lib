@@ -1411,6 +1411,208 @@ TA_LIB_API TA_RetCode TA_APO_Advance( TA_APO_Stream *stream );
 TA_LIB_API TA_RetCode TA_APO_Clone( const TA_APO_Stream *stream, TA_APO_Stream **clone );
 
 /*
+ * TA_APO_EMA - Absolute Price Oscillator with exponential moving averages
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInFastPeriod:(From 2 to 10000)
+ *    Period of the fast EMA
+ * 
+ * optInSlowPeriod:(From 2 to 10000)
+ *    Period of the slow EMA
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_APO_EMA( int    startIdx,
+                                  int    endIdx,
+                                             const double inReal[],
+                                             int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_APO_EMA( int    startIdx,
+                                    int    endIdx,
+                                               const float  inReal[],
+                                               int           optInFastPeriod, /* From 2 to 10000 */
+                                               int           optInSlowPeriod, /* From 2 to 10000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outReal[] );
+
+TA_LIB_API int TA_APO_EMA_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod );  /* From 2 to 10000 */
+TA_LIB_API int TA_APO_EMA_DisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_APO_EMA: incremental per-bar evaluation.
+ */
+typedef struct TA_APO_EMA_Stream TA_APO_EMA_Stream;
+
+TA_LIB_API TA_RetCode TA_APO_EMA_Open( TA_APO_EMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_APO_EMA_Update( TA_APO_EMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
+ */
+TA_LIB_API TA_RetCode TA_APO_EMA_UpdateMany( TA_APO_EMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
+TA_LIB_API TA_RetCode TA_APO_EMA_Peek( const TA_APO_EMA_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_APO_EMA_Close( TA_APO_EMA_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_APO_EMA( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_APO_EMA_OpenAndFill( TA_APO_EMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_APO_EMA_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_APO_EMA_Value( const TA_APO_EMA_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_APO_EMA reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_APO_EMA_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_APO_EMA_OutRange( const TA_APO_EMA_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_APO_EMA_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_APO_EMA_Advance( TA_APO_EMA_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_APO_EMA_Clone( const TA_APO_EMA_Stream *stream, TA_APO_EMA_Stream **clone );
+
+/*
+ * TA_APO_SMA - Absolute Price Oscillator with simple moving averages
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInFastPeriod:(From 2 to 10000)
+ *    Period of the fast SMA
+ * 
+ * optInSlowPeriod:(From 2 to 10000)
+ *    Period of the slow SMA
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_APO_SMA( int    startIdx,
+                                  int    endIdx,
+                                             const double inReal[],
+                                             int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_APO_SMA( int    startIdx,
+                                    int    endIdx,
+                                               const float  inReal[],
+                                               int           optInFastPeriod, /* From 2 to 10000 */
+                                               int           optInSlowPeriod, /* From 2 to 10000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outReal[] );
+
+TA_LIB_API int TA_APO_SMA_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod );  /* From 2 to 10000 */
+TA_LIB_API int TA_APO_SMA_DisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_APO_SMA: incremental per-bar evaluation.
+ */
+typedef struct TA_APO_SMA_Stream TA_APO_SMA_Stream;
+
+TA_LIB_API TA_RetCode TA_APO_SMA_Open( TA_APO_SMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_APO_SMA_Update( TA_APO_SMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
+ */
+TA_LIB_API TA_RetCode TA_APO_SMA_UpdateMany( TA_APO_SMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
+TA_LIB_API TA_RetCode TA_APO_SMA_Peek( const TA_APO_SMA_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_APO_SMA_Close( TA_APO_SMA_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_APO_SMA( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_APO_SMA_OpenAndFill( TA_APO_SMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_APO_SMA_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_APO_SMA_Value( const TA_APO_SMA_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_APO_SMA reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_APO_SMA_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_APO_SMA_OutRange( const TA_APO_SMA_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_APO_SMA_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_APO_SMA_Advance( TA_APO_SMA_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_APO_SMA_Clone( const TA_APO_SMA_Stream *stream, TA_APO_SMA_Stream **clone );
+
+/*
  * TA_AROON - Aroon
  * 
  * Input  = High, Low
@@ -2285,6 +2487,117 @@ TA_LIB_API TA_RetCode TA_BBANDS_Advance( TA_BBANDS_Stream *stream );
 TA_LIB_API TA_RetCode TA_BBANDS_Clone( const TA_BBANDS_Stream *stream, TA_BBANDS_Stream **clone );
 
 /*
+ * TA_BBANDS_SMA - Bollinger Bands with a simple moving average
+ * 
+ * Input  = double
+ * Output = double, double, double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 10000)
+ *    Time period
+ * 
+ * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Deviation multiplier for upper band
+ * 
+ * optInNbDevDn:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Deviation multiplier for lower band
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_SMA( int    startIdx,
+                                     int    endIdx,
+                                                const double inReal[],
+                                                int           optInTimePeriod, /* From 2 to 10000 */
+                                                double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                                double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                                int          *outBegIdx,
+                                                int          *outNBElement,
+                                                double        outRealUpperBand[],
+                                                double        outRealMiddleBand[],
+                                                double        outRealLowerBand[] );
+
+TA_LIB_API TA_RetCode TA_S_BBANDS_SMA( int    startIdx,
+                                       int    endIdx,
+                                                  const float  inReal[],
+                                                  int           optInTimePeriod, /* From 2 to 10000 */
+                                                  double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                                  double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                                  int          *outBegIdx,
+                                                  int          *outNBElement,
+                                                  double        outRealUpperBand[],
+                                                  double        outRealMiddleBand[],
+                                                  double        outRealLowerBand[] );
+
+TA_LIB_API int TA_BBANDS_SMA_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
+                                                double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                                double        optInNbDevDn );  /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+TA_LIB_API int TA_BBANDS_SMA_DisplayShift( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_BBANDS_SMA: incremental per-bar evaluation.
+ */
+typedef struct TA_BBANDS_SMA_Stream TA_BBANDS_SMA_Stream;
+
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_Open( TA_BBANDS_SMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_Update( TA_BBANDS_SMA_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+
+/*
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_UpdateMany( TA_BBANDS_SMA_Stream *stream, const double inReal[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+;
+
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_Peek( const TA_BBANDS_SMA_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_Close( TA_BBANDS_SMA_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_BBANDS_SMA( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_OpenAndFill( TA_BBANDS_SMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_BBANDS_SMA_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_Value( const TA_BBANDS_SMA_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_BBANDS_SMA reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_BBANDS_SMA_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_OutRange( const TA_BBANDS_SMA_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_BBANDS_SMA_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_Advance( TA_BBANDS_SMA_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_SMA_Clone( const TA_BBANDS_SMA_Stream *stream, TA_BBANDS_SMA_Stream **clone );
+
+/*
  * TA_BBW - Bollinger BandWidth
  * 
  * Input  = double
@@ -2395,6 +2708,113 @@ TA_LIB_API TA_RetCode TA_BBW_Advance( TA_BBW_Stream *stream );
  * The fork carries the value and the range verbatim.
  */
 TA_LIB_API TA_RetCode TA_BBW_Clone( const TA_BBW_Stream *stream, TA_BBW_Stream **clone );
+
+/*
+ * TA_BBW_SMA - Bollinger BandWidth with a simple moving average
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 10000)
+ *    Time period
+ * 
+ * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Deviation multiplier for upper band
+ * 
+ * optInNbDevDn:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
+ *    Deviation multiplier for lower band
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_BBW_SMA( int    startIdx,
+                                  int    endIdx,
+                                             const double inReal[],
+                                             int           optInTimePeriod, /* From 2 to 10000 */
+                                             double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                             double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_BBW_SMA( int    startIdx,
+                                    int    endIdx,
+                                               const float  inReal[],
+                                               int           optInTimePeriod, /* From 2 to 10000 */
+                                               double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                               double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outReal[] );
+
+TA_LIB_API int TA_BBW_SMA_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
+                                             double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+                                             double        optInNbDevDn );  /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
+TA_LIB_API int TA_BBW_SMA_DisplayShift( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_BBW_SMA: incremental per-bar evaluation.
+ */
+typedef struct TA_BBW_SMA_Stream TA_BBW_SMA_Stream;
+
+TA_LIB_API TA_RetCode TA_BBW_SMA_Open( TA_BBW_SMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, double *outReal );
+
+TA_LIB_API TA_RetCode TA_BBW_SMA_Update( TA_BBW_SMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
+ */
+TA_LIB_API TA_RetCode TA_BBW_SMA_UpdateMany( TA_BBW_SMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
+TA_LIB_API TA_RetCode TA_BBW_SMA_Peek( const TA_BBW_SMA_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_BBW_SMA_Close( TA_BBW_SMA_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_BBW_SMA( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_BBW_SMA_OpenAndFill( TA_BBW_SMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_BBW_SMA_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_BBW_SMA_Value( const TA_BBW_SMA_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_BBW_SMA reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_BBW_SMA_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_BBW_SMA_OutRange( const TA_BBW_SMA_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_BBW_SMA_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_BBW_SMA_Advance( TA_BBW_SMA_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_BBW_SMA_Clone( const TA_BBW_SMA_Stream *stream, TA_BBW_SMA_Stream **clone );
 
 /*
  * TA_BETA - Beta
@@ -17864,6 +18284,208 @@ TA_LIB_API TA_RetCode TA_PPO_Advance( TA_PPO_Stream *stream );
  * The fork carries the value and the range verbatim.
  */
 TA_LIB_API TA_RetCode TA_PPO_Clone( const TA_PPO_Stream *stream, TA_PPO_Stream **clone );
+
+/*
+ * TA_PPO_EMA - Percentage oscillator with exponential moving averages
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInFastPeriod:(From 2 to 10000)
+ *    Period of the fast EMA
+ * 
+ * optInSlowPeriod:(From 2 to 10000)
+ *    Period of the slow EMA
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_PPO_EMA( int    startIdx,
+                                  int    endIdx,
+                                             const double inReal[],
+                                             int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_PPO_EMA( int    startIdx,
+                                    int    endIdx,
+                                               const float  inReal[],
+                                               int           optInFastPeriod, /* From 2 to 10000 */
+                                               int           optInSlowPeriod, /* From 2 to 10000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outReal[] );
+
+TA_LIB_API int TA_PPO_EMA_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod );  /* From 2 to 10000 */
+TA_LIB_API int TA_PPO_EMA_DisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_PPO_EMA: incremental per-bar evaluation.
+ */
+typedef struct TA_PPO_EMA_Stream TA_PPO_EMA_Stream;
+
+TA_LIB_API TA_RetCode TA_PPO_EMA_Open( TA_PPO_EMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_PPO_EMA_Update( TA_PPO_EMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
+ */
+TA_LIB_API TA_RetCode TA_PPO_EMA_UpdateMany( TA_PPO_EMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
+TA_LIB_API TA_RetCode TA_PPO_EMA_Peek( const TA_PPO_EMA_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_PPO_EMA_Close( TA_PPO_EMA_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_PPO_EMA( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_PPO_EMA_OpenAndFill( TA_PPO_EMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_PPO_EMA_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_PPO_EMA_Value( const TA_PPO_EMA_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_PPO_EMA reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_PPO_EMA_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_PPO_EMA_OutRange( const TA_PPO_EMA_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_PPO_EMA_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_PPO_EMA_Advance( TA_PPO_EMA_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_PPO_EMA_Clone( const TA_PPO_EMA_Stream *stream, TA_PPO_EMA_Stream **clone );
+
+/*
+ * TA_PPO_SMA - Percentage oscillator with simple moving averages
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInFastPeriod:(From 2 to 10000)
+ *    Period of the fast SMA
+ * 
+ * optInSlowPeriod:(From 2 to 10000)
+ *    Period of the slow SMA
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_PPO_SMA( int    startIdx,
+                                  int    endIdx,
+                                             const double inReal[],
+                                             int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_PPO_SMA( int    startIdx,
+                                    int    endIdx,
+                                               const float  inReal[],
+                                               int           optInFastPeriod, /* From 2 to 10000 */
+                                               int           optInSlowPeriod, /* From 2 to 10000 */
+                                               int          *outBegIdx,
+                                               int          *outNBElement,
+                                               double        outReal[] );
+
+TA_LIB_API int TA_PPO_SMA_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                             int           optInSlowPeriod );  /* From 2 to 10000 */
+TA_LIB_API int TA_PPO_SMA_DisplayShift( int optInFastPeriod, int optInSlowPeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_PPO_SMA: incremental per-bar evaluation.
+ */
+typedef struct TA_PPO_SMA_Stream TA_PPO_SMA_Stream;
+
+TA_LIB_API TA_RetCode TA_PPO_SMA_Open( TA_PPO_SMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_PPO_SMA_Update( TA_PPO_SMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
+ */
+TA_LIB_API TA_RetCode TA_PPO_SMA_UpdateMany( TA_PPO_SMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
+TA_LIB_API TA_RetCode TA_PPO_SMA_Peek( const TA_PPO_SMA_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_PPO_SMA_Close( TA_PPO_SMA_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_PPO_SMA( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_PPO_SMA_OpenAndFill( TA_PPO_SMA_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_PPO_SMA_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_PPO_SMA_Value( const TA_PPO_SMA_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_PPO_SMA reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_PPO_SMA_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_PPO_SMA_OutRange( const TA_PPO_SMA_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_PPO_SMA_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_PPO_SMA_Advance( TA_PPO_SMA_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_PPO_SMA_Clone( const TA_PPO_SMA_Stream *stream, TA_PPO_SMA_Stream **clone );
 
 /*
  * TA_PSO - Premier Stochastic Oscillator

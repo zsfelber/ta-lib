@@ -211,7 +211,6 @@ impl Core {
         let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
         assert!(_assertStart > endIdx || endIdx < inReal.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
-        let mut startIdx = startIdx;
         let mut i: usize = 0_usize;
         let mut maBegIdx: usize = 0_usize;
         let mut maNbElement: usize = 0_usize;
@@ -222,191 +221,11 @@ impl Core {
         let mut upper: f64 = 0.0_f64;
         let mut lower: f64 = 0.0_f64;
         let mut tempBuffer: Vec<f64> = Vec::new();
+        // Use the same fused SMA recurrence in batch and streaming mode.
         if optInMAType == MAType::SMA {
-            // Keep the middle band's divide in the recurrence, where the running
-            // sums' dependency chain hides it; everything downstream of the
-            // variance, the square root included, belongs in the tile pass, where
-            // it vectorizes.
-            let mut _mid: [f64; 256 as usize] = [0.0_f64; 256 as usize];
-            let mut maTotal: f64 = 0.0_f64;
-            let mut shift: f64 = 0.0_f64;
-            let mut varTotal1: f64 = 0.0_f64;
-            let mut varTotal2: f64 = 0.0_f64;
-            let mut meanValue1: f64 = 0.0_f64;
-            let mut variance: f64 = 0.0_f64;
-            let mut _invPeriod: f64 = 0.0_f64;
-            let mut _tempReal: f64 = 0.0_f64;
-            let mut _peakTotal2: f64 = 0.0_f64;
-            let mut _i: usize = 0_usize;
-            let mut _j: usize = 0_usize;
-            let mut _k: usize = 0_usize;
-            let mut _outIdx: usize = 0_usize;
-            let mut _tileBase: usize = 0_usize;
-            let mut _tileEnd: usize = 0_usize;
-            let mut _trailingIdx: usize = 0_usize;
-            let mut _windowStart: usize = 0_usize;
-            let mut _lookbackTotal: usize = 0_usize;
-            let mut _barsSinceReseed: usize = 0_usize;
-            _lookbackTotal = (optInTimePeriod - 1) as usize;
-            if startIdx < _lookbackTotal {
-                startIdx = _lookbackTotal;
-            }
-            if startIdx > endIdx {
-                *outBegIdx = 0;
-                *outNBElement = 0;
-                return RetCode::Success;
-            }
-            _invPeriod = 1.0 / (optInTimePeriod as f64);
-            _trailingIdx = startIdx - _lookbackTotal;
-            shift = inReal[_trailingIdx];
-            maTotal = 0.0;
-            varTotal1 = 0.0;
-            varTotal2 = 0.0;
-            _j = _trailingIdx;
-            if _j < startIdx {
-                let _wn: usize = startIdx - _j;
-                let _w0 = &inReal[_j..][.._wn];
-                for _wk in 0.._wn {
-                    maTotal += _w0[_wk];
-                    _tempReal = _w0[_wk] - shift;
-                    varTotal1 += _tempReal;
-                    _tempReal *= _tempReal;
-                    varTotal2 += _tempReal;
-                    _j += 1;
-                }
-            }
-            _i = startIdx;
-            _outIdx = 0;
-            _barsSinceReseed = (32 * optInTimePeriod) as usize;
-            _peakTotal2 = varTotal2;
-            loop {
-                if endIdx - _i > 255 {
-                    _tileEnd = _i + 255;
-                } else {
-                    _tileEnd = endIdx;
-                }
-                _tileBase = _outIdx;
-                loop {
-                    maTotal += inReal[_i];
-                    _tempReal = inReal[_i] - shift;
-                    varTotal1 += _tempReal;
-                    _tempReal *= _tempReal;
-                    varTotal2 += _tempReal;
-                    _peakTotal2 = if varTotal2 > _peakTotal2 { varTotal2 } else { _peakTotal2 };
-                    meanValue1 = varTotal1 * _invPeriod;
-                    variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                    _mid[_outIdx - _tileBase] = maTotal / (optInTimePeriod as f64);
-                    maTotal -= inReal[_trailingIdx];
-                    _tempReal = inReal[_trailingIdx] - shift;
-                    varTotal1 -= _tempReal;
-                    _tempReal *= _tempReal;
-                    varTotal2 -= _tempReal;
-                    _trailingIdx += 1;
-                    _barsSinceReseed -= 1;
-                    if variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 {
-                        _barsSinceReseed = (32 * optInTimePeriod) as usize;
-                        _windowStart = _i - _lookbackTotal;
-                        _tempReal = 0.0;
-                        _j = _windowStart;
-                        if _j <= _i {
-                            let _wn: usize = _i - _j + 1;
-                            let _w0 = &inReal[_j..][.._wn];
-                            for _wk in 0.._wn {
-                                _tempReal += _w0[_wk];
-                            }
-                        }
-                        shift = _tempReal * _invPeriod;
-                        varTotal1 = 0.0;
-                        varTotal2 = 0.0;
-                        _j = _windowStart;
-                        if _j <= _i {
-                            let _wn: usize = _i - _j + 1;
-                            let _w0 = &inReal[_j..][.._wn];
-                            for _wk in 0.._wn {
-                                _tempReal = _w0[_wk] - shift;
-                                varTotal1 += _tempReal;
-                                _tempReal *= _tempReal;
-                                varTotal2 += _tempReal;
-                                _j += 1;
-                            }
-                        }
-                        meanValue1 = varTotal1 * _invPeriod;
-                        variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                        if variance < 0.000001 * (varTotal2 * _invPeriod) {
-                            shift = inReal[_i];
-                            varTotal1 = 0.0;
-                            varTotal2 = 0.0;
-                            _j = _windowStart;
-                            if _j <= _i {
-                                let _wn: usize = _i - _j + 1;
-                                let _w0 = &inReal[_j..][.._wn];
-                                for _wk in 0.._wn {
-                                    _tempReal = _w0[_wk] - shift;
-                                    varTotal1 += _tempReal;
-                                    _tempReal *= _tempReal;
-                                    varTotal2 += _tempReal;
-                                    _j += 1;
-                                }
-                            }
-                            meanValue1 = varTotal1 * _invPeriod;
-                            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-                        }
-                        _peakTotal2 = varTotal2;
-                        if variance < 0.000000000001 * (varTotal2 * _invPeriod) {
-                            variance = 0.0;
-                        }
-                        _tempReal = inReal[_windowStart] - shift;
-                        varTotal1 -= _tempReal;
-                        _tempReal *= _tempReal;
-                        varTotal2 -= _tempReal;
-                    }
-                    // outReal may be inReal: at startIdx == optInTimePeriod-1 this
-                    // slot is the first one the rebuild above reads.
-                    outReal[_outIdx] = variance;
-                    _outIdx += 1;
-                    _i += 1;
-                    if !(_i <= _tileEnd) { break; }
-                }
-                // Each band is rounded as TA_BBANDS rounds it and the width is taken
-                // from the two rounded bands, then scaled after the divide, which
-                // keeps BBW bit-identical to ((upper - lower) / middle) * 100 over
-                // TA_BBANDS' outputs.
-                //
-                // Store, then overwrite: gcc keeps a guarded or selected quotient
-                // scalar under -ftrapping-math, and says nothing.
-                if optInNbDevUp == optInNbDevDn {
-                    // for( _k = 0; _k < _outIdx - _tileBase; _k += 1 )
-                    _k = 0;
-                    while _k < _outIdx - _tileBase {
-                        middle = _mid[_k];
-                        tempReal = outReal[_tileBase + _k].sqrt() * optInNbDevUp;
-                        upper = middle + tempReal;
-                        lower = middle - tempReal;
-                        outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-                        if middle == 0.0 {
-                            outReal[_tileBase + _k] = 0.0;
-                        }
-                        _k += 1;
-                    }
-                } else {
-                    // for( _k = 0; _k < _outIdx - _tileBase; _k += 1 )
-                    _k = 0;
-                    while _k < _outIdx - _tileBase {
-                        middle = _mid[_k];
-                        deviation = outReal[_tileBase + _k].sqrt();
-                        upper = fmadd!(deviation, optInNbDevUp, middle);
-                        lower = middle - deviation * optInNbDevDn;
-                        outReal[_tileBase + _k] = (upper - lower) / middle * 100.0;
-                        if middle == 0.0 {
-                            outReal[_tileBase + _k] = 0.0;
-                        }
-                        _k += 1;
-                    }
-                }
-                if !(_i <= endIdx) { break; }
-            }
-            *outNBElement = _outIdx;
-            *outBegIdx = startIdx;
+            let _xr0 = match self.bbw_sma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+            *outBegIdx = _xr0.beg_idx;
+            *outNBElement = _xr0.count;
             return RetCode::Success;
         }
         if self.bbw_lookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType).unwrap_or(usize::MAX) > endIdx {
@@ -416,14 +235,14 @@ impl Core {
         }
         tempBuffer = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         // Before the variance: it may be written over inReal.
-        let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempBuffer[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        maBegIdx = _xr0.beg_idx;
-        maNbElement = _xr0.count;
+        let _xr1 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempBuffer[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        maBegIdx = _xr1.beg_idx;
+        maNbElement = _xr1.count;
         // From the moving average's begIdx, as TA_BBANDS enters its deviation:
         // the variance's shift and reseed schedule are anchored on its start.
-        let _xr1 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
-        *outBegIdx = _xr1.beg_idx;
-        *outNBElement = _xr1.count;
+        let _xr2 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+        *outBegIdx = _xr2.beg_idx;
+        *outNBElement = _xr2.count;
         offset = maNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
             // for( i = 0; i < (*outNBElement); i += 1 )
@@ -706,6 +525,7 @@ impl Core {
         let mut upper: f64 = 0.0_f64;
         let mut lower: f64 = 0.0_f64;
         let mut tempBuffer: Vec<f64> = Vec::new();
+        // Use the same fused SMA recurrence in batch and streaming mode.
         if self.bbw_lookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType)? > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;

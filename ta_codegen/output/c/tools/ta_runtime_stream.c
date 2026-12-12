@@ -875,6 +875,112 @@ static void rt_stream_apo_close(TA_RuntimeStream *stream) {
     free(wrap);
 }
 
+struct rt_stream_apo_ema_handle {
+    TA_APO_EMA_Stream *inner;
+};
+static TA_RetCode rt_stream_apo_ema_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
+    if (!holder || !out_beg_idx || !out_nb_element || !out_ptrs || !out_stream) return TA_BAD_PARAM;
+    *out_stream = NULL;
+    const double *in_0 = NULL;
+    TA_RetCode input_rc_0 = rt_get_input_real_ptr(holder, 0u, &in_0);
+    if (input_rc_0 != TA_SUCCESS) return input_rc_0;
+    int opt_0 = 0;
+    TA_RetCode opt_rc_0 = rt_get_opt_int(holder, 0u, &opt_0);
+    if (opt_rc_0 != TA_SUCCESS) return opt_rc_0;
+    int opt_1 = 0;
+    TA_RetCode opt_rc_1 = rt_get_opt_int(holder, 1u, &opt_1);
+    if (opt_rc_1 != TA_SUCCESS) return opt_rc_1;
+    if (!out_ptrs) return TA_BAD_PARAM;
+    TA_Real *out_0 = (TA_Real *)out_ptrs[0];
+    if (!out_0) return TA_BAD_PARAM;
+    TA_APO_EMA_Stream *raw_stream = NULL;
+    TA_RetCode rc = TA_APO_EMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
+, out_0);
+    if (rc != TA_SUCCESS) {
+        if (raw_stream) TA_APO_EMA_Close(raw_stream);
+        return rc;
+    }
+    struct rt_stream_apo_ema_handle *wrap = (struct rt_stream_apo_ema_handle *)malloc(sizeof(*wrap));
+    if (!wrap) {
+        TA_APO_EMA_Close(raw_stream);
+        return TA_ALLOC_ERR;
+    }
+    wrap->inner = raw_stream;
+    *out_stream = (TA_RuntimeStream *)wrap;
+    return TA_SUCCESS;
+}
+
+static TA_RetCode rt_stream_apo_ema_update(TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {
+    if (!stream || !bar || !out_values) return TA_BAD_PARAM;
+    struct rt_stream_apo_ema_handle *wrap = (struct rt_stream_apo_ema_handle *)stream;
+    TA_Real out_val_0 = 0;
+    TA_RetCode rc = TA_APO_EMA_Update(wrap->inner, bar->close, &out_val_0);
+    if (rc == TA_SUCCESS) {
+        out_values[0] = (double)out_val_0;
+    }
+    return rc;
+}
+
+static void rt_stream_apo_ema_close(TA_RuntimeStream *stream) {
+    if (!stream) return;
+    struct rt_stream_apo_ema_handle *wrap = (struct rt_stream_apo_ema_handle *)stream;
+    if (wrap->inner) TA_APO_EMA_Close(wrap->inner);
+    free(wrap);
+}
+
+struct rt_stream_apo_sma_handle {
+    TA_APO_SMA_Stream *inner;
+};
+static TA_RetCode rt_stream_apo_sma_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
+    if (!holder || !out_beg_idx || !out_nb_element || !out_ptrs || !out_stream) return TA_BAD_PARAM;
+    *out_stream = NULL;
+    const double *in_0 = NULL;
+    TA_RetCode input_rc_0 = rt_get_input_real_ptr(holder, 0u, &in_0);
+    if (input_rc_0 != TA_SUCCESS) return input_rc_0;
+    int opt_0 = 0;
+    TA_RetCode opt_rc_0 = rt_get_opt_int(holder, 0u, &opt_0);
+    if (opt_rc_0 != TA_SUCCESS) return opt_rc_0;
+    int opt_1 = 0;
+    TA_RetCode opt_rc_1 = rt_get_opt_int(holder, 1u, &opt_1);
+    if (opt_rc_1 != TA_SUCCESS) return opt_rc_1;
+    if (!out_ptrs) return TA_BAD_PARAM;
+    TA_Real *out_0 = (TA_Real *)out_ptrs[0];
+    if (!out_0) return TA_BAD_PARAM;
+    TA_APO_SMA_Stream *raw_stream = NULL;
+    TA_RetCode rc = TA_APO_SMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
+, out_0);
+    if (rc != TA_SUCCESS) {
+        if (raw_stream) TA_APO_SMA_Close(raw_stream);
+        return rc;
+    }
+    struct rt_stream_apo_sma_handle *wrap = (struct rt_stream_apo_sma_handle *)malloc(sizeof(*wrap));
+    if (!wrap) {
+        TA_APO_SMA_Close(raw_stream);
+        return TA_ALLOC_ERR;
+    }
+    wrap->inner = raw_stream;
+    *out_stream = (TA_RuntimeStream *)wrap;
+    return TA_SUCCESS;
+}
+
+static TA_RetCode rt_stream_apo_sma_update(TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {
+    if (!stream || !bar || !out_values) return TA_BAD_PARAM;
+    struct rt_stream_apo_sma_handle *wrap = (struct rt_stream_apo_sma_handle *)stream;
+    TA_Real out_val_0 = 0;
+    TA_RetCode rc = TA_APO_SMA_Update(wrap->inner, bar->close, &out_val_0);
+    if (rc == TA_SUCCESS) {
+        out_values[0] = (double)out_val_0;
+    }
+    return rc;
+}
+
+static void rt_stream_apo_sma_close(TA_RuntimeStream *stream) {
+    if (!stream) return;
+    struct rt_stream_apo_sma_handle *wrap = (struct rt_stream_apo_sma_handle *)stream;
+    if (wrap->inner) TA_APO_SMA_Close(wrap->inner);
+    free(wrap);
+}
+
 struct rt_stream_aroon_handle {
     TA_AROON_Stream *inner;
 };
@@ -1397,6 +1503,70 @@ static void rt_stream_bbands_close(TA_RuntimeStream *stream) {
     free(wrap);
 }
 
+struct rt_stream_bbands_sma_handle {
+    TA_BBANDS_SMA_Stream *inner;
+};
+static TA_RetCode rt_stream_bbands_sma_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
+    if (!holder || !out_beg_idx || !out_nb_element || !out_ptrs || !out_stream) return TA_BAD_PARAM;
+    *out_stream = NULL;
+    const double *in_0 = NULL;
+    TA_RetCode input_rc_0 = rt_get_input_real_ptr(holder, 0u, &in_0);
+    if (input_rc_0 != TA_SUCCESS) return input_rc_0;
+    int opt_0 = 0;
+    TA_RetCode opt_rc_0 = rt_get_opt_int(holder, 0u, &opt_0);
+    if (opt_rc_0 != TA_SUCCESS) return opt_rc_0;
+    double opt_1 = 0.0;
+    TA_RetCode opt_rc_1 = rt_get_opt_real(holder, 1u, &opt_1);
+    if (opt_rc_1 != TA_SUCCESS) return opt_rc_1;
+    double opt_2 = 0.0;
+    TA_RetCode opt_rc_2 = rt_get_opt_real(holder, 2u, &opt_2);
+    if (opt_rc_2 != TA_SUCCESS) return opt_rc_2;
+    if (!out_ptrs) return TA_BAD_PARAM;
+    TA_Real *out_0 = (TA_Real *)out_ptrs[0];
+    if (!out_0) return TA_BAD_PARAM;
+    TA_Real *out_1 = (TA_Real *)out_ptrs[1];
+    if (!out_1) return TA_BAD_PARAM;
+    TA_Real *out_2 = (TA_Real *)out_ptrs[2];
+    if (!out_2) return TA_BAD_PARAM;
+    TA_BBANDS_SMA_Stream *raw_stream = NULL;
+    TA_RetCode rc = TA_BBANDS_SMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+, out_0, out_1, out_2);
+    if (rc != TA_SUCCESS) {
+        if (raw_stream) TA_BBANDS_SMA_Close(raw_stream);
+        return rc;
+    }
+    struct rt_stream_bbands_sma_handle *wrap = (struct rt_stream_bbands_sma_handle *)malloc(sizeof(*wrap));
+    if (!wrap) {
+        TA_BBANDS_SMA_Close(raw_stream);
+        return TA_ALLOC_ERR;
+    }
+    wrap->inner = raw_stream;
+    *out_stream = (TA_RuntimeStream *)wrap;
+    return TA_SUCCESS;
+}
+
+static TA_RetCode rt_stream_bbands_sma_update(TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {
+    if (!stream || !bar || !out_values) return TA_BAD_PARAM;
+    struct rt_stream_bbands_sma_handle *wrap = (struct rt_stream_bbands_sma_handle *)stream;
+    TA_Real out_val_0 = 0;
+    TA_Real out_val_1 = 0;
+    TA_Real out_val_2 = 0;
+    TA_RetCode rc = TA_BBANDS_SMA_Update(wrap->inner, bar->close, &out_val_0, &out_val_1, &out_val_2);
+    if (rc == TA_SUCCESS) {
+        out_values[0] = (double)out_val_0;
+        out_values[1] = (double)out_val_1;
+        out_values[2] = (double)out_val_2;
+    }
+    return rc;
+}
+
+static void rt_stream_bbands_sma_close(TA_RuntimeStream *stream) {
+    if (!stream) return;
+    struct rt_stream_bbands_sma_handle *wrap = (struct rt_stream_bbands_sma_handle *)stream;
+    if (wrap->inner) TA_BBANDS_SMA_Close(wrap->inner);
+    free(wrap);
+}
+
 struct rt_stream_bbw_handle {
     TA_BBW_Stream *inner;
 };
@@ -1453,6 +1623,62 @@ static void rt_stream_bbw_close(TA_RuntimeStream *stream) {
     if (!stream) return;
     struct rt_stream_bbw_handle *wrap = (struct rt_stream_bbw_handle *)stream;
     if (wrap->inner) TA_BBW_Close(wrap->inner);
+    free(wrap);
+}
+
+struct rt_stream_bbw_sma_handle {
+    TA_BBW_SMA_Stream *inner;
+};
+static TA_RetCode rt_stream_bbw_sma_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
+    if (!holder || !out_beg_idx || !out_nb_element || !out_ptrs || !out_stream) return TA_BAD_PARAM;
+    *out_stream = NULL;
+    const double *in_0 = NULL;
+    TA_RetCode input_rc_0 = rt_get_input_real_ptr(holder, 0u, &in_0);
+    if (input_rc_0 != TA_SUCCESS) return input_rc_0;
+    int opt_0 = 0;
+    TA_RetCode opt_rc_0 = rt_get_opt_int(holder, 0u, &opt_0);
+    if (opt_rc_0 != TA_SUCCESS) return opt_rc_0;
+    double opt_1 = 0.0;
+    TA_RetCode opt_rc_1 = rt_get_opt_real(holder, 1u, &opt_1);
+    if (opt_rc_1 != TA_SUCCESS) return opt_rc_1;
+    double opt_2 = 0.0;
+    TA_RetCode opt_rc_2 = rt_get_opt_real(holder, 2u, &opt_2);
+    if (opt_rc_2 != TA_SUCCESS) return opt_rc_2;
+    if (!out_ptrs) return TA_BAD_PARAM;
+    TA_Real *out_0 = (TA_Real *)out_ptrs[0];
+    if (!out_0) return TA_BAD_PARAM;
+    TA_BBW_SMA_Stream *raw_stream = NULL;
+    TA_RetCode rc = TA_BBW_SMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, opt_2, out_beg_idx, out_nb_element
+, out_0);
+    if (rc != TA_SUCCESS) {
+        if (raw_stream) TA_BBW_SMA_Close(raw_stream);
+        return rc;
+    }
+    struct rt_stream_bbw_sma_handle *wrap = (struct rt_stream_bbw_sma_handle *)malloc(sizeof(*wrap));
+    if (!wrap) {
+        TA_BBW_SMA_Close(raw_stream);
+        return TA_ALLOC_ERR;
+    }
+    wrap->inner = raw_stream;
+    *out_stream = (TA_RuntimeStream *)wrap;
+    return TA_SUCCESS;
+}
+
+static TA_RetCode rt_stream_bbw_sma_update(TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {
+    if (!stream || !bar || !out_values) return TA_BAD_PARAM;
+    struct rt_stream_bbw_sma_handle *wrap = (struct rt_stream_bbw_sma_handle *)stream;
+    TA_Real out_val_0 = 0;
+    TA_RetCode rc = TA_BBW_SMA_Update(wrap->inner, bar->close, &out_val_0);
+    if (rc == TA_SUCCESS) {
+        out_values[0] = (double)out_val_0;
+    }
+    return rc;
+}
+
+static void rt_stream_bbw_sma_close(TA_RuntimeStream *stream) {
+    if (!stream) return;
+    struct rt_stream_bbw_sma_handle *wrap = (struct rt_stream_bbw_sma_handle *)stream;
+    if (wrap->inner) TA_BBW_SMA_Close(wrap->inner);
     free(wrap);
 }
 
@@ -10982,6 +11208,112 @@ static void rt_stream_ppo_close(TA_RuntimeStream *stream) {
     free(wrap);
 }
 
+struct rt_stream_ppo_ema_handle {
+    TA_PPO_EMA_Stream *inner;
+};
+static TA_RetCode rt_stream_ppo_ema_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
+    if (!holder || !out_beg_idx || !out_nb_element || !out_ptrs || !out_stream) return TA_BAD_PARAM;
+    *out_stream = NULL;
+    const double *in_0 = NULL;
+    TA_RetCode input_rc_0 = rt_get_input_real_ptr(holder, 0u, &in_0);
+    if (input_rc_0 != TA_SUCCESS) return input_rc_0;
+    int opt_0 = 0;
+    TA_RetCode opt_rc_0 = rt_get_opt_int(holder, 0u, &opt_0);
+    if (opt_rc_0 != TA_SUCCESS) return opt_rc_0;
+    int opt_1 = 0;
+    TA_RetCode opt_rc_1 = rt_get_opt_int(holder, 1u, &opt_1);
+    if (opt_rc_1 != TA_SUCCESS) return opt_rc_1;
+    if (!out_ptrs) return TA_BAD_PARAM;
+    TA_Real *out_0 = (TA_Real *)out_ptrs[0];
+    if (!out_0) return TA_BAD_PARAM;
+    TA_PPO_EMA_Stream *raw_stream = NULL;
+    TA_RetCode rc = TA_PPO_EMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
+, out_0);
+    if (rc != TA_SUCCESS) {
+        if (raw_stream) TA_PPO_EMA_Close(raw_stream);
+        return rc;
+    }
+    struct rt_stream_ppo_ema_handle *wrap = (struct rt_stream_ppo_ema_handle *)malloc(sizeof(*wrap));
+    if (!wrap) {
+        TA_PPO_EMA_Close(raw_stream);
+        return TA_ALLOC_ERR;
+    }
+    wrap->inner = raw_stream;
+    *out_stream = (TA_RuntimeStream *)wrap;
+    return TA_SUCCESS;
+}
+
+static TA_RetCode rt_stream_ppo_ema_update(TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {
+    if (!stream || !bar || !out_values) return TA_BAD_PARAM;
+    struct rt_stream_ppo_ema_handle *wrap = (struct rt_stream_ppo_ema_handle *)stream;
+    TA_Real out_val_0 = 0;
+    TA_RetCode rc = TA_PPO_EMA_Update(wrap->inner, bar->close, &out_val_0);
+    if (rc == TA_SUCCESS) {
+        out_values[0] = (double)out_val_0;
+    }
+    return rc;
+}
+
+static void rt_stream_ppo_ema_close(TA_RuntimeStream *stream) {
+    if (!stream) return;
+    struct rt_stream_ppo_ema_handle *wrap = (struct rt_stream_ppo_ema_handle *)stream;
+    if (wrap->inner) TA_PPO_EMA_Close(wrap->inner);
+    free(wrap);
+}
+
+struct rt_stream_ppo_sma_handle {
+    TA_PPO_SMA_Stream *inner;
+};
+static TA_RetCode rt_stream_ppo_sma_open_and_fill(TA_ParamHolder *holder, int start_idx, int end_idx, int *out_beg_idx, int *out_nb_element, void * const *out_ptrs, TA_RuntimeStream **out_stream) {
+    if (!holder || !out_beg_idx || !out_nb_element || !out_ptrs || !out_stream) return TA_BAD_PARAM;
+    *out_stream = NULL;
+    const double *in_0 = NULL;
+    TA_RetCode input_rc_0 = rt_get_input_real_ptr(holder, 0u, &in_0);
+    if (input_rc_0 != TA_SUCCESS) return input_rc_0;
+    int opt_0 = 0;
+    TA_RetCode opt_rc_0 = rt_get_opt_int(holder, 0u, &opt_0);
+    if (opt_rc_0 != TA_SUCCESS) return opt_rc_0;
+    int opt_1 = 0;
+    TA_RetCode opt_rc_1 = rt_get_opt_int(holder, 1u, &opt_1);
+    if (opt_rc_1 != TA_SUCCESS) return opt_rc_1;
+    if (!out_ptrs) return TA_BAD_PARAM;
+    TA_Real *out_0 = (TA_Real *)out_ptrs[0];
+    if (!out_0) return TA_BAD_PARAM;
+    TA_PPO_SMA_Stream *raw_stream = NULL;
+    TA_RetCode rc = TA_PPO_SMA_OpenAndFill(&raw_stream, in_0, ((end_idx >= start_idx) ? (end_idx - start_idx + 1) : 0), opt_0, opt_1, out_beg_idx, out_nb_element
+, out_0);
+    if (rc != TA_SUCCESS) {
+        if (raw_stream) TA_PPO_SMA_Close(raw_stream);
+        return rc;
+    }
+    struct rt_stream_ppo_sma_handle *wrap = (struct rt_stream_ppo_sma_handle *)malloc(sizeof(*wrap));
+    if (!wrap) {
+        TA_PPO_SMA_Close(raw_stream);
+        return TA_ALLOC_ERR;
+    }
+    wrap->inner = raw_stream;
+    *out_stream = (TA_RuntimeStream *)wrap;
+    return TA_SUCCESS;
+}
+
+static TA_RetCode rt_stream_ppo_sma_update(TA_RuntimeStream *stream, const TA_StreamBarInput *bar, double *out_values) {
+    if (!stream || !bar || !out_values) return TA_BAD_PARAM;
+    struct rt_stream_ppo_sma_handle *wrap = (struct rt_stream_ppo_sma_handle *)stream;
+    TA_Real out_val_0 = 0;
+    TA_RetCode rc = TA_PPO_SMA_Update(wrap->inner, bar->close, &out_val_0);
+    if (rc == TA_SUCCESS) {
+        out_values[0] = (double)out_val_0;
+    }
+    return rc;
+}
+
+static void rt_stream_ppo_sma_close(TA_RuntimeStream *stream) {
+    if (!stream) return;
+    struct rt_stream_ppo_sma_handle *wrap = (struct rt_stream_ppo_sma_handle *)stream;
+    if (wrap->inner) TA_PPO_SMA_Close(wrap->inner);
+    free(wrap);
+}
+
 struct rt_stream_pso_handle {
     TA_PSO_Stream *inner;
 };
@@ -14824,6 +15156,8 @@ static const TA_RuntimeStreamEntry g_ta_rt_stream_entries[] = {
     { "ALMA", 1u, rt_stream_alma_open_and_fill, rt_stream_alma_update, rt_stream_alma_close },
     { "AO", 1u, rt_stream_ao_open_and_fill, rt_stream_ao_update, rt_stream_ao_close },
     { "APO", 1u, rt_stream_apo_open_and_fill, rt_stream_apo_update, rt_stream_apo_close },
+    { "APO_EMA", 1u, rt_stream_apo_ema_open_and_fill, rt_stream_apo_ema_update, rt_stream_apo_ema_close },
+    { "APO_SMA", 1u, rt_stream_apo_sma_open_and_fill, rt_stream_apo_sma_update, rt_stream_apo_sma_close },
     { "AROON", 2u, rt_stream_aroon_open_and_fill, rt_stream_aroon_update, rt_stream_aroon_close },
     { "AROONOSC", 1u, rt_stream_aroonosc_open_and_fill, rt_stream_aroonosc_update, rt_stream_aroonosc_close },
     { "ASI", 1u, rt_stream_asi_open_and_fill, rt_stream_asi_update, rt_stream_asi_close },
@@ -14833,7 +15167,9 @@ static const TA_RuntimeStreamEntry g_ta_rt_stream_entries[] = {
     { "AVGDEV", 1u, rt_stream_avgdev_open_and_fill, rt_stream_avgdev_update, rt_stream_avgdev_close },
     { "AVGPRICE", 1u, rt_stream_avgprice_open_and_fill, rt_stream_avgprice_update, rt_stream_avgprice_close },
     { "BBANDS", 3u, rt_stream_bbands_open_and_fill, rt_stream_bbands_update, rt_stream_bbands_close },
+    { "BBANDS_SMA", 3u, rt_stream_bbands_sma_open_and_fill, rt_stream_bbands_sma_update, rt_stream_bbands_sma_close },
     { "BBW", 1u, rt_stream_bbw_open_and_fill, rt_stream_bbw_update, rt_stream_bbw_close },
+    { "BBW_SMA", 1u, rt_stream_bbw_sma_open_and_fill, rt_stream_bbw_sma_update, rt_stream_bbw_sma_close },
     { "BETA", 1u, rt_stream_beta_open_and_fill, rt_stream_beta_update, rt_stream_beta_close },
     { "BOP", 1u, rt_stream_bop_open_and_fill, rt_stream_bop_update, rt_stream_bop_close },
     { "CCI", 1u, rt_stream_cci_open_and_fill, rt_stream_cci_update, rt_stream_cci_close },
@@ -14993,6 +15329,8 @@ static const TA_RuntimeStreamEntry g_ta_rt_stream_entries[] = {
     { "PLUS_DI", 1u, rt_stream_plus_di_open_and_fill, rt_stream_plus_di_update, rt_stream_plus_di_close },
     { "PLUS_DM", 1u, rt_stream_plus_dm_open_and_fill, rt_stream_plus_dm_update, rt_stream_plus_dm_close },
     { "PPO", 1u, rt_stream_ppo_open_and_fill, rt_stream_ppo_update, rt_stream_ppo_close },
+    { "PPO_EMA", 1u, rt_stream_ppo_ema_open_and_fill, rt_stream_ppo_ema_update, rt_stream_ppo_ema_close },
+    { "PPO_SMA", 1u, rt_stream_ppo_sma_open_and_fill, rt_stream_ppo_sma_update, rt_stream_ppo_sma_close },
     { "PSO", 1u, rt_stream_pso_open_and_fill, rt_stream_pso_update, rt_stream_pso_close },
     { "PSY", 1u, rt_stream_psy_open_and_fill, rt_stream_psy_update, rt_stream_psy_close },
     { "PVI", 1u, rt_stream_pvi_open_and_fill, rt_stream_pvi_update, rt_stream_pvi_close },

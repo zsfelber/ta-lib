@@ -67,6 +67,7 @@ TA_SMA_Update( sma.get(), newClose, &value );
 - **Closed vs forming bar.** `Update` commits state irreversibly, so use it only for **closed** bars. `Peek` returns the exact value `Update` would, but without committing: call it as often as the forming bar ticks.
 - **The unstable period is resolved once, at `Open`.** The lookback above is the one in effect at that call. Under an [Auto level](/api/unstable-period/#auto) it is the Auto lookback, so `Open` needs that many bars plus one.
 - **Parameters are fixed at `Open`.** Changing a parameter means a new stream. The [unstable period](/api/#numerical_stability), the [candle settings](/api/#candle_settings) and the [EMA variation](/api/ema-variant-settings/) are process-wide: change them only while no TA function is running and no stream is open ([specification](/spec/settings-threads/#idle-settings)).
+- **Fast paths.** Keep [`TA_LIB_FAST_PATHS`](/api/#optional-fast-paths) unchanged during a stream's lifetime. Affected operations reject a changed setting, but `Close` still works.
 - **Threads.** A stream is single-writer: an `Update` or `TA_<NAME>_Advance` must not race with any other call on the same stream. Processing forks are possible by cloning the stream, and each clone becomes fully independent and can be updated concurrently.
 
 ## Multi-input / multi-output

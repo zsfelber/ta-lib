@@ -664,7 +664,10 @@ static int parse_positive( const char *arg, const char *prefix, int *out )
 int main( int argc, char **argv )
 {
    BenchCorpusCfg corpus;
-   int i, ok = 1;
+   const char *env = getenv( "TA_LIB_FAST_PATHS" );
+   const char *function = NULL;
+   char *savedMode = NULL;
+   int i, mode, ok = 1;
    int verifyCorpus = 0;
    bench_corpus_defaults( &corpus );
    for( i = 1; i < argc; i++ )
@@ -679,6 +682,11 @@ int main( int argc, char **argv )
       }
       if( parsed > 0 )
          continue;
+      if( strncmp(argv[i], "--function=", 11) == 0 )
+      {
+         function = argv[i] + 11;
+         continue;
+      }
       if( strncmp(argv[i], "--max-spread=", 13) == 0 )
       {
          char *end;
@@ -712,9 +720,20 @@ int main( int argc, char **argv )
          continue;
       }
       fprintf( stderr, "Usage: ta_bench_api [--points=N] [--iters=N] "
-               "[--max-spread=PCT] [--shape=NAME] [--list-shapes] "
+               "[--function=NAME] [--max-spread=PCT] [--shape=NAME] [--list-shapes] "
                "[--verify-corpus]\n" );
       return 2;
+   }
+   if( function )
+   {
+      for( i = 0; i < (int)(sizeof(g_cases) / sizeof(g_cases[0])); i++ )
+         if( strcmp( function, g_cases[i].name ) == 0 )
+            break;
+      if( i == (int)(sizeof(g_cases) / sizeof(g_cases[0])) )
+      {
+         fprintf( stderr, "Unknown benchmark function: %s\n", function );
+         return 2;
+      }
    }
    if( g_points < 256 || g_points > MAX_POINTS )
    {
@@ -752,33 +771,73 @@ int main( int argc, char **argv )
 
    bench_corpus_gen( &corpus, g_points, g_open, g_high, g_low, g_close,
                      g_volume, g_oi, g_periods );
+   if( env )
+   {
+      savedMode = (char *)malloc( strlen( env ) + 1 );
+      if( !savedMode )
+      {
+         fprintf( stderr, "Cannot save TA_LIB_FAST_PATHS\n" );
+         ok = 0;
+         goto cleanup;
+      }
+      strcpy( savedMode, env );
+   }
    printf( "Same-process C API comparison: %d points, %d iterations, "
            "%d passes; shape=%s\n",
            g_points, g_iters, BENCH_PASSES, bench_shape_name(corpus.shape) );
 
-   for( i = 0; i < (int)(sizeof(g_cases) / sizeof(g_cases[0])); i++ )
+   for( mode = 0; mode <= 1 && ok; mode++ )
    {
-      BenchState state;
-      if( !state_init( &state, g_cases[i].name ) )
+      int setResult;
+#if defined(WIN32) || defined(_WIN32)
+      setResult = _putenv_s( "TA_LIB_FAST_PATHS", mode ? "1" : "0" );
+#else
+      setResult = setenv( "TA_LIB_FAST_PATHS", mode ? "1" : "0", 1 );
+#endif
+      if( setResult != 0 )
       {
-         (void)state_destroy( &state );
+         fprintf( stderr, "Cannot set TA_LIB_FAST_PATHS\n" );
          ok = 0;
          break;
       }
-      if( !check_case( &g_cases[i], &state ) )
+      printf( "\nFast paths %s (all APIs):\n", mode ? "on" : "off" );
+      for( i = 0; i < (int)(sizeof(g_cases) / sizeof(g_cases[0])); i++ )
       {
-         ok = 0;
+         BenchState state;
+         if( function && strcmp( function, g_cases[i].name ) != 0 )
+            continue;
+         if( !state_init( &state, g_cases[i].name ) )
+         {
+            (void)state_destroy( &state );
+            ok = 0;
+            break;
+         }
+         if( !check_case( &g_cases[i], &state ) )
+         {
+            ok = 0;
+            if( !state_destroy( &state ) )
+               ok = 0;
+            break;
+         }
+         if( !benchmark_case( &g_cases[i], &state ) )
+            ok = 0;
          if( !state_destroy( &state ) )
             ok = 0;
-         break;
+         if( !ok )
+            break;
       }
-      if( !benchmark_case( &g_cases[i], &state ) )
-         ok = 0;
-      if( !state_destroy( &state ) )
-         ok = 0;
-      if( !ok )
-         break;
    }
+#if defined(WIN32) || defined(_WIN32)
+   if( _putenv_s( "TA_LIB_FAST_PATHS", savedMode ? savedMode : "" ) != 0 )
+#else
+   if( savedMode ? setenv( "TA_LIB_FAST_PATHS", savedMode, 1 ) != 0
+                 : unsetenv( "TA_LIB_FAST_PATHS" ) != 0 )
+#endif
+   {
+      fprintf( stderr, "Cannot restore TA_LIB_FAST_PATHS\n" );
+      ok = 0;
+   }
+   free( savedMode );
 
 cleanup:
    free( g_open );

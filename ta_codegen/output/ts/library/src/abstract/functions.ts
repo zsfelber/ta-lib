@@ -216,6 +216,30 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('APO_EMA', 'Momentum Indicators', 'Absolute Price Oscillator with exponential moving averages', 0x02000000,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInFastPeriod', key: 'fastPeriod', flags: 0x00000000, displayName: 'Fast Period', hint: 'Period of the fast EMA', defaultValue: 12.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInSlowPeriod', key: 'slowPeriod', flags: 0x00000000, displayName: 'Slow Period', hint: 'Period of the slow EMA', defaultValue: 26.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', undefined, dispatch),
+    FuncInfo.of('APO_SMA', 'Momentum Indicators', 'Absolute Price Oscillator with simple moving averages', 0x02000000,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInFastPeriod', key: 'fastPeriod', flags: 0x00000000, displayName: 'Fast Period', hint: 'Period of the fast SMA', defaultValue: 12.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInSlowPeriod', key: 'slowPeriod', flags: 0x00000000, displayName: 'Slow Period', hint: 'Period of the slow SMA', defaultValue: 26.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', undefined, dispatch),
     FuncInfo.of('AROON', 'Momentum Indicators', 'Aroon', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHL', key: 'prices', flags: 0x00000706 },
@@ -315,6 +339,21 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('BBANDS_SMA', 'Overlap Studies', 'Bollinger Bands with a simple moving average', 0x03000000,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 20.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.REAL_RANGE, paramName: 'optInNbDevUp', key: 'nbDevUp', flags: 0x00000000, displayName: 'Deviations up', hint: 'Deviation multiplier for upper band', defaultValue: 2.0, min: -3e37, max: 3e37, precision: 2, suggestedStart: -2.0, suggestedEnd: 2.0, suggestedIncrement: 0.2 },
+        { type: OptInputType.REAL_RANGE, paramName: 'optInNbDevDn', key: 'nbDevDn', flags: 0x00000000, displayName: 'Deviations down', hint: 'Deviation multiplier for lower band', defaultValue: 2.0, min: -3e37, max: 3e37, precision: 2, suggestedStart: -2.0, suggestedEnd: 2.0, suggestedIncrement: 0.2 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outRealUpperBand', key: 'outUpperBand', flags: 0x00000800 },
+        { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
+        { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
+      ],
+      '{}', undefined, dispatch),
     FuncInfo.of('BBW', 'Volatility Indicators', 'Bollinger BandWidth', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
@@ -324,6 +363,19 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OptInputType.REAL_RANGE, paramName: 'optInNbDevUp', key: 'nbDevUp', flags: 0x00000000, displayName: 'Deviations up', hint: 'Deviation multiplier for upper band', defaultValue: 2.0, min: -3e37, max: 3e37, precision: 2, suggestedStart: -2.0, suggestedEnd: 2.0, suggestedIncrement: 0.2 },
         { type: OptInputType.REAL_RANGE, paramName: 'optInNbDevDn', key: 'nbDevDn', flags: 0x00000000, displayName: 'Deviations down', hint: 'Deviation multiplier for lower band', defaultValue: 2.0, min: -3e37, max: 3e37, precision: 2, suggestedStart: -2.0, suggestedEnd: 2.0, suggestedIncrement: 0.2 },
         { type: OptInputType.INTEGER_LIST, paramName: 'optInMAType', key: 'maType', flags: 0x00000000, displayName: 'MA Type', hint: 'Type of Moving Average', defaultValue: 0.0, values: [{ value: 0, name: 'SMA' }, { value: 1, name: 'EMA' }, { value: 2, name: 'WMA' }, { value: 3, name: 'DEMA' }, { value: 4, name: 'TEMA' }, { value: 5, name: 'TRIMA' }, { value: 6, name: 'KAMA' }, { value: 7, name: 'MAMA' }, { value: 8, name: 'T3' }, { value: 9, name: 'HMA' }, { value: 10, name: 'DISABLED' }, { value: 11, name: 'DEFAULT' }, { value: 12, name: 'ZLEMA' }, { value: 13, name: 'RMA' }, { value: 14, name: 'VIDYA' }, { value: 15, name: 'ALMA' }, { value: 16, name: 'SSF' }] },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', undefined, dispatch),
+    FuncInfo.of('BBW_SMA', 'Volatility Indicators', 'Bollinger BandWidth with a simple moving average', 0x02000008,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 20.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.REAL_RANGE, paramName: 'optInNbDevUp', key: 'nbDevUp', flags: 0x00000000, displayName: 'Deviations up', hint: 'Deviation multiplier for upper band', defaultValue: 2.0, min: -3e37, max: 3e37, precision: 2, suggestedStart: -2.0, suggestedEnd: 2.0, suggestedIncrement: 0.2 },
+        { type: OptInputType.REAL_RANGE, paramName: 'optInNbDevDn', key: 'nbDevDn', flags: 0x00000000, displayName: 'Deviations down', hint: 'Deviation multiplier for lower band', defaultValue: 2.0, min: -3e37, max: 3e37, precision: 2, suggestedStart: -2.0, suggestedEnd: 2.0, suggestedIncrement: 0.2 },
       ],
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
@@ -2030,6 +2082,30 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInFastPeriod', key: 'fastPeriod', flags: 0x00000000, displayName: 'Fast Period', hint: 'Period of the fast MA', defaultValue: 12.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInSlowPeriod', key: 'slowPeriod', flags: 0x00000000, displayName: 'Slow Period', hint: 'Period of the slow MA', defaultValue: 26.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
         { type: OptInputType.INTEGER_LIST, paramName: 'optInMAType', key: 'maType', flags: 0x00000000, displayName: 'MA Type', hint: 'Type of Moving Average', defaultValue: 1.0, values: [{ value: 0, name: 'SMA' }, { value: 1, name: 'EMA' }, { value: 2, name: 'WMA' }, { value: 3, name: 'DEMA' }, { value: 4, name: 'TEMA' }, { value: 5, name: 'TRIMA' }, { value: 6, name: 'KAMA' }, { value: 7, name: 'MAMA' }, { value: 8, name: 'T3' }, { value: 9, name: 'HMA' }, { value: 10, name: 'DISABLED' }, { value: 11, name: 'DEFAULT' }, { value: 12, name: 'ZLEMA' }, { value: 13, name: 'RMA' }, { value: 14, name: 'VIDYA' }, { value: 15, name: 'ALMA' }, { value: 16, name: 'SSF' }] },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', undefined, dispatch),
+    FuncInfo.of('PPO_EMA', 'Momentum Indicators', 'Percentage oscillator with exponential moving averages', 0x02000008,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInFastPeriod', key: 'fastPeriod', flags: 0x00000000, displayName: 'Fast Period', hint: 'Period of the fast EMA', defaultValue: 12.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInSlowPeriod', key: 'slowPeriod', flags: 0x00000000, displayName: 'Slow Period', hint: 'Period of the slow EMA', defaultValue: 26.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', undefined, dispatch),
+    FuncInfo.of('PPO_SMA', 'Momentum Indicators', 'Percentage oscillator with simple moving averages', 0x02000008,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInFastPeriod', key: 'fastPeriod', flags: 0x00000000, displayName: 'Fast Period', hint: 'Period of the fast SMA', defaultValue: 12.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInSlowPeriod', key: 'slowPeriod', flags: 0x00000000, displayName: 'Slow Period', hint: 'Period of the slow SMA', defaultValue: 26.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
       ],
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },

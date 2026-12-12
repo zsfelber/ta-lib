@@ -411,6 +411,58 @@ int TA_APO_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_APO_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, (TA_MAType)params->optIn[2].data.optInInteger, outputIdx );
 }
+TA_RetCode TA_APO_EMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_APO_EMA(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+               params->optIn[1].data.optInInteger, /* optInSlowPeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_APO_EMA_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_APO_EMA_Lookback(params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+                    params->optIn[1].data.optInInteger /* optInSlowPeriod*/ );
+}
+int TA_APO_EMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_APO_EMA_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, outputIdx );
+}
+TA_RetCode TA_APO_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_APO_SMA(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+               params->optIn[1].data.optInInteger, /* optInSlowPeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_APO_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_APO_SMA_Lookback(params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+                    params->optIn[1].data.optInInteger /* optInSlowPeriod*/ );
+}
+int TA_APO_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_APO_SMA_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, outputIdx );
+}
 TA_RetCode TA_AROON_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
@@ -649,6 +701,36 @@ int TA_BBANDS_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_BBANDS_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInReal, params->optIn[2].data.optInReal, (TA_MAType)params->optIn[3].data.optInInteger, outputIdx );
 }
+TA_RetCode TA_BBANDS_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_BBANDS_SMA(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+               params->optIn[1].data.optInReal, /* optInNbDevUp*/
+               params->optIn[2].data.optInReal, /* optInNbDevDn*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal, /*  outRealUpperBand */
+               params->out[1].data.outReal, /*  outRealMiddleBand */
+               params->out[2].data.outReal /*  outRealLowerBand */
+               );
+}
+unsigned int TA_BBANDS_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_BBANDS_SMA_Lookback(params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+                    params->optIn[1].data.optInReal, /* optInNbDevUp*/
+                    params->optIn[2].data.optInReal /* optInNbDevDn*/ );
+}
+int TA_BBANDS_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_BBANDS_SMA_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInReal, params->optIn[2].data.optInReal, outputIdx );
+}
 TA_RetCode TA_BBW_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
@@ -678,6 +760,34 @@ unsigned int TA_BBW_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_BBW_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_BBW_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInReal, params->optIn[2].data.optInReal, (TA_MAType)params->optIn[3].data.optInInteger, outputIdx );
+}
+TA_RetCode TA_BBW_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_BBW_SMA(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+               params->optIn[1].data.optInReal, /* optInNbDevUp*/
+               params->optIn[2].data.optInReal, /* optInNbDevDn*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_BBW_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_BBW_SMA_Lookback(params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+                    params->optIn[1].data.optInReal, /* optInNbDevUp*/
+                    params->optIn[2].data.optInReal /* optInNbDevDn*/ );
+}
+int TA_BBW_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_BBW_SMA_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInReal, params->optIn[2].data.optInReal, outputIdx );
 }
 TA_RetCode TA_BETA_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
@@ -5001,6 +5111,58 @@ unsigned int TA_PPO_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_PPO_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_PPO_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, (TA_MAType)params->optIn[2].data.optInInteger, outputIdx );
+}
+TA_RetCode TA_PPO_EMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_PPO_EMA(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+               params->optIn[1].data.optInInteger, /* optInSlowPeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_PPO_EMA_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_PPO_EMA_Lookback(params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+                    params->optIn[1].data.optInInteger /* optInSlowPeriod*/ );
+}
+int TA_PPO_EMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_PPO_EMA_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, outputIdx );
+}
+TA_RetCode TA_PPO_SMA_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_PPO_SMA(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+               params->optIn[1].data.optInInteger, /* optInSlowPeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_PPO_SMA_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_PPO_SMA_Lookback(params->optIn[0].data.optInInteger, /* optInFastPeriod*/
+                    params->optIn[1].data.optInInteger /* optInSlowPeriod*/ );
+}
+int TA_PPO_SMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_PPO_SMA_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInInteger, outputIdx );
 }
 TA_RetCode TA_PSO_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,

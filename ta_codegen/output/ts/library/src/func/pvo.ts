@@ -54,15 +54,15 @@
  *                input is overwritten (#633).
  */
 
-import { EMAVariation, MAType, MATypes } from '../enums.ts';
+import { MAType, MATypes } from '../enums.ts';
 import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
-import { fmaSlow } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
-import { emaLookbackPositional } from './ema.ts';
 import { MaStream, maLookbackPositional, maOpenAndFillInternal, maPositional } from './ma.ts';
+import { ppoEmaPositional } from './ppoEma.ts';
+import { ppoSmaPositional } from './ppoSma.ts';
 
 /** @internal */
 export function pvoLookbackPositional(optInFastPeriod: number, optInSlowPeriod: number, optInMAType: MAType | typeof Core.INTEGER_DEFAULT, core: Core = Core.DEFAULT): number {
@@ -166,296 +166,17 @@ export function pvoImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
+  /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
   if (optInMAType === MAType.SMA) {
-    /* SMA fast path: the fast window is the newest optInFastPeriod bars of the
-     * slow one, so ONE pass over the input serves both moving averages - two
-     * running sums, no intermediate buffer and no allocation, where the general
-     * path below makes two passes and allocates the fast MA in full.
-     *
-     * Bit-identical to that path. Each sum sees exactly the add/subtract
-     * sequence TA_SMA gives it at its own period, starting from its own first
-     * output bar - which is why the fast sum is walked alone over the bars the
-     * slow MA does not reach (its running total is path-dependent, so arriving
-     * at the first output bar by a shorter route would change the low bits) -
-     * and each quotient is formed as sma.c forms it: the total AFTER adding the
-     * new bar and BEFORE dropping the trailing one, divided by the period.
-     *
-     * SMA is one of the windowed types, so the dead-window rule of #454 applies
-     * here too: _zeroRun is the same counter the general path keeps, warmed over
-     * the same bars (which are the bars the slow sum is seeded from) and held at
-     * the slow lookback once the window is dead.
-     *
-     * inVolume may alias outReal, as it may in the general path. outReal[_outIdx]
-     * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
-     * indices, and every read of bar _i happens before that write, so no bar is
-     * overwritten before its last read.
-     *
-     * Every read is inside [0, endIdx]: the guard above leaves the slow
-     * lookback no greater than endIdx, and the public tier rejects
-     * endIdx < startIdx, so _slowStart <= endIdx and the seeding loops stop
-     * one bar below it. There is nothing left for an empty-output arm to
-     * catch, which is why this path has none.
-     */
-    let _fastTotal = 0;
-    let _slowTotal = 0;
-    let _fastValue = 0;
-    let _slowValue = 0;
-    let _slowMA = 0;
-    let _i = 0;
-    let _j = 0;
-    let _outIdx = 0;
-    let _fastStart = 0;
-    let _slowStart = 0;
-    let _fastTrailing = 0;
-    let _slowTrailing = 0;
-    let _slowLookback = 0;
-    let _zeroRun = 0;
-    /* Make sure slow is really slower than the fast period! if not, swap... */
-    if (optInSlowPeriod < optInFastPeriod) {
-      tempInteger = optInSlowPeriod;
-      optInSlowPeriod = optInFastPeriod;
-      optInFastPeriod = tempInteger;
-    }
-    _fastStart = optInFastPeriod - 1;
-    if (_fastStart < startIdx) {
-      _fastStart = startIdx;
-    }
-    _slowStart = optInSlowPeriod - 1;
-    if (_slowStart < startIdx) {
-      _slowStart = startIdx;
-    }
-    _fastTrailing = _fastStart - (optInFastPeriod - 1);
-    _fastTotal = 0.0;
-    for (_j = _fastTrailing; _j < _fastStart; _j += 1) {
-      _fastTotal += inVolume[_j];
-    }
-    /* One loop seeds the slow sum and warms the dead-window counter: the bars
-     * it walks, [_slowStart-_slowLookback, _slowStart), are exactly the ones
-     * the general path warms _zeroRun over.
-     */
-    _slowLookback = optInSlowPeriod - 1;
-    _zeroRun = 0;
-    _slowTrailing = _slowStart - _slowLookback;
-    _slowTotal = 0.0;
-    for (_j = _slowTrailing; _j < _slowStart; _j += 1) {
-      _slowTotal += inVolume[_j];
-      _zeroRun = (Math.abs(inVolume[_j]) <= 0.0) ? _zeroRun + 1 : 0;
-    }
-    /* The bars the fast MA has and the slow one does not: advance the fast sum
-     * alone. No output, but the sum must arrive at _slowStart along the same
-     * path TA_SMA would have taken.
-     */
-    for (_i = _fastStart; _i < _slowStart; _i += 1) {
-      _fastTotal += inVolume[_i];
-      _fastTotal -= inVolume[_fastTrailing];
-      _fastTrailing += 1;
-    }
-    _outIdx = 0;
-    for (_i = _slowStart; _i <= endIdx; _i += 1) {
-      _zeroRun = (Math.abs(inVolume[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-      _fastTotal += inVolume[_i];
-      _fastValue = _fastTotal;
-      _fastTotal -= inVolume[_fastTrailing];
-      _fastTrailing += 1;
-      _slowTotal += inVolume[_i];
-      _slowValue = _slowTotal;
-      _slowTotal -= inVolume[_slowTrailing];
-      _slowTrailing += 1;
-      _slowMA = _slowValue / optInSlowPeriod;
-      if (_zeroRun > _slowLookback) {
-        _zeroRun = _slowLookback;
-        outReal[_outIdx] = 0.0;
-      } else if (!((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001))) {
-        outReal[_outIdx] = (_fastValue / optInFastPeriod - _slowMA) / _slowMA * 100.0;
-      } else {
-        outReal[_outIdx] = 0.0;
-      }
-      _outIdx += 1;
-    }
-    outBegIdx.value = _slowStart;
-    outNBElement.value = _outIdx;
+    const _xr0 = ppoSmaPositional(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, outReal, core);
+    outBegIdx.value = _xr0.begIdx;
+    outNBElement.value = _xr0.count;
     return RetCode.SUCCESS;
   }
   if (optInMAType === MAType.EMA) {
-    /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-     * the general path only while each EMA is seeded on the bar TA_EMA seeds
-     * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-     * starts earlier than the slow one, and a shared seed bar would change
-     * every output.
-     */
-    let _eFastK = 0;
-    let _eSlowK = 0;
-    let _eFast = 0;
-    let _eSlow = 0;
-    let _eX = 0;
-    let _eFastBeta = 0;
-    let _eSlowBeta = 0;
-    let _eN = 0;
-    let _eToday = 0;
-    let _eFastToday = 0;
-    let _eSlowToday = 0;
-    let _eSlowStart = 0;
-    let _eOutIdx = 0;
-    if (optInSlowPeriod < optInFastPeriod) {
-      tempInteger = optInSlowPeriod;
-      optInSlowPeriod = optInFastPeriod;
-      optInFastPeriod = tempInteger;
-    }
-    _eFastBeta = (optInFastPeriod - 1) / (optInFastPeriod + 1);
-    _eFastK = 1.0 - _eFastBeta;
-    if (_eFastBeta < 0.5) {
-      _eFastBeta = 1.0 - _eFastK;
-    }
-    _eSlowBeta = (optInSlowPeriod - 1) / (optInSlowPeriod + 1);
-    _eSlowK = 1.0 - _eSlowBeta;
-    if (_eSlowBeta < 0.5) {
-      _eSlowBeta = 1.0 - _eSlowK;
-    }
-    _eFastToday = emaLookbackPositional(optInFastPeriod, core);
-    if (_eFastToday < startIdx) {
-      _eFastToday = startIdx;
-    }
-    _eFastToday -= emaLookbackPositional(optInFastPeriod, core);
-    _eSlowStart = emaLookbackPositional(optInSlowPeriod, core);
-    if (_eSlowStart < startIdx) {
-      _eSlowStart = startIdx;
-    }
-    _eSlowToday = _eSlowStart - emaLookbackPositional(optInSlowPeriod, core);
-    /* The first-bar seed: both EMA start on inVolume[0], as each does in
-     * the general path, so the two stay bit-identical.
-     */
-    if (core.emaVariationSetting === EMAVariation.FIRST_BAR_SEED) {
-      _eFast = inVolume[0];
-      _eSlow = inVolume[0];
-      _eToday = 1;
-      while (_eToday <= _eSlowStart) {
-        _eX = inVolume[_eToday++];
-        {
-          const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * _eX;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eFast = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-        {
-          const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-      }
-    } else {
-      _eFast = 0.0;
-      for (_eN = 0; _eN < optInFastPeriod; _eN += 1) {
-        _eFast += inVolume[_eFastToday++];
-      }
-      _eFast = _eFast / optInFastPeriod;
-      while (_eFastToday <= _eSlowStart) {
-        {
-          const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * inVolume[_eFastToday++];
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eFast = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-      }
-      _eSlow = 0.0;
-      for (_eN = 0; _eN < optInSlowPeriod; _eN += 1) {
-        _eSlow += inVolume[_eSlowToday++];
-      }
-      _eSlow = _eSlow / optInSlowPeriod;
-      while (_eSlowToday <= _eSlowStart) {
-        {
-          const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * inVolume[_eSlowToday++];
-          const _p = _a * _b;
-          let _t = 134217729 * _a;
-          const _ah = _t - (_t - _a), _al = _a - _ah;
-          _t = 134217729 * _b;
-          const _bh = _t - (_t - _b), _bl = _b - _bh;
-          const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-          const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-          const _v = _tl + _pl, _v2 = _v + _v;
-          const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-          _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-            : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-            : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-        }
-      }
-    }
-    _eOutIdx = 0;
-    if (!((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001))) {
-      outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-    } else {
-      outReal[_eOutIdx] = 0.0;
-    }
-    _eOutIdx += 1;
-    _eToday = _eSlowStart + 1;
-    while (_eToday <= endIdx) {
-      _eX = inVolume[_eToday++];
-      {
-        const _a: number = _eFastBeta, _b: number = _eFast, _c: number = _eFastK * _eX;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eFast = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      {
-        const _a: number = _eSlowBeta, _b: number = _eSlow, _c: number = _eSlowK * _eX;
-        const _p = _a * _b;
-        let _t = 134217729 * _a;
-        const _ah = _t - (_t - _a), _al = _a - _ah;
-        _t = 134217729 * _b;
-        const _bh = _t - (_t - _b), _bl = _b - _bh;
-        const _pl = ((_ah * _bh - _p) + _ah * _bl + _al * _bh) + _al * _bl;
-        const _th = _c + _p, _z = _th - _c, _tl = (_c - (_th - _z)) + (_p - _z);
-        const _v = _tl + _pl, _v2 = _v + _v;
-        const _w = _a * _a + _b * _b + _c * _c < 2 ** 1000 && _p * _p > 2 ** -1000;
-        _eSlow = _w && (_pl === 0 || _v === 0) ? _th
-          : _w && _v2 !== (_th + _v2) - _th ? _th + _v
-          : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
-      }
-      if (!((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001))) {
-        outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-      } else {
-        outReal[_eOutIdx] = 0.0;
-      }
-      _eOutIdx += 1;
-    }
-    outBegIdx.value = _eSlowStart;
-    outNBElement.value = _eOutIdx;
+    const _xr1 = ppoEmaPositional(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, outReal, core);
+    outBegIdx.value = _xr1.begIdx;
+    outNBElement.value = _xr1.count;
     return RetCode.SUCCESS;
   }
   /* Allocate an intermediate buffer. */
@@ -476,9 +197,9 @@ export function pvoImpl(
      * count would, before the fast MA overwrites the input. Same bits as the
      * path below.
      */
-    const _xr6 = maPositional(startIdx, endIdx, inVolume, optInSlowPeriod, (optInMAType as MAType), tempBuffer, core);
-    outBegIdx.value = _xr6.begIdx;
-    outNBElement.value = _xr6.count;
+    const _xr2 = maPositional(startIdx, endIdx, inVolume, optInSlowPeriod, (optInMAType as MAType), tempBuffer, core);
+    outBegIdx.value = _xr2.begIdx;
+    outNBElement.value = _xr2.count;
     slowLookback = maLookbackPositional(optInSlowPeriod, (optInMAType as MAType), core);
     windowed = +(optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA);
     if (windowed !== 0) {
@@ -494,9 +215,9 @@ export function pvoImpl(
         }
       }
     }
-    const _xr7 = maPositional(startIdx, endIdx, inVolume, optInFastPeriod, (optInMAType as MAType), outReal, core);
-    fastBeg.value = _xr7.begIdx;
-    fastNb.value = _xr7.count;
+    const _xr3 = maPositional(startIdx, endIdx, inVolume, optInFastPeriod, (optInMAType as MAType), outReal, core);
+    fastBeg.value = _xr3.begIdx;
+    fastNb.value = _xr3.count;
     /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
     offset = fastNb.value - outNBElement.value;
     for (i = 0; i < outNBElement.value; i += 1) {
@@ -510,13 +231,13 @@ export function pvoImpl(
     return RetCode.SUCCESS;
   }
   /* Calculate the fast MA into the tempBuffer. */
-  const _xr8 = maPositional(startIdx, endIdx, inVolume, optInFastPeriod, (optInMAType as MAType), tempBuffer, core);
-  fastBeg.value = _xr8.begIdx;
-  fastNb.value = _xr8.count;
+  const _xr4 = maPositional(startIdx, endIdx, inVolume, optInFastPeriod, (optInMAType as MAType), tempBuffer, core);
+  fastBeg.value = _xr4.begIdx;
+  fastNb.value = _xr4.count;
   /* Calculate the slow MA into the output. */
-  const _xr9 = maPositional(startIdx, endIdx, inVolume, optInSlowPeriod, (optInMAType as MAType), outReal, core);
-  outBegIdx.value = _xr9.begIdx;
-  outNBElement.value = _xr9.count;
+  const _xr5 = maPositional(startIdx, endIdx, inVolume, optInSlowPeriod, (optInMAType as MAType), outReal, core);
+  outBegIdx.value = _xr5.begIdx;
+  outNBElement.value = _xr5.count;
   /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
    * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
    * outReal[i], with a non-negative index. An empty slow MA skips the loop.
@@ -1064,6 +785,7 @@ function pvoOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
+  /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
   /* Allocate an intermediate buffer. */
   tempBuffer = new Float64Array(endIdx - startIdx + 1);
   /* Make sure slow is really slower than

@@ -543,11 +543,23 @@ pub enum FuncId {
     ULCER,
     /// Psychological Line — [`Core::psy`](crate::Core::psy).
     PSY,
+    /// Bollinger Bands with a simple moving average — [`Core::bbands_sma`](crate::Core::bbands_sma).
+    BBANDS_SMA,
+    /// Absolute Price Oscillator with exponential moving averages — [`Core::apo_ema`](crate::Core::apo_ema).
+    APO_EMA,
+    /// Absolute Price Oscillator with simple moving averages — [`Core::apo_sma`](crate::Core::apo_sma).
+    APO_SMA,
+    /// Bollinger BandWidth with a simple moving average — [`Core::bbw_sma`](crate::Core::bbw_sma).
+    BBW_SMA,
+    /// Percentage oscillator with exponential moving averages — [`Core::ppo_ema`](crate::Core::ppo_ema).
+    PPO_EMA,
+    /// Percentage oscillator with simple moving averages — [`Core::ppo_sma`](crate::Core::ppo_sma).
+    PPO_SMA,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 250;
+    pub const COUNT: usize = 256;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -924,7 +936,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 250] = [
+static FUNC_TABLE: [FuncInfo; 256] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3675,10 +3687,76 @@ static FUNC_TABLE: [FuncInfo; 250] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
+    FuncInfo {
+        id: FuncId::BBANDS_SMA,
+        name: "BBANDS_SMA",
+        group: Group::OverlapStudies,
+        hint: "Bollinger Bands with a simple moving average",
+        flags: FuncFlags(0x03000000),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInNbDevUp", display_name: "Deviations up", hint: "Deviation multiplier for upper band", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: -3e37, max: 3e37, precision: 2, default: 2.0, suggested: (-2.0, 2.0, 0.2) } }, OptInputInfo { param_name: "optInNbDevDn", display_name: "Deviations down", hint: "Deviation multiplier for lower band", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: -3e37, max: 3e37, precision: 2, default: 2.0, suggested: (-2.0, 2.0, 0.2) } }, ],
+        outputs: &[OutputInfo { param_name: "outRealUpperBand", kind: OutputType::Real, flags: OutputFlags(0x00000800) }, OutputInfo { param_name: "outRealMiddleBand", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, OutputInfo { param_name: "outRealLowerBand", kind: OutputType::Real, flags: OutputFlags(0x00001000) }, ],
+        unst_id: None,
+    },
+    FuncInfo {
+        id: FuncId::APO_EMA,
+        name: "APO_EMA",
+        group: Group::MomentumIndicators,
+        hint: "Absolute Price Oscillator with exponential moving averages",
+        flags: FuncFlags(0x02000000),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInFastPeriod", display_name: "Fast Period", hint: "Period of the fast EMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 12, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInSlowPeriod", display_name: "Slow Period", hint: "Period of the slow EMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 26, suggested: (4, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
+        unst_id: None,
+    },
+    FuncInfo {
+        id: FuncId::APO_SMA,
+        name: "APO_SMA",
+        group: Group::MomentumIndicators,
+        hint: "Absolute Price Oscillator with simple moving averages",
+        flags: FuncFlags(0x02000000),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000700) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInFastPeriod", display_name: "Fast Period", hint: "Period of the fast SMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 12, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInSlowPeriod", display_name: "Slow Period", hint: "Period of the slow SMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 26, suggested: (4, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
+        unst_id: None,
+    },
+    FuncInfo {
+        id: FuncId::BBW_SMA,
+        name: "BBW_SMA",
+        group: Group::VolatilityIndicators,
+        hint: "Bollinger BandWidth with a simple moving average",
+        flags: FuncFlags(0x02000008),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInNbDevUp", display_name: "Deviations up", hint: "Deviation multiplier for upper band", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: -3e37, max: 3e37, precision: 2, default: 2.0, suggested: (-2.0, 2.0, 0.2) } }, OptInputInfo { param_name: "optInNbDevDn", display_name: "Deviations down", hint: "Deviation multiplier for lower band", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: -3e37, max: 3e37, precision: 2, default: 2.0, suggested: (-2.0, 2.0, 0.2) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
+        unst_id: None,
+    },
+    FuncInfo {
+        id: FuncId::PPO_EMA,
+        name: "PPO_EMA",
+        group: Group::MomentumIndicators,
+        hint: "Percentage oscillator with exponential moving averages",
+        flags: FuncFlags(0x02000008),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInFastPeriod", display_name: "Fast Period", hint: "Period of the fast EMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 12, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInSlowPeriod", display_name: "Slow Period", hint: "Period of the slow EMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 26, suggested: (4, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
+        unst_id: None,
+    },
+    FuncInfo {
+        id: FuncId::PPO_SMA,
+        name: "PPO_SMA",
+        group: Group::MomentumIndicators,
+        hint: "Percentage oscillator with simple moving averages",
+        flags: FuncFlags(0x02000008),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInFastPeriod", display_name: "Fast Period", hint: "Period of the fast SMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 12, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInSlowPeriod", display_name: "Slow Period", hint: "Period of the slow SMA", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 26, suggested: (4, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 250] = [
+static ATTRIBUTES: [&str; 256] = [
     "{}",
     "{}",
     "{}",
@@ -3929,6 +4007,12 @@ static ATTRIBUTES: [&str; 250] = [
     "{}",
     "{}",
     "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
+    "{}",
+    "{}",
+    "{}",
+    "{}",
+    "{}",
+    "{}",
 ];
 
 /// All function metadata, indexed by [`FuncId`]. Link-time const, in `.rodata`.
@@ -4197,6 +4281,12 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "ULCER_ROLL" => FuncId::ULCER_ROLL,
         "ULCER" => FuncId::ULCER,
         "PSY" => FuncId::PSY,
+        "BBANDS_SMA" => FuncId::BBANDS_SMA,
+        "APO_EMA" => FuncId::APO_EMA,
+        "APO_SMA" => FuncId::APO_SMA,
+        "BBW_SMA" => FuncId::BBW_SMA,
+        "PPO_EMA" => FuncId::PPO_EMA,
+        "PPO_SMA" => FuncId::PPO_SMA,
         _ => return None,
     })
 }
@@ -4712,6 +4802,12 @@ impl<'a> ParamHolder<'a> {
             FuncId::ULCER_ROLL => self.core.ulcer_roll_lookback(self.int_opt[0]),
             FuncId::ULCER => self.core.ulcer_lookback(self.int_opt[0]),
             FuncId::PSY => self.core.psy_lookback(self.int_opt[0]),
+            FuncId::BBANDS_SMA => self.core.bbands_sma_lookback(self.int_opt[0], self.real_opt[1], self.real_opt[2]),
+            FuncId::APO_EMA => self.core.apo_ema_lookback(self.int_opt[0], self.int_opt[1]),
+            FuncId::APO_SMA => self.core.apo_sma_lookback(self.int_opt[0], self.int_opt[1]),
+            FuncId::BBW_SMA => self.core.bbw_sma_lookback(self.int_opt[0], self.real_opt[1], self.real_opt[2]),
+            FuncId::PPO_EMA => self.core.ppo_ema_lookback(self.int_opt[0], self.int_opt[1]),
+            FuncId::PPO_SMA => self.core.ppo_sma_lookback(self.int_opt[0], self.int_opt[1]),
         }
     }
 
@@ -4975,6 +5071,12 @@ impl<'a> ParamHolder<'a> {
             FuncId::ULCER_ROLL => self.core.ulcer_roll_display_shift(self.int_opt[0], output_idx),
             FuncId::ULCER => self.core.ulcer_display_shift(self.int_opt[0], output_idx),
             FuncId::PSY => self.core.psy_display_shift(self.int_opt[0], output_idx),
+            FuncId::BBANDS_SMA => self.core.bbands_sma_display_shift(self.int_opt[0], self.real_opt[1], self.real_opt[2], output_idx),
+            FuncId::APO_EMA => self.core.apo_ema_display_shift(self.int_opt[0], self.int_opt[1], output_idx),
+            FuncId::APO_SMA => self.core.apo_sma_display_shift(self.int_opt[0], self.int_opt[1], output_idx),
+            FuncId::BBW_SMA => self.core.bbw_sma_display_shift(self.int_opt[0], self.real_opt[1], self.real_opt[2], output_idx),
+            FuncId::PPO_EMA => self.core.ppo_ema_display_shift(self.int_opt[0], self.int_opt[1], output_idx),
+            FuncId::PPO_SMA => self.core.ppo_sma_display_shift(self.int_opt[0], self.int_opt[1], output_idx),
         }
     }
 
@@ -8457,6 +8559,82 @@ impl<'a> ParamHolder<'a> {
                 Self::check_range(start_idx, end_idx)?;
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.psy(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::BBANDS_SMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() || self.real_out[1].is_none() || self.real_out[2].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let o1 = self.real_out[1].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let o2 = self.real_out[2].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.bbands_sma(start_idx, end_idx, i0, self.int_opt[0], self.real_opt[1], self.real_opt[2], &mut *o0, &mut *o1, &mut *o2);
+                self.real_out[0] = Some(o0);
+                self.real_out[1] = Some(o1);
+                self.real_out[2] = Some(o2);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::APO_EMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.apo_ema(start_idx, end_idx, i0, self.int_opt[0], self.int_opt[1], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::APO_SMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.apo_sma(start_idx, end_idx, i0, self.int_opt[0], self.int_opt[1], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::BBW_SMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.bbw_sma(start_idx, end_idx, i0, self.int_opt[0], self.real_opt[1], self.real_opt[2], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::PPO_EMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.ppo_ema(start_idx, end_idx, i0, self.int_opt[0], self.int_opt[1], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::PPO_SMA => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.ppo_sma(start_idx, end_idx, i0, self.int_opt[0], self.int_opt[1], &mut *o0);
                 self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }

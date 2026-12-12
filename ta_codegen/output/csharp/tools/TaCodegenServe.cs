@@ -236,6 +236,8 @@ public class TaCodegenServe {
             else if (method == "TA_ALMA") return Handle_ALMA(p, startIdx, endIdx);
             else if (method == "TA_AO") return Handle_AO(p, startIdx, endIdx);
             else if (method == "TA_APO") return Handle_APO(p, startIdx, endIdx);
+            else if (method == "TA_APO_EMA") return Handle_APO_EMA(p, startIdx, endIdx);
+            else if (method == "TA_APO_SMA") return Handle_APO_SMA(p, startIdx, endIdx);
             else if (method == "TA_AROON") return Handle_AROON(p, startIdx, endIdx);
             else if (method == "TA_AROONOSC") return Handle_AROONOSC(p, startIdx, endIdx);
             else if (method == "TA_ASI") return Handle_ASI(p, startIdx, endIdx);
@@ -245,7 +247,9 @@ public class TaCodegenServe {
             else if (method == "TA_AVGDEV") return Handle_AVGDEV(p, startIdx, endIdx);
             else if (method == "TA_AVGPRICE") return Handle_AVGPRICE(p, startIdx, endIdx);
             else if (method == "TA_BBANDS") return Handle_BBANDS(p, startIdx, endIdx);
+            else if (method == "TA_BBANDS_SMA") return Handle_BBANDS_SMA(p, startIdx, endIdx);
             else if (method == "TA_BBW") return Handle_BBW(p, startIdx, endIdx);
+            else if (method == "TA_BBW_SMA") return Handle_BBW_SMA(p, startIdx, endIdx);
             else if (method == "TA_BETA") return Handle_BETA(p, startIdx, endIdx);
             else if (method == "TA_BOP") return Handle_BOP(p, startIdx, endIdx);
             else if (method == "TA_CCI") return Handle_CCI(p, startIdx, endIdx);
@@ -405,6 +409,8 @@ public class TaCodegenServe {
             else if (method == "TA_PLUS_DI") return Handle_PLUS_DI(p, startIdx, endIdx);
             else if (method == "TA_PLUS_DM") return Handle_PLUS_DM(p, startIdx, endIdx);
             else if (method == "TA_PPO") return Handle_PPO(p, startIdx, endIdx);
+            else if (method == "TA_PPO_EMA") return Handle_PPO_EMA(p, startIdx, endIdx);
+            else if (method == "TA_PPO_SMA") return Handle_PPO_SMA(p, startIdx, endIdx);
             else if (method == "TA_PSO") return Handle_PSO(p, startIdx, endIdx);
             else if (method == "TA_PSY") return Handle_PSY(p, startIdx, endIdx);
             else if (method == "TA_PVI") return Handle_PVI(p, startIdx, endIdx);
@@ -501,6 +507,10 @@ public class TaCodegenServe {
                 sb.Append(",");
                 sb.Append("\"TA_APO\"");
                 sb.Append(",");
+                sb.Append("\"TA_APO_EMA\"");
+                sb.Append(",");
+                sb.Append("\"TA_APO_SMA\"");
+                sb.Append(",");
                 sb.Append("\"TA_AROON\"");
                 sb.Append(",");
                 sb.Append("\"TA_AROONOSC\"");
@@ -519,7 +529,11 @@ public class TaCodegenServe {
                 sb.Append(",");
                 sb.Append("\"TA_BBANDS\"");
                 sb.Append(",");
+                sb.Append("\"TA_BBANDS_SMA\"");
+                sb.Append(",");
                 sb.Append("\"TA_BBW\"");
+                sb.Append(",");
+                sb.Append("\"TA_BBW_SMA\"");
                 sb.Append(",");
                 sb.Append("\"TA_BETA\"");
                 sb.Append(",");
@@ -838,6 +852,10 @@ public class TaCodegenServe {
                 sb.Append("\"TA_PLUS_DM\"");
                 sb.Append(",");
                 sb.Append("\"TA_PPO\"");
+                sb.Append(",");
+                sb.Append("\"TA_PPO_EMA\"");
+                sb.Append(",");
+                sb.Append("\"TA_PPO_SMA\"");
                 sb.Append(",");
                 sb.Append("\"TA_PSO\"");
                 sb.Append(",");
@@ -4394,6 +4412,435 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
+    static string Sv_APO_EMA(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        int optInFastPeriod = GetInt(req, "optInFastPeriod", 12);
+        int optInSlowPeriod = GetInt(req, "optInSlowPeriod", 26);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            cb = cb.UnstablePeriod((FuncUnstId)5, svK);
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { OutRange _svr = c2.ApoEma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.ApoEmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.ApoEmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                Core.ApoEmaStream _fh = c2.ApoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.ApoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inReal */ }
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_c, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.ApoEmaOpenAndFill(ovIn.AsSpan(0, svN), optInFastPeriod, optInSlowPeriod, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.ApoEmaStream st;
+                try { st = c2.ApoEmaOpen(fz_c[..p], optInFastPeriod, optInSlowPeriod); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                double v0 = st.Value;
+                if (SvXtierNe(v0, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    double pk = default;
+                    try { pk = st.Peek(fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        double rp = default;
+                        try { rp = st.Peek(fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.Update(fz_c[t]);
+                    if (pkTook && (SvBne(pk, up))) peekAll = false;
+                    try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    double vc = st.Value;
+                    if (SvBne(vc, up)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        Core.ApoEmaStream sA = c2.ApoEmaOpenAndFill(fz_c[..p0], optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uP = sA.Update(fz_c[t]);
+                            if (SvXtierNe(uP, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.ApoEmaStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_c[t]);
+                            if (SvXtierNe(fk[t], b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.Update(fz_c[t]);
+                            if (SvBne(uA, fk[t]) || SvXtierNe(uA, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.ApoEmaStream sQ = c2.ApoEmaOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            double uq = sQ.Update(fz_c[t]);
+                            sink += uq;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.ApoEmaOpen(fz_c[..lb], optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    try { _ = c2.ApoEmaOpenAndFill(fz_c[..lb], optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.ApoEmaStream sD = c2.ApoEmaOpen(fz_c, int.MinValue, int.MinValue);
+                Core.ApoEmaStream sE = c2.ApoEmaOpen(fz_c, 12, 26);
+                double vD = sD.Value;
+                double vE = sE.Value;
+                if (SvBne(vD, vE)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+            } catch (ArgumentException) { /* defaults need more history than svN -- skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { OutRange _svr = c2.ApoEma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.ApoEmaStream stA = c2.ApoEmaOpenInternal(fz_c[..svN], Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
+    static string Sv_APO_SMA(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        int optInFastPeriod = GetInt(req, "optInFastPeriod", 12);
+        int optInSlowPeriod = GetInt(req, "optInSlowPeriod", 26);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { OutRange _svr = c2.ApoSma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.ApoSmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.ApoSmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                Core.ApoSmaStream _fh = c2.ApoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.ApoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inReal */ }
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_c, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.ApoSmaOpenAndFill(ovIn.AsSpan(0, svN), optInFastPeriod, optInSlowPeriod, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.ApoSmaStream st;
+                try { st = c2.ApoSmaOpen(fz_c[..p], optInFastPeriod, optInSlowPeriod); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                double v0 = st.Value;
+                if (SvXtierNe(v0, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    double pk = default;
+                    try { pk = st.Peek(fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        double rp = default;
+                        try { rp = st.Peek(fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.Update(fz_c[t]);
+                    if (pkTook && (SvBne(pk, up))) peekAll = false;
+                    try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    double vc = st.Value;
+                    if (SvBne(vc, up)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        Core.ApoSmaStream sA = c2.ApoSmaOpenAndFill(fz_c[..p0], optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uP = sA.Update(fz_c[t]);
+                            if (SvXtierNe(uP, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.ApoSmaStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_c[t]);
+                            if (SvXtierNe(fk[t], b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.Update(fz_c[t]);
+                            if (SvBne(uA, fk[t]) || SvXtierNe(uA, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.ApoSmaStream sQ = c2.ApoSmaOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            double uq = sQ.Update(fz_c[t]);
+                            sink += uq;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.ApoSmaOpen(fz_c[..lb], optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    try { _ = c2.ApoSmaOpenAndFill(fz_c[..lb], optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.ApoSmaStream sD = c2.ApoSmaOpen(fz_c, int.MinValue, int.MinValue);
+                Core.ApoSmaStream sE = c2.ApoSmaOpen(fz_c, 12, 26);
+                double vD = sD.Value;
+                double vE = sE.Value;
+                if (SvBne(vD, vE)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+            } catch (ArgumentException) { /* defaults need more history than svN -- skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { OutRange _svr = c2.ApoSma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.ApoSmaStream stA = c2.ApoSmaOpenInternal(fz_c[..svN], Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
     static string Sv_AROON(JsonElement req) {
         int svShape = GetInt(req, "gen_shape", 0);
         int svSeed = GetInt(req, "gen_seed", 0);
@@ -6425,6 +6872,286 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
+    static string Sv_BBANDS_SMA(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        int optInTimePeriod = GetInt(req, "optInTimePeriod", 20);
+        double optInNbDevUp = GetDouble(req, "optInNbDevUp", 2e0);
+        double optInNbDevDn = GetDouble(req, "optInNbDevDn", 2e0);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        double[] b1 = new double[svN];
+        double[] b2 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { OutRange _svr = c2.BbandsSma(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.BbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.BbandsSmaOpen(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashF64(svHash, b1, nb);
+            svHash = SvHashF64(svHash, b2, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                double[] f1 = new double[svN];
+                Array.Fill(f1, (double)-1.2345678901234e300);
+                double[] f2 = new double[svN];
+                Array.Fill(f2, (double)-1.2345678901234e300);
+                Core.BbandsSmaStream _fh = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f1[bi], b1[bi], ref zsign)) fillOk = false;
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f2[bi], b2[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f1[bi] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f2[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, fz_c, f1, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inReal */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, fz_c, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 aliases input inReal */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases input inReal */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f0, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 aliases output 0 */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f0); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases output 0 */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f1); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 aliases output 1 */ }
+                double[] ovD = new double[svN + 1];
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_c, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, ovD.AsSpan(0, svN), ovD.AsSpan(1, svN), f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/1 partially overlap (offset) */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, ovD.AsSpan(0, svN), ovD.AsSpan(0, svN + 1), f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/1 partially overlap (same start, longer) */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, ovD.AsSpan(0, svN), f1, ovD.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/2 partially overlap (offset) */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, ovD.AsSpan(0, svN), f1, ovD.AsSpan(0, svN + 1)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 0/2 partially overlap (same start, longer) */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, ovD.AsSpan(0, svN), ovD.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 1/2 partially overlap (offset) */ }
+                try { _ = c2.BbandsSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, ovD.AsSpan(0, svN), ovD.AsSpan(0, svN + 1)); fillOk = false; }
+                catch (ArgumentException) { /* expected: outputs 1/2 partially overlap (same start, longer) */ }
+                try { _ = c2.BbandsSmaOpenAndFill(ovIn.AsSpan(0, svN), optInTimePeriod, optInNbDevUp, optInNbDevDn, ovIn.AsSpan(1, svN), f1, f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+                try { _ = c2.BbandsSmaOpenAndFill(ovIn.AsSpan(0, svN), optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, ovIn.AsSpan(1, svN), f2); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 1 partially overlaps an input */ }
+                try { _ = c2.BbandsSmaOpenAndFill(ovIn.AsSpan(0, svN), optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 2 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.BbandsSmaStream st;
+                try { st = c2.BbandsSmaOpen(fz_c[..p], optInTimePeriod, optInNbDevUp, optInNbDevDn); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                Core.BbandsSmaValue v0 = st.Value;
+                if (SvXtierNe(v0.RealUpperBand, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                if (SvXtierNe(v0.RealMiddleBand, b1[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":1,\"where\":\"open\""; }
+                if (SvXtierNe(v0.RealLowerBand, b2[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":2,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    Core.BbandsSmaValue pk = default;
+                    try { pk = st.Peek(fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        Core.BbandsSmaValue rp = default;
+                        try { rp = st.Peek(fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp.RealUpperBand, pk.RealUpperBand)) peekRepAll = false;
+                            if (SvBne(rp.RealMiddleBand, pk.RealMiddleBand)) peekRepAll = false;
+                            if (SvBne(rp.RealLowerBand, pk.RealLowerBand)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    Core.BbandsSmaValue up = st.Update(fz_c[t]);
+                    if (pkTook && (SvBne(pk.RealUpperBand, up.RealUpperBand))) peekAll = false;
+                    if (pkTook && (SvBne(pk.RealMiddleBand, up.RealMiddleBand))) peekAll = false;
+                    if (pkTook && (SvBne(pk.RealLowerBand, up.RealLowerBand))) peekAll = false;
+                    try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    Core.BbandsSmaValue vc = st.Value;
+                    if (SvBne(vc.RealUpperBand, up.RealUpperBand)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvBne(vc.RealMiddleBand, up.RealMiddleBand)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvBne(vc.RealLowerBand, up.RealLowerBand)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up.RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up.RealUpperBand).ToString("x16") + "\""; }
+                    if (SvXtierNe(up.RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":1,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b1[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up.RealMiddleBand).ToString("x16") + "\""; }
+                    if (SvXtierNe(up.RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":2,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b2[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up.RealLowerBand).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        double[] f1 = new double[svN];
+                        Array.Fill(f1, (double)-1.2345678901234e300);
+                        double[] f2 = new double[svN];
+                        Array.Fill(f2, (double)-1.2345678901234e300);
+                        Core.BbandsSmaStream sA = c2.BbandsSmaOpenAndFill(fz_c[..p0], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            Core.BbandsSmaValue uP = sA.Update(fz_c[t]);
+                            if (SvXtierNe(uP.RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                            if (SvXtierNe(uP.RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                            if (SvXtierNe(uP.RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.BbandsSmaStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new Core.BbandsSmaValue[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_c[t]);
+                            if (SvXtierNe(fk[t].RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                            if (SvXtierNe(fk[t].RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                            if (SvXtierNe(fk[t].RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            Core.BbandsSmaValue uA = sA.Update(fz_c[t]);
+                            if (SvBne(uA.RealUpperBand, fk[t].RealUpperBand) || SvXtierNe(uA.RealUpperBand, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                            if (SvBne(uA.RealMiddleBand, fk[t].RealMiddleBand) || SvXtierNe(uA.RealMiddleBand, b1[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                            if (SvBne(uA.RealLowerBand, fk[t].RealLowerBand) || SvXtierNe(uA.RealLowerBand, b2[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.BbandsSmaStream sQ = c2.BbandsSmaOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            Core.BbandsSmaValue uq = sQ.Update(fz_c[t]);
+                            sink += uq.RealUpperBand;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.BbandsSmaOpen(fz_c[..lb], optInTimePeriod, optInNbDevUp, optInNbDevDn); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    double[] f1 = new double[svN];
+                    Array.Fill(f1, (double)-1.2345678901234e300);
+                    double[] f2 = new double[svN];
+                    Array.Fill(f2, (double)-1.2345678901234e300);
+                    try { _ = c2.BbandsSmaOpenAndFill(fz_c[..lb], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0, f1, f2); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.BbandsSmaStream sD = c2.BbandsSmaOpen(fz_c, int.MinValue, optInNbDevUp, optInNbDevDn);
+                Core.BbandsSmaStream sE = c2.BbandsSmaOpen(fz_c, 20, optInNbDevUp, optInNbDevDn);
+                Core.BbandsSmaValue vD = sD.Value;
+                Core.BbandsSmaValue vE = sE.Value;
+                if (SvBne(vD.RealUpperBand, vE.RealUpperBand)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+                if (SvBne(vD.RealMiddleBand, vE.RealMiddleBand)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+                if (SvBne(vD.RealLowerBand, vE.RealLowerBand)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+            } catch (ArgumentException) { /* defaults need more history than svN -- skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { OutRange _svr = c2.BbandsSma(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.BbandsSmaStream stA = c2.BbandsSmaOpenInternal(fz_c[..svN], Sidx, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
     static string Sv_BBW(JsonElement req) {
         int svShape = GetInt(req, "gen_shape", 0);
         int svSeed = GetInt(req, "gen_seed", 0);
@@ -6650,6 +7377,221 @@ public class TaCodegenServe {
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
                             Core.BbwStream stA = c2.BbwOpenInternal(fz_c[..svN], Sidx, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
+    static string Sv_BBW_SMA(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        int optInTimePeriod = GetInt(req, "optInTimePeriod", 20);
+        double optInNbDevUp = GetDouble(req, "optInNbDevUp", 2e0);
+        double optInNbDevDn = GetDouble(req, "optInNbDevDn", 2e0);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { OutRange _svr = c2.BbwSma(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.BbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.BbwSmaOpen(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                Core.BbwSmaStream _fh = c2.BbwSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, f0);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.BbwSmaOpenAndFill(fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inReal */ }
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_c, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.BbwSmaOpenAndFill(ovIn.AsSpan(0, svN), optInTimePeriod, optInNbDevUp, optInNbDevDn, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.BbwSmaStream st;
+                try { st = c2.BbwSmaOpen(fz_c[..p], optInTimePeriod, optInNbDevUp, optInNbDevDn); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                double v0 = st.Value;
+                if (SvXtierNe(v0, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    double pk = default;
+                    try { pk = st.Peek(fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        double rp = default;
+                        try { rp = st.Peek(fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.Update(fz_c[t]);
+                    if (pkTook && (SvBne(pk, up))) peekAll = false;
+                    try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    double vc = st.Value;
+                    if (SvBne(vc, up)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        Core.BbwSmaStream sA = c2.BbwSmaOpenAndFill(fz_c[..p0], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uP = sA.Update(fz_c[t]);
+                            if (SvXtierNe(uP, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.BbwSmaStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_c[t]);
+                            if (SvXtierNe(fk[t], b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.Update(fz_c[t]);
+                            if (SvBne(uA, fk[t]) || SvXtierNe(uA, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.BbwSmaStream sQ = c2.BbwSmaOpen(fz_c[..pa], optInTimePeriod, optInNbDevUp, optInNbDevDn);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            double uq = sQ.Update(fz_c[t]);
+                            sink += uq;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.BbwSmaOpen(fz_c[..lb], optInTimePeriod, optInNbDevUp, optInNbDevDn); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    try { _ = c2.BbwSmaOpenAndFill(fz_c[..lb], optInTimePeriod, optInNbDevUp, optInNbDevDn, f0); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.BbwSmaStream sD = c2.BbwSmaOpen(fz_c, int.MinValue, optInNbDevUp, optInNbDevDn);
+                Core.BbwSmaStream sE = c2.BbwSmaOpen(fz_c, 20, optInNbDevUp, optInNbDevDn);
+                double vD = sD.Value;
+                double vE = sE.Value;
+                if (SvBne(vD, vE)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+            } catch (ArgumentException) { /* defaults need more history than svN -- skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { OutRange _svr = c2.BbwSma(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.BbwSmaStream stA = c2.BbwSmaOpenInternal(fz_c[..svN], Sidx, optInTimePeriod, optInNbDevUp, optInNbDevDn);
                             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
                             if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
                         } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
@@ -42867,6 +43809,435 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
     }
 
+    static string Sv_PPO_EMA(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        int optInFastPeriod = GetInt(req, "optInFastPeriod", 12);
+        int optInSlowPeriod = GetInt(req, "optInSlowPeriod", 26);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            cb = cb.UnstablePeriod((FuncUnstId)5, svK);
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { OutRange _svr = c2.PpoEma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.PpoEmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.PpoEmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                Core.PpoEmaStream _fh = c2.PpoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.PpoEmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inReal */ }
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_c, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.PpoEmaOpenAndFill(ovIn.AsSpan(0, svN), optInFastPeriod, optInSlowPeriod, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.PpoEmaStream st;
+                try { st = c2.PpoEmaOpen(fz_c[..p], optInFastPeriod, optInSlowPeriod); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                double v0 = st.Value;
+                if (SvXtierNe(v0, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    double pk = default;
+                    try { pk = st.Peek(fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        double rp = default;
+                        try { rp = st.Peek(fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.Update(fz_c[t]);
+                    if (pkTook && (SvBne(pk, up))) peekAll = false;
+                    try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    double vc = st.Value;
+                    if (SvBne(vc, up)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        Core.PpoEmaStream sA = c2.PpoEmaOpenAndFill(fz_c[..p0], optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uP = sA.Update(fz_c[t]);
+                            if (SvXtierNe(uP, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.PpoEmaStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_c[t]);
+                            if (SvXtierNe(fk[t], b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.Update(fz_c[t]);
+                            if (SvBne(uA, fk[t]) || SvXtierNe(uA, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.PpoEmaStream sQ = c2.PpoEmaOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            double uq = sQ.Update(fz_c[t]);
+                            sink += uq;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.PpoEmaOpen(fz_c[..lb], optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    try { _ = c2.PpoEmaOpenAndFill(fz_c[..lb], optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.PpoEmaStream sD = c2.PpoEmaOpen(fz_c, int.MinValue, int.MinValue);
+                Core.PpoEmaStream sE = c2.PpoEmaOpen(fz_c, 12, 26);
+                double vD = sD.Value;
+                double vE = sE.Value;
+                if (SvBne(vD, vE)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+            } catch (ArgumentException) { /* defaults need more history than svN -- skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { OutRange _svr = c2.PpoEma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.PpoEmaStream stA = c2.PpoEmaOpenInternal(fz_c[..svN], Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
+    static string Sv_PPO_SMA(JsonElement req) {
+        int svShape = GetInt(req, "gen_shape", 0);
+        int svSeed = GetInt(req, "gen_seed", 0);
+        int svN = GetInt(req, "gen_n", 0);
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = GetInt(req, "unstablePeriod", 0);
+        int optInFastPeriod = GetInt(req, "optInFastPeriod", 12);
+        int optInSlowPeriod = GetInt(req, "optInSlowPeriod", 26);
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.FuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        bool allOk = true;
+        bool peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        bool peekRepAll = true;
+        int fillChecked = 0;
+        bool fillOk = true;
+        int beg = 0, nb = 0;
+        string diag = "";
+        int rangeChecked = 0;
+        bool rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long zsign = 0;
+        long updAlloc = 0;
+        int rounds = 1;
+        int svEv = -1;
+        ulong svHash = 0UL;
+        for (int rd = 0; rd < rounds; rd++) {
+            CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
+            Core c2;
+            try { c2 = cb.Build(); }
+            catch (ArgumentOutOfRangeException) {
+                return "{\"error\":\"unstablePeriod out of range\"}";
+            }
+            RetCode rc;
+            try { OutRange _svr = c2.PpoSma(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
+            catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
+            int lb = c2.PpoSmaLookback(optInFastPeriod, optInSlowPeriod);
+            if (rc != RetCode.Success || nb == 0) {
+                bool openRejects;
+                try { _ = c2.PpoSmaOpen(fz_c, optInFastPeriod, optInSlowPeriod); openRejects = false; }
+                catch (ArgumentException) { openRejects = true; }
+                return "{\"retCode\":" + (int)rc + ",\"legs\":0,\"nb\":" + nb + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = (int)c2.EmaVariation();
+            svHash = SvHashInit();
+            svHash = SvHashF64(svHash, b0, nb);
+            svHash = SvHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                Array.Fill(f0, (double)-1.2345678901234e300);
+                Core.PpoSmaStream _fh = c2.PpoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, f0);
+                OutRange _fr = _fh.OutRange;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.BegIdx != beg || _fr.Count != nb) rangeOk = false;
+                if (_fr.BegIdx != beg || _fr.Count != nb) fillOk = false;
+                else {
+                    for (int bi = 0; bi < nb; bi++) if (SvXtierNe(f0[bi], b0[bi], ref zsign)) fillOk = false;
+                    for (int bi = nb; bi < svN; bi++) if (f0[bi] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                /* R2: aliasing cross product -- every real output x every input,
+                   then every same-typed output pair. Each must throw. */
+                try { _ = c2.PpoSmaOpenAndFill(fz_c, optInFastPeriod, optInSlowPeriod, fz_c); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 aliases input inReal */ }
+                double[] ovIn = new double[svN + 1];
+                Array.Copy(fz_c, ovIn, svN);
+                /* R2b: PARTIAL overlap -- only spans can express it, and it is
+                   the only shape that separates Overlaps from identity. */
+                try { _ = c2.PpoSmaOpenAndFill(ovIn.AsSpan(0, svN), optInFastPeriod, optInSlowPeriod, ovIn.AsSpan(1, svN)); fillOk = false; }
+                catch (ArgumentException) { /* expected: output 0 partially overlaps an input */ }
+            } catch (ArgumentException) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            Array.Sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.Length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.PpoSmaStream st;
+                try { st = c2.PpoSmaOpen(fz_c[..p], optInFastPeriod, optInSlowPeriod); }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                double v0 = st.Value;
+                if (SvXtierNe(v0, b0[p - 1 - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    bool pkTook = true;
+                    double pk = default;
+                    try { pk = st.Peek(fz_c[t]); } catch (ArgumentException) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        bool rpTook = pkTook;
+                        try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                        double rp = default;
+                        try { rp = st.Peek(fz_c[t]); } catch (ArgumentException) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (SvBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.Update(fz_c[t]);
+                    if (pkTook && (SvBne(pk, up))) peekAll = false;
+                    try { _ = st.Peek(fz_c[t - 1]); } catch (ArgumentException) { peekRejects++; }
+                    double vc = st.Value;
+                    if (SvBne(vc, up)) { allOk = false; if (diag.Length == 0) diag = ",\"valueNeUpdate\":" + t; }
+                    if (SvXtierNe(up, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + BitConverter.DoubleToInt64Bits(b0[t - beg]).ToString("x16") + "\",\"streamv\":\"" + BitConverter.DoubleToInt64Bits(up).ToString("x16") + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.Advance();
+                    if (st.OutRange.BegIdx != beg || st.OutRange.Count != nb + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        Array.Fill(f0, (double)-1.2345678901234e300);
+                        Core.PpoSmaStream sA = c2.PpoSmaOpenAndFill(fz_c[..p0], optInFastPeriod, optInSlowPeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uP = sA.Update(fz_c[t]);
+                            if (SvXtierNe(uP, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyPreDiverged\":" + t; }
+                        }
+                        Core.PpoSmaStream sB = sA.Clone();
+                        sB.Advance();
+                        sB.Advance();
+                        var fk = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            fk[t] = sB.Update(fz_c[t]);
+                            if (SvXtierNe(fk[t], b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyForkDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.Update(fz_c[t]);
+                            if (SvBne(uA, fk[t]) || SvXtierNe(uA, b0[t - beg], ref zsign)) { allOk = false; if (diag.Length == 0) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.OutRange.BegIdx != beg || sA.OutRange.Count != nb) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.OutRange.BegIdx != beg || sB.OutRange.Count != nb + 2) { rangeOk = false; if (diag.Length == 0) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            {
+                int pa = lb + 1;
+                if (pa <= svN - 1) {
+                    try {
+                        Core.PpoSmaStream sQ = c2.PpoSmaOpen(fz_c[..pa], optInFastPeriod, optInSlowPeriod);
+                        double sink = 0.0;
+                        long a0 = GC.GetAllocatedBytesForCurrentThread();
+                        for (int t = pa; t < svN; t++) {
+                            double uq = sQ.Update(fz_c[t]);
+                            sink += uq;
+                        }
+                        long ad = GC.GetAllocatedBytesForCurrentThread() - a0;
+                        svUpdSink += sink;
+                        if (ad > updAlloc) updAlloc = ad;
+                        if (ad != 0) { allOk = false; if (diag.Length == 0) diag = ",\"updAllocBytes\":" + ad; }
+                    } catch (ArgumentException) { /* open rejects here -- nothing to measure */ }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { _ = c2.PpoSmaOpen(fz_c[..lb], optInFastPeriod, optInSlowPeriod); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException) { /* expected, typed */ }
+                catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    Array.Fill(f0, (double)-1.2345678901234e300);
+                    try { _ = c2.PpoSmaOpenAndFill(fz_c[..lb], optInFastPeriod, optInSlowPeriod, f0); allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException) { /* expected, typed */ }
+                    catch (ArgumentException) { allOk = false; if (diag.Length == 0) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.PpoSmaStream sD = c2.PpoSmaOpen(fz_c, int.MinValue, int.MinValue);
+                Core.PpoSmaStream sE = c2.PpoSmaOpen(fz_c, 12, 26);
+                double vD = sD.Value;
+                double vE = sE.Value;
+                if (SvBne(vD, vE)) { allOk = false; if (diag.Length == 0) diag = ",\"minValueDefault\":1"; }
+            } catch (ArgumentException) { /* defaults need more history than svN -- skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    int begS = 0, nbS = 0;
+                    RetCode rcS;
+                    try { OutRange _svr = c2.PpoSma(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
+                    catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
+                    if (rcS == RetCode.Success && nbS > 0) {
+                        try {
+                            Core.PpoSmaStream stA = c2.PpoSmaOpenInternal(fz_c[..svN], Sidx, optInFastPeriod, optInSlowPeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.OutRange.BegIdx != begS || stA.OutRange.Count != nbS) rangeOk = false;
+                        } catch (ArgumentException) { rangeOk = false; if (diag.Length == 0) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        string extra = ",\"updAlloc\":" + updAlloc;
+        return "{\"retCode\":0,\"beg\":" + beg + ",\"nb\":" + nb + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign + ",\"round_mask\":" + roundMask + extra + diag + SvDigest(svEv, beg, nb, svHash) + "}";
+    }
+
     static string Sv_PSO(JsonElement req) {
         int svShape = GetInt(req, "gen_shape", 0);
         int svSeed = GetInt(req, "gen_seed", 0);
@@ -57796,6 +59167,8 @@ public class TaCodegenServe {
         case "TA_ALMA": return Sv_ALMA(req);
         case "TA_AO": return Sv_AO(req);
         case "TA_APO": return Sv_APO(req);
+        case "TA_APO_EMA": return Sv_APO_EMA(req);
+        case "TA_APO_SMA": return Sv_APO_SMA(req);
         case "TA_AROON": return Sv_AROON(req);
         case "TA_AROONOSC": return Sv_AROONOSC(req);
         case "TA_ASI": return Sv_ASI(req);
@@ -57805,7 +59178,9 @@ public class TaCodegenServe {
         case "TA_AVGDEV": return Sv_AVGDEV(req);
         case "TA_AVGPRICE": return Sv_AVGPRICE(req);
         case "TA_BBANDS": return Sv_BBANDS(req);
+        case "TA_BBANDS_SMA": return Sv_BBANDS_SMA(req);
         case "TA_BBW": return Sv_BBW(req);
+        case "TA_BBW_SMA": return Sv_BBW_SMA(req);
         case "TA_BETA": return Sv_BETA(req);
         case "TA_BOP": return Sv_BOP(req);
         case "TA_CCI": return Sv_CCI(req);
@@ -57965,6 +59340,8 @@ public class TaCodegenServe {
         case "TA_PLUS_DI": return Sv_PLUS_DI(req);
         case "TA_PLUS_DM": return Sv_PLUS_DM(req);
         case "TA_PPO": return Sv_PPO(req);
+        case "TA_PPO_EMA": return Sv_PPO_EMA(req);
+        case "TA_PPO_SMA": return Sv_PPO_SMA(req);
         case "TA_PSO": return Sv_PSO(req);
         case "TA_PSY": return Sv_PSY(req);
         case "TA_PVI": return Sv_PVI(req);
@@ -59591,6 +60968,224 @@ public class TaCodegenServe {
         }
     }
 
+    static void RideApoEma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyApoEma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyApoEma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r)
+    {
+        try { r.Lb = core.ApoEmaLookback(optInFastPeriod, optInSlowPeriod); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inReal.Length < navail) navail = inReal.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inReal, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_APO_EMA");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMix(hash, (ulong)(long) optInFastPeriod);
+        hash = RideMix(hash, (ulong)(long) optInSlowPeriod);
+        hash = RideMixArr(hash, inReal, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.ApoEma(0, m - 1, inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.ApoEmaOpen(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            try { core.ApoEmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.ApoEmaOpen(inReal.AsSpan(0, lb + 1), optInFastPeriod, optInSlowPeriod);
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inReal[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            try
+            {
+                var st2 = core.ApoEmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
+    static void RideApoSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyApoSma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyApoSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r)
+    {
+        try { r.Lb = core.ApoSmaLookback(optInFastPeriod, optInSlowPeriod); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inReal.Length < navail) navail = inReal.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inReal, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_APO_SMA");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMix(hash, (ulong)(long) optInFastPeriod);
+        hash = RideMix(hash, (ulong)(long) optInSlowPeriod);
+        hash = RideMixArr(hash, inReal, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.ApoSma(0, m - 1, inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.ApoSmaOpen(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            try { core.ApoSmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.ApoSmaOpen(inReal.AsSpan(0, lb + 1), optInFastPeriod, optInSlowPeriod);
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inReal[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            try
+            {
+                var st2 = core.ApoSmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
     static void RideAroon(Core core, JsonElement p, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, System.Text.StringBuilder sb)
     {
         if (!RideGate(p)) return;
@@ -60601,6 +62196,128 @@ public class TaCodegenServe {
         }
     }
 
+    static void RideBbandsSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyBbandsSma(core, p, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyBbandsSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, RideResult r)
+    {
+        try { r.Lb = core.BbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inReal.Length < navail) navail = inReal.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inReal, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_BBANDS_SMA");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMix(hash, (ulong)(long) optInTimePeriod);
+        hash = RideMix(hash, (ulong) BitConverter.DoubleToInt64Bits(optInNbDevUp));
+        hash = RideMix(hash, (ulong) BitConverter.DoubleToInt64Bits(optInNbDevDn));
+        hash = RideMixArr(hash, inReal, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        double[] rb1 = new double[m];
+        double[] rb2 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.BbandsSma(0, m - 1, inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, rb0, rb1, rb2); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.BbandsSmaOpen(inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try { core.BbandsSmaOpenAndFill(inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0, fb1, fb2); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.BbandsSmaOpen(inReal.AsSpan(0, lb + 1), optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv.RealUpperBand, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealUpperBand); }
+            if (cmp && SvXtierNe(rb1[lb - beg], uv.RealMiddleBand, ref r.Benign[0])) { cmp = false; r.Out = 1; r.Batch = BitConverter.DoubleToInt64Bits(rb1[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealMiddleBand); }
+            if (cmp && SvXtierNe(rb2[lb - beg], uv.RealLowerBand, ref r.Benign[0])) { cmp = false; r.Out = 2; r.Batch = BitConverter.DoubleToInt64Bits(rb2[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealLowerBand); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inReal[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv.RealUpperBand, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealUpperBand); }
+                if (cmp && SvXtierNe(rb1[t - beg], uv.RealMiddleBand, ref r.Benign[0])) { cmp = false; r.Out = 1; r.Batch = BitConverter.DoubleToInt64Bits(rb1[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealMiddleBand); }
+                if (cmp && SvXtierNe(rb2[t - beg], uv.RealLowerBand, ref r.Benign[0])) { cmp = false; r.Out = 2; r.Batch = BitConverter.DoubleToInt64Bits(rb2[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv.RealLowerBand); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try
+            {
+                var st2 = core.BbandsSmaOpenAndFill(inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0, fb1, fb2);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp && SvXtierNe(rb1[k], fb1[k], ref r.Benign[0])) { cmp = false; r.Out = 1; r.Batch = BitConverter.DoubleToInt64Bits(rb1[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb1[k]); }
+                        if (cmp && SvXtierNe(rb2[k], fb2[k], ref r.Benign[0])) { cmp = false; r.Out = 2; r.Batch = BitConverter.DoubleToInt64Bits(rb2[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb2[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
     static void RideBbw(Core core, JsonElement p, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, System.Text.StringBuilder sb)
     {
         if (!RideGate(p)) return;
@@ -60690,6 +62407,116 @@ public class TaCodegenServe {
             try
             {
                 var st2 = core.BbwOpenAndFill(inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, fb0);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
+    static void RideBbwSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyBbwSma(core, p, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyBbwSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, RideResult r)
+    {
+        try { r.Lb = core.BbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inReal.Length < navail) navail = inReal.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inReal, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_BBW_SMA");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMix(hash, (ulong)(long) optInTimePeriod);
+        hash = RideMix(hash, (ulong) BitConverter.DoubleToInt64Bits(optInNbDevUp));
+        hash = RideMix(hash, (ulong) BitConverter.DoubleToInt64Bits(optInNbDevDn));
+        hash = RideMixArr(hash, inReal, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.BbwSma(0, m - 1, inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, rb0); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.BbwSmaOpen(inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            try { core.BbwSmaOpenAndFill(inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.BbwSmaOpen(inReal.AsSpan(0, lb + 1), optInTimePeriod, optInNbDevUp, optInNbDevDn);
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inReal[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            try
+            {
+                var st2 = core.BbwSmaOpenAndFill(inReal.AsSpan(0, m), optInTimePeriod, optInNbDevUp, optInNbDevDn, fb0);
                 if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
                 if (r.Ok)
                 {
@@ -78609,6 +80436,224 @@ public class TaCodegenServe {
         }
     }
 
+    static void RidePpoEma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyPpoEma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyPpoEma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r)
+    {
+        try { r.Lb = core.PpoEmaLookback(optInFastPeriod, optInSlowPeriod); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inReal.Length < navail) navail = inReal.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inReal, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_PPO_EMA");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMix(hash, (ulong)(long) optInFastPeriod);
+        hash = RideMix(hash, (ulong)(long) optInSlowPeriod);
+        hash = RideMixArr(hash, inReal, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.PpoEma(0, m - 1, inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.PpoEmaOpen(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            try { core.PpoEmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.PpoEmaOpen(inReal.AsSpan(0, lb + 1), optInFastPeriod, optInSlowPeriod);
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inReal[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            try
+            {
+                var st2 = core.PpoEmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
+    static void RidePpoSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, System.Text.StringBuilder sb)
+    {
+        if (!RideGate(p)) return;
+        RideResult r = new RideResult();
+        RideBodyPpoSma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, r);
+        r.Emit(sb);
+    }
+
+    static void RideBodyPpoSma(Core core, JsonElement p, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, RideResult r)
+    {
+        try { r.Lb = core.PpoSmaLookback(optInFastPeriod, optInSlowPeriod); } catch (Exception) { r.Lb = -1; }
+        int lb = r.Lb;
+        int navail = endIdx + 1;
+        if (inReal.Length < navail) navail = inReal.Length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.M = m;
+        if (m > RIDE_MAX_BARS) { r.Skip = 1; return; }
+        if (m < 1) { r.Skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.Skip = 3; return; }
+        if (!RideFinite(inReal, m) || false) { r.Skip = 4; return; }
+
+        ulong hash = 0xcbf29ce484222325UL;
+        hash = RideMixStr(hash, "TA_PPO_SMA");
+        hash = RideMix(hash, (ulong) m);
+        hash = RideMix(hash, rideGen);
+        hash = RideMix(hash, (ulong)(long) GetInt(p, "unstablePeriod", 0));
+        hash = RideMix(hash, (ulong)(long) optInFastPeriod);
+        hash = RideMix(hash, (ulong)(long) optInSlowPeriod);
+        hash = RideMixArr(hash, inReal, m);
+        int slot = (int)(hash % (ulong) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash)
+        {
+            r.Dedup = 1; r.OpenBars = rideSeenOpen[slot]; r.FillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        string clsB = "";
+        bool rejected = false;
+        try { OutRange _rr = core.PpoSma(0, m - 1, inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, rb0); beg = _rr.BegIdx; nb = _rr.Count; }
+        catch (Exception _e) { r.RcBatch = RideCode(_e); clsB = _e.GetType().FullName ?? ""; rejected = true; }
+        if (rejected)
+        {
+            string clsO = "", clsF = "";
+            try { core.PpoSmaOpen(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod); } catch (Exception _e) { r.RcOpen = RideCode(_e); clsO = _e.GetType().FullName ?? ""; }
+            double[] fb0 = new double[m];
+            try { core.PpoSmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0); } catch (Exception _e) { r.RcFill = RideCode(_e); clsF = _e.GetType().FullName ?? ""; }
+            bool cmpO = r.RcOpen == r.RcBatch && clsO == clsB;
+            if (cmpO) r.Rej++;
+            if (!cmpO) { r.Ok = false; r.Leg = r.RcOpen == r.RcBatch ? 4 : 3; }
+            bool cmpF = r.RcFill == r.RcBatch && clsF == clsB;
+            if (cmpF) r.Rej++;
+            if (!cmpF) { r.Ok = false; r.Leg = r.RcFill == r.RcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.Skip = 7; return; }
+        if (nb == 0) { r.Skip = 5; return; }
+        if (beg != lb) { r.Skip = 6; return; }
+
+        try
+        {
+            bool cmp;
+            var st = core.PpoSmaOpen(inReal.AsSpan(0, lb + 1), optInFastPeriod, optInSlowPeriod);
+            var uv = st.Value;
+            cmp = true;
+            if (cmp && SvXtierNe(rb0[lb - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[lb - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+            if (cmp) r.OpenBars++;
+            if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = lb; }
+            for (int t = lb + 1; r.Ok && t < m; t++)
+            {
+                uv = st.Update(inReal[t]);
+                cmp = true;
+                if (cmp && SvXtierNe(rb0[t - beg], uv, ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[t - beg]); r.Stream = BitConverter.DoubleToInt64Bits(uv); }
+                if (cmp) r.OpenBars++;
+                if (!cmp) { r.Ok = false; r.Leg = 1; r.Bar = t; }
+            }
+        }
+        catch (Exception) { r.Ok = false; r.Leg = 1; }
+
+        if (r.Ok)
+        {
+            double[] fb0 = new double[m];
+            try
+            {
+                var st2 = core.PpoSmaOpenAndFill(inReal.AsSpan(0, m), optInFastPeriod, optInSlowPeriod, fb0);
+                if (st2.OutRange.BegIdx != beg || st2.OutRange.Count != nb) { r.Ok = false; r.Leg = 2; }
+                if (r.Ok)
+                {
+                    for (int k = 0; k < nb; k++)
+                    {
+                        bool cmp = true;
+                        if (cmp && SvXtierNe(rb0[k], fb0[k], ref r.Benign[0])) { cmp = false; r.Out = 0; r.Batch = BitConverter.DoubleToInt64Bits(rb0[k]); r.Stream = BitConverter.DoubleToInt64Bits(fb0[k]); }
+                        if (cmp) r.FillBars++;
+                        if (!cmp) { r.Ok = false; r.Leg = 2; r.Bar = beg + k; break; }
+                    }
+                }
+            }
+            catch (Exception) { r.Ok = false; r.Leg = 2; }
+        }
+
+        if (r.Ok)
+        {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.OpenBars; rideSeenFill[slot] = r.FillBars;
+        }
+    }
+
     static void RidePso(Core core, JsonElement p, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInFastK_Period, int optInEMAPeriod, System.Text.StringBuilder sb)
     {
         if (!RideGate(p)) return;
@@ -86205,6 +88250,16 @@ public class TaCodegenServe {
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.ApoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
         }
+        case "APO_EMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.ApoEmaLookback(optInFastPeriod, optInSlowPeriod);
+        }
+        case "APO_SMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.ApoSmaLookback(optInFastPeriod, optInSlowPeriod);
+        }
         case "AROON": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
             return core.AroonLookback(optInTimePeriod);
@@ -86241,12 +88296,24 @@ public class TaCodegenServe {
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.BbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
         }
+        case "BBANDS_SMA": {
+            int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+            double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
+            double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
+            return core.BbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+        }
         case "BBW": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
             double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
             double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.BbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+        }
+        case "BBW_SMA": {
+            int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+            double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
+            double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
+            return core.BbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
         }
         case "BETA": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
@@ -86875,6 +88942,16 @@ public class TaCodegenServe {
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.PpoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
         }
+        case "PPO_EMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.PpoEmaLookback(optInFastPeriod, optInSlowPeriod);
+        }
+        case "PPO_SMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.PpoSmaLookback(optInFastPeriod, optInSlowPeriod);
+        }
         case "PSO": {
             int optInFastK_Period = GetInt(p, "optInFastK_Period", 0);
             int optInEMAPeriod = GetInt(p, "optInEMAPeriod", 0);
@@ -87251,6 +89328,16 @@ public class TaCodegenServe {
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.ApoDisplayShift(optInFastPeriod, optInSlowPeriod, optInMAType, GetInt(p, "outputIdx", 0));
         }
+        case "APO_EMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.ApoEmaDisplayShift(optInFastPeriod, optInSlowPeriod, GetInt(p, "outputIdx", 0));
+        }
+        case "APO_SMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.ApoSmaDisplayShift(optInFastPeriod, optInSlowPeriod, GetInt(p, "outputIdx", 0));
+        }
         case "AROON": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
             return core.AroonDisplayShift(optInTimePeriod, GetInt(p, "outputIdx", 0));
@@ -87287,12 +89374,24 @@ public class TaCodegenServe {
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.BbandsDisplayShift(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, GetInt(p, "outputIdx", 0));
         }
+        case "BBANDS_SMA": {
+            int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+            double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
+            double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
+            return core.BbandsSmaDisplayShift(optInTimePeriod, optInNbDevUp, optInNbDevDn, GetInt(p, "outputIdx", 0));
+        }
         case "BBW": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
             double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
             double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.BbwDisplayShift(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, GetInt(p, "outputIdx", 0));
+        }
+        case "BBW_SMA": {
+            int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+            double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
+            double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
+            return core.BbwSmaDisplayShift(optInTimePeriod, optInNbDevUp, optInNbDevDn, GetInt(p, "outputIdx", 0));
         }
         case "BETA": {
             int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
@@ -87920,6 +90019,16 @@ public class TaCodegenServe {
             int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
             MAType optInMAType = (MAType)GetInt(p, "optInMAType", (int)MAType.DEFAULT);
             return core.PpoDisplayShift(optInFastPeriod, optInSlowPeriod, optInMAType, GetInt(p, "outputIdx", 0));
+        }
+        case "PPO_EMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.PpoEmaDisplayShift(optInFastPeriod, optInSlowPeriod, GetInt(p, "outputIdx", 0));
+        }
+        case "PPO_SMA": {
+            int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+            int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+            return core.PpoSmaDisplayShift(optInFastPeriod, optInSlowPeriod, GetInt(p, "outputIdx", 0));
         }
         case "PSO": {
             int optInFastK_Period = GetInt(p, "optInFastK_Period", 0);
@@ -90525,6 +92634,338 @@ public class TaCodegenServe {
     }
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_APO_EMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, double[] outArr0) {
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.ApoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.ApoEmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.ApoEmaStream _wh = core.ApoEmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_APO_EMA(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[refN]; Array.Copy(refClose, inReal, refN);
+        } else {
+            inReal = GetDoubleArray(p, "inReal");
+        }
+        ReadOnlySpan<double> _warm_inReal = bench_mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+        int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.ApoEmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"APO_EMA/{bench_mode}/{optInFastPeriod}/{optInSlowPeriod}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_APO_EMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                int _retimed = 0;
+                do _r = Timed_APO_EMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.ApoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.ApoEmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.ApoEmaStream _wh = core.ApoEmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inReal = new float[inReal.Length];
+            for (int _fi = 0; _fi < inReal.Length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            try {
+                OutRange _fr = core.ApoEma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RideApoEma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RideApoEma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_APO_SMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, double[] outArr0) {
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.ApoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.ApoSmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.ApoSmaStream _wh = core.ApoSmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_APO_SMA(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[refN]; Array.Copy(refClose, inReal, refN);
+        } else {
+            inReal = GetDoubleArray(p, "inReal");
+        }
+        ReadOnlySpan<double> _warm_inReal = bench_mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+        int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.ApoSmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"APO_SMA/{bench_mode}/{optInFastPeriod}/{optInSlowPeriod}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_APO_SMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                int _retimed = 0;
+                do _r = Timed_APO_SMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.ApoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.ApoSmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.ApoSmaStream _wh = core.ApoSmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inReal = new float[inReal.Length];
+            for (int _fi = 0; _fi < inReal.Length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            try {
+                OutRange _fr = core.ApoSma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RideApoSma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RideApoSma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AROON(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0, double[] outArr1) {
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -92093,6 +94534,181 @@ public class TaCodegenServe {
     }
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_BBANDS_SMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, double[] outArr0, double[] outArr1, double[] outArr2) {
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.BbandsSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.BbandsSmaOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.BbandsSmaStream _wh = core.BbandsSmaOpenAndFill(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_BBANDS_SMA(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[refN]; Array.Copy(refClose, inReal, refN);
+        } else {
+            inReal = GetDoubleArray(p, "inReal");
+        }
+        ReadOnlySpan<double> _warm_inReal = bench_mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+        double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
+        double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.BbandsSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        double[] outArr1 = new double[_outLen];
+        Array.Fill(outArr1, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        double[] outArr2 = new double[_outLen];
+        Array.Fill(outArr2, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"BBANDS_SMA/{bench_mode}/{optInTimePeriod}/{optInNbDevUp}/{optInNbDevDn}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_BBANDS_SMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                int _retimed = 0;
+                do _r = Timed_BBANDS_SMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.BbandsSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.BbandsSmaOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.BbandsSmaStream _wh = core.BbandsSmaOpenAndFill(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inReal = new float[inReal.Length];
+            for (int _fi = 0; _fi < inReal.Length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            try {
+                OutRange _fr = core.BbandsSma(startIdx, endIdx, f_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0, outArr1, outArr2);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement) + TailDirty(outArr1, outNBElement) + TailDirty(outArr2, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+                _h = SvHashF64(_h, outArr1, outNBElement);
+                _h = SvHashF64(_h, outArr2, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RideBbandsSma(core, p, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+            sb.Append(",\"outReal1\":"); sb.Append(FormatArray(outArr1, outNBElement));
+            sb.Append(",\"outReal2\":"); sb.Append(FormatArray(outArr2, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RideBbandsSma(core, p, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_BBW(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, double[] outArr0) {
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
@@ -92256,6 +94872,173 @@ public class TaCodegenServe {
         sb.Append($",\"timing_ns\":{elapsedNs}");
         sb.Append(_timedFields);
         RideBbw(core, p, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_BBW_SMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, double[] outArr0) {
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.BbwSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.BbwSmaOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.BbwSmaStream _wh = core.BbwSmaOpenAndFill(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_BBW_SMA(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[refN]; Array.Copy(refClose, inReal, refN);
+        } else {
+            inReal = GetDoubleArray(p, "inReal");
+        }
+        ReadOnlySpan<double> _warm_inReal = bench_mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        int optInTimePeriod = GetInt(p, "optInTimePeriod", 0);
+        double optInNbDevUp = GetDouble(p, "optInNbDevUp", 0.0);
+        double optInNbDevDn = GetDouble(p, "optInNbDevDn", 0.0);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.BbwSmaLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"BBW_SMA/{bench_mode}/{optInTimePeriod}/{optInNbDevUp}/{optInNbDevDn}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_BBW_SMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                int _retimed = 0;
+                do _r = Timed_BBW_SMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.BbwSma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.BbwSmaOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.BbwSmaStream _wh = core.BbwSmaOpenAndFill(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inReal = new float[inReal.Length];
+            for (int _fi = 0; _fi < inReal.Length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            try {
+                OutRange _fr = core.BbwSma(startIdx, endIdx, f_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outArr0);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RideBbwSma(core, p, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RideBbwSma(core, p, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, sb);
         sb.Append("}");
         return sb.ToString();
     }
@@ -120425,6 +123208,338 @@ public class TaCodegenServe {
         sb.Append($",\"timing_ns\":{elapsedNs}");
         sb.Append(_timedFields);
         RidePpo(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_PPO_EMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, double[] outArr0) {
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.PpoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.PpoEmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.PpoEmaStream _wh = core.PpoEmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_PPO_EMA(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[refN]; Array.Copy(refClose, inReal, refN);
+        } else {
+            inReal = GetDoubleArray(p, "inReal");
+        }
+        ReadOnlySpan<double> _warm_inReal = bench_mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+        int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.PpoEmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"PPO_EMA/{bench_mode}/{optInFastPeriod}/{optInSlowPeriod}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_PPO_EMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                int _retimed = 0;
+                do _r = Timed_PPO_EMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.PpoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.PpoEmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.PpoEmaStream _wh = core.PpoEmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inReal = new float[inReal.Length];
+            for (int _fi = 0; _fi < inReal.Length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            try {
+                OutRange _fr = core.PpoEma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RidePpoEma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RidePpoEma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
+        sb.Append("}");
+        return sb.ToString();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
+    static TimedResult Timed_PPO_SMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, double[] outArr0) {
+        int outBegIdx = 0, outNBElement = 0;
+        ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
+        long _t0 = GetNanoTime();
+        if (mode == 0) {
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.PpoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
+        } else if (mode == 1) {
+            for (int _i = 0; _i < iters; _i++)
+                core.PpoSmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+        } else {
+            for (int _i = 0; _i < iters; _i++) {
+                Core.PpoSmaStream _wh = core.PpoSmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _wh.OutRange.BegIdx;
+                outNBElement = _wh.OutRange.Count;
+            }
+        }
+        long _ns = GetNanoTime() - _t0;
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+    }
+
+    static string Handle_PPO_SMA(JsonElement p, int startIdx, int endIdx) {
+        int use_preloaded = GetInt(p, "use_preloaded", 0);
+        int bench_iters = GetInt(p, "iters", 1);
+        if (bench_iters < 1) bench_iters = 1;
+        int bench_mode = GetInt(p, "bench_mode", 0);
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[refN]; Array.Copy(refClose, inReal, refN);
+        } else {
+            inReal = GetDoubleArray(p, "inReal");
+        }
+        ReadOnlySpan<double> _warm_inReal = bench_mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
+        int optInFastPeriod = GetInt(p, "optInFastPeriod", 0);
+        int optInSlowPeriod = GetInt(p, "optInSlowPeriod", 0);
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.PpoSmaLookback(optInFastPeriod, optInSlowPeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + GetInt(p, "out_pad", 0);
+        double[] outArr0 = new double[_outLen];
+        Array.Fill(outArr0, BitConverter.Int64BitsToDouble(TAIL_F64_BITS));
+        int outBegIdx = 0, outNBElement = 0;
+        RetCode rc = RetCode.Success;
+        long _ns = 0;
+        string _timedFields = "";
+        if (GetInt(p, "timed", 0) != 0) {
+            try {
+                var _w = new WarmUp($"PPO_SMA/{bench_mode}/{optInFastPeriod}/{optInSlowPeriod}");
+                TimedResult _r = default;
+                while (_w.Next(_r.Ns)) _r = Timed_PPO_SMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                int _retimed = 0;
+                do _r = Timed_PPO_SMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
+                outBegIdx = _r.BegIdx;
+                outNBElement = _r.NbElement;
+                _ns = _r.Ns;
+                _timedFields = _w.Fields(_r);
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+        } else {
+            long _t0 = 0;
+            for (int _bi = 0; _bi <= bench_iters; _bi++) {
+                if (_bi == 1) _t0 = GetNanoTime();
+                if (bench_mode == 0) {
+                    try {
+                        OutRange _pr = core.PpoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _pr.BegIdx;
+                        outNBElement = _pr.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e) when (_e is ITALibFailure) {
+                        rc = ((ITALibFailure)_e).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                } else if (bench_mode == 1) {
+                    try {
+                        core.PpoSmaOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod);
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                    }
+                } else {
+                    try {
+                        Core.PpoSmaStream _wh = core.PpoSmaOpenAndFill(_warm_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                        outBegIdx = _wh.OutRange.BegIdx;
+                        outNBElement = _wh.OutRange.Count;
+                        rc = RetCode.Success;
+                    } catch (Exception _e3) when (_e3 is ITALibFailure) {
+                        rc = ((ITALibFailure)_e3).RetCode;
+                        outBegIdx = 0;
+                        outNBElement = 0;
+                    }
+                }
+            }
+            _ns = GetNanoTime() - _t0;
+        }
+        long elapsedNs = _ns / bench_iters;
+        int usedFloat = 0;
+        if (GetInt(p, "use_float", 0) != 0) {
+            var f_inReal = new float[inReal.Length];
+            for (int _fi = 0; _fi < inReal.Length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            try {
+                OutRange _fr = core.PpoSma(startIdx, endIdx, f_inReal, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _fr.BegIdx;
+                outNBElement = _fr.Count;
+                rc = RetCode.Success;
+            } catch (Exception _e) when (_e is ITALibFailure) {
+                rc = ((ITALibFailure)_e).RetCode;
+                outBegIdx = 0;
+                outNBElement = 0;
+            }
+            usedFloat = 1;
+        }
+        string tailField = rc == RetCode.Success ? ",\"out_tail_dirty\":" + (TailDirty(outArr0, outNBElement)) : "";
+        if (GetInt(p, "want_hash", 0) != 0 && GetInt(p, "full_output", 0) == 0) {
+            ulong _h = SvHashInit();
+            if (rc == RetCode.Success && outNBElement > 0) {
+                _h = SvHashF64(_h, outArr0, outNBElement);
+            }
+            _h = SvHashFin(_h);
+            var hb = new System.Text.StringBuilder();
+            hb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement},\"out_hash\":\"{_h:x16}\"");
+            hb.Append(tailField);
+            RidePpoSma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, hb);
+            hb.Append("}");
+            return hb.ToString();
+        }
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"{{\"retCode\":{(int)rc},\"outBegIdx\":{outBegIdx},\"outNBElement\":{outNBElement}");
+        sb.Append($",\"out_len\":{_outLen}");
+        sb.Append(tailField);
+        if (GetInt(p, "no_output", 0) == 0) {
+            sb.Append(",\"outReal\":"); sb.Append(FormatArray(outArr0, outNBElement));
+        }
+        sb.Append($",\"used_float\":{usedFloat}");
+        sb.Append($",\"timing_ns\":{elapsedNs}");
+        sb.Append(_timedFields);
+        RidePpoSma(core, p, endIdx, inReal, optInFastPeriod, optInSlowPeriod, sb);
         sb.Append("}");
         return sb.ToString();
     }

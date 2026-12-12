@@ -230,6 +230,30 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", lookbackAPO, displayShiftAPO, callAPO},
+	{"APO_EMA", GroupMomentumIndicators, "Absolute Price Oscillator with exponential moving averages", 0x02000000, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast EMA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow EMA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackAPO_EMA, displayShiftAPO_EMA, callAPO_EMA},
+	{"APO_SMA", GroupMomentumIndicators, "Absolute Price Oscillator with simple moving averages", 0x02000000, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast SMA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow SMA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackAPO_SMA, displayShiftAPO_SMA, callAPO_SMA},
 	{"AROON", GroupMomentumIndicators, "Aroon", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHL", 0x00000706},
@@ -329,6 +353,21 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
 		"{}", lookbackBBANDS, displayShiftBBANDS, callBBANDS},
+	{"BBANDS_SMA", GroupOverlapStudies, "Bollinger Bands with a simple moving average", 0x03000000, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
+			{OptRealRange, "optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
+			{OptRealRange, "optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outRealUpperBand", 0x00000800},
+			{OutputReal, "outRealMiddleBand", 0x00000001},
+			{OutputReal, "outRealLowerBand", 0x00001000},
+		},
+		"{}", lookbackBBANDS_SMA, displayShiftBBANDS_SMA, callBBANDS_SMA},
 	{"BBW", GroupVolatilityIndicators, "Bollinger BandWidth", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000100},
@@ -343,6 +382,19 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", lookbackBBW, displayShiftBBW, callBBW},
+	{"BBW_SMA", GroupVolatilityIndicators, "Bollinger BandWidth with a simple moving average", 0x02000008, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000100},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
+			{OptRealRange, "optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
+			{OptRealRange, "optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackBBW_SMA, displayShiftBBW_SMA, callBBW_SMA},
 	{"BETA", GroupStatisticFunctions, "Beta", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000100},
@@ -2049,6 +2101,30 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", lookbackPPO, displayShiftPPO, callPPO},
+	{"PPO_EMA", GroupMomentumIndicators, "Percentage oscillator with exponential moving averages", 0x02000008, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000100},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast EMA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow EMA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackPPO_EMA, displayShiftPPO_EMA, callPPO_EMA},
+	{"PPO_SMA", GroupMomentumIndicators, "Percentage oscillator with simple moving averages", 0x02000008, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000100},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast SMA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow SMA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackPPO_SMA, displayShiftPPO_SMA, callPPO_SMA},
 	{"PSO", GroupMomentumIndicators, "Premier Stochastic Oscillator", 0x02000004, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -2990,6 +3066,30 @@ func callAPO(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRang
 	return c.APO(startIdx, endIdx, h.reals[0], h.intOpts[0], h.intOpts[1], talib.MAType(h.intOpts[2]), h.realOuts[0])
 }
 
+func lookbackAPO_EMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.APO_EMALookback(h.intOpts[0], h.intOpts[1])
+}
+
+func displayShiftAPO_EMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.APO_EMADisplayShift(h.intOpts[0], h.intOpts[1], outputIdx)
+}
+
+func callAPO_EMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.APO_EMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.intOpts[1], h.realOuts[0])
+}
+
+func lookbackAPO_SMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.APO_SMALookback(h.intOpts[0], h.intOpts[1])
+}
+
+func displayShiftAPO_SMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.APO_SMADisplayShift(h.intOpts[0], h.intOpts[1], outputIdx)
+}
+
+func callAPO_SMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.APO_SMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.intOpts[1], h.realOuts[0])
+}
+
 func lookbackAROON(c *talib.Core, h *ParamHolder) (int, error) {
 	return c.AROONLookback(h.intOpts[0])
 }
@@ -3098,6 +3198,18 @@ func callBBANDS(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutR
 	return c.BBANDS(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOpts[1], h.realOpts[2], talib.MAType(h.intOpts[3]), h.realOuts[0], h.realOuts[1], h.realOuts[2])
 }
 
+func lookbackBBANDS_SMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.BBANDS_SMALookback(h.intOpts[0], h.realOpts[1], h.realOpts[2])
+}
+
+func displayShiftBBANDS_SMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.BBANDS_SMADisplayShift(h.intOpts[0], h.realOpts[1], h.realOpts[2], outputIdx)
+}
+
+func callBBANDS_SMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.BBANDS_SMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOpts[1], h.realOpts[2], h.realOuts[0], h.realOuts[1], h.realOuts[2])
+}
+
 func lookbackBBW(c *talib.Core, h *ParamHolder) (int, error) {
 	return c.BBWLookback(h.intOpts[0], h.realOpts[1], h.realOpts[2], talib.MAType(h.intOpts[3]))
 }
@@ -3108,6 +3220,18 @@ func displayShiftBBW(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) 
 
 func callBBW(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.BBW(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOpts[1], h.realOpts[2], talib.MAType(h.intOpts[3]), h.realOuts[0])
+}
+
+func lookbackBBW_SMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.BBW_SMALookback(h.intOpts[0], h.realOpts[1], h.realOpts[2])
+}
+
+func displayShiftBBW_SMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.BBW_SMADisplayShift(h.intOpts[0], h.realOpts[1], h.realOpts[2], outputIdx)
+}
+
+func callBBW_SMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.BBW_SMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOpts[1], h.realOpts[2], h.realOuts[0])
 }
 
 func lookbackBETA(c *talib.Core, h *ParamHolder) (int, error) {
@@ -5016,6 +5140,30 @@ func displayShiftPPO(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) 
 
 func callPPO(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.PPO(startIdx, endIdx, h.reals[0], h.intOpts[0], h.intOpts[1], talib.MAType(h.intOpts[2]), h.realOuts[0])
+}
+
+func lookbackPPO_EMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.PPO_EMALookback(h.intOpts[0], h.intOpts[1])
+}
+
+func displayShiftPPO_EMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.PPO_EMADisplayShift(h.intOpts[0], h.intOpts[1], outputIdx)
+}
+
+func callPPO_EMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.PPO_EMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.intOpts[1], h.realOuts[0])
+}
+
+func lookbackPPO_SMA(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.PPO_SMALookback(h.intOpts[0], h.intOpts[1])
+}
+
+func displayShiftPPO_SMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.PPO_SMADisplayShift(h.intOpts[0], h.intOpts[1], outputIdx)
+}
+
+func callPPO_SMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.PPO_SMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.intOpts[1], h.realOuts[0])
 }
 
 func lookbackPSO(c *talib.Core, h *ParamHolder) (int, error) {

@@ -207,12 +207,8 @@ export function macdextImpl(
      * path: ma() copies the input for it instead of running an EMA
      * recursion.
      *
-     * This block is a batch-only specialization: the generator strips it
-     * from the streaming tier, which composes the general three-MA path for
-     * every parameter value. The two agreeing bit for bit is not assumed --
-     * stream_verify's multi-enum diagonal selects all-EMA and holds this
-     * block to the composed path (issue #181). Keep the comment INSIDE the
-     * block: above it, the stream inherits it and reads as if it delegated.
+     * The streaming dispatcher uses the same MACD implementation when the
+     * optional fast paths are enabled; otherwise it composes three MAs.
      */
     const _xr0 = macdPositional(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
     outBegIdx.value = _xr0.begIdx;

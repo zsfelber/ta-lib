@@ -81,29 +81,54 @@ cmake --build /home/zsfelber/dev/ta-lib/build/Imported_Kit-Release --target ta_r
 
 For a same-build speed comparison of direct batch, abstract batch, full
 `OpenAndFill`, and minimal-prefix warm-up followed by `UpdateMany` calls of
-1, 100, or 1000 bars for MA, SMA, BBANDS, and ATR:
+1, 10, 100, or 1000 bars for MA, SMA, BBANDS, and ATR:
 ```
 cmake -S . -B build -DBUILD_BENCHMARKS=ON
 cmake --build build --target ta_bench_api
 ./build/bin/ta_bench_api --points=200000 --iters=50
+./build/bin/ta_bench_api --function=BBANDS --points=200000 --iters=50
 ```
-The benchmark checks output parity for all three chunk sizes before timing and
-reports per-bar medians and spread for each API path. It exits nonzero if any
+The benchmark runs every selected API with optional fast paths off and on,
+checking output parity for all four chunk sizes before timing. It reports
+per-bar medians and spread for each API path. It exits nonzero if any
 path exceeds the default 25% spread threshold; tune it with `--max-spread=PCT`.
 
 Current test:
 Same-process C API comparison: 200000 points, 50 iterations, 9 passes; shape=randwalk
-MA       200000 bars: direct batch 2.33 ns/bar (spread 26.0%) | abstract batch 2.31 ns/bar (spread 21.4%) | full OpenAndFill 2.41 ns/bar (spread 42.4%) | prefix + UpdateMany(1) 12.19 ns/bar (spread 22.6%) | prefix + UpdateMany(10) 2.92 ns/bar (spread 53.7%) | prefix + UpdateMany(100) 3.00 ns/bar (spread 33.7%) | prefix + UpdateMany(1000) 2.91 ns/bar (spread 44.1%)
-MA direct batch spread 26.0% exceeds 25.0%
-MA full OpenAndFill spread 42.4% exceeds 25.0%
-MA prefix + UpdateMany(10) spread 53.7% exceeds 25.0%
-MA prefix + UpdateMany(100) spread 33.7% exceeds 25.0%
-MA prefix + UpdateMany(1000) spread 44.1% exceeds 25.0%
-SMA      200000 bars: direct batch 2.23 ns/bar (spread 38.5%) | abstract batch 2.22 ns/bar (spread 5.5%) | full OpenAndFill 2.22 ns/bar (spread 10.3%) | prefix + UpdateMany(1) 8.07 ns/bar (spread 6.9%) | prefix + UpdateMany(10) 2.39 ns/bar (spread 7.0%) | prefix + UpdateMany(100) 2.78 ns/bar (spread 6.1%) | prefix + UpdateMany(1000) 2.77 ns/bar (spread 12.7%)
-SMA direct batch spread 38.5% exceeds 25.0%
-BBANDS   200000 bars: direct batch 4.43 ns/bar (spread 15.9%) | abstract batch 4.42 ns/bar (spread 23.9%) | full OpenAndFill 7.74 ns/bar (spread 15.4%) | prefix + UpdateMany(1) 35.17 ns/bar (spread 22.1%) | prefix + UpdateMany(10) 10.88 ns/bar (spread 15.6%) | prefix + UpdateMany(100) 10.60 ns/bar (spread 4.2%) | prefix + UpdateMany(1000) 9.76 ns/bar (spread 16.9%)
-ATR      200000 bars: direct batch 1.24 ns/bar (spread 83.3%) | abstract batch 1.26 ns/bar (spread 11.5%) | full OpenAndFill 1.39 ns/bar (spread 14.9%) | prefix + UpdateMany(1) 9.73 ns/bar (spread 2.8%) | prefix + UpdateMany(10) 2.88 ns/bar (spread 3.2%) | prefix + UpdateMany(100) 2.47 ns/bar (spread 6.9%) | prefix + UpdateMany(1000) 2.29 ns/bar (spread 4.1%)
-ATR direct batch spread 83.3% exceeds 25.0%
+
+Fast paths off (all APIs):
+MA       200000 bars: direct batch 2.31 ns/bar (spread 50.1%) | abstract batch 2.32 ns/bar (spread 32.9%) | full OpenAndFill 2.32 ns/bar (spread 28.5%) | prefix + UpdateMany(1) 11.86 ns/bar (spread 13.2%) | prefix + UpdateMany(10) 2.82 ns/bar (spread 22.0%) | prefix + UpdateMany(100) 3.05 ns/bar (spread 17.0%) | prefix + UpdateMany(1000) 2.88 ns/bar (spread 10.6%)
+MA direct batch spread 50.1% exceeds 25.0%
+MA abstract batch spread 32.9% exceeds 25.0%
+MA full OpenAndFill spread 28.5% exceeds 25.0%
+SMA      200000 bars: direct batch 2.21 ns/bar (spread 39.8%) | abstract batch 2.21 ns/bar (spread 38.2%) | full OpenAndFill 2.22 ns/bar (spread 36.0%) | prefix + UpdateMany(1) 7.99 ns/bar (spread 20.1%) | prefix + UpdateMany(10) 2.38 ns/bar (spread 5.6%) | prefix + UpdateMany(100) 2.77 ns/bar (spread 41.6%) | prefix + UpdateMany(1000) 2.76 ns/bar (spread 37.3%)
+SMA direct batch spread 39.8% exceeds 25.0%
+SMA abstract batch spread 38.2% exceeds 25.0%
+SMA full OpenAndFill spread 36.0% exceeds 25.0%
+SMA prefix + UpdateMany(100) spread 41.6% exceeds 25.0%
+SMA prefix + UpdateMany(1000) spread 37.3% exceeds 25.0%
+BBANDS   200000 bars: direct batch 7.20 ns/bar (spread 19.8%) | abstract batch 7.37 ns/bar (spread 2.6%) | full OpenAndFill 7.57 ns/bar (spread 12.1%) | prefix + UpdateMany(1) 200.13 ns/bar (spread 6.1%) | prefix + UpdateMany(10) 28.43 ns/bar (spread 13.5%) | prefix + UpdateMany(100) 12.41 ns/bar (spread 13.3%) | prefix + UpdateMany(1000) 10.00 ns/bar (spread 15.6%)
+ATR      200000 bars: direct batch 1.35 ns/bar (spread 46.2%) | abstract batch 1.33 ns/bar (spread 63.3%) | full OpenAndFill 1.41 ns/bar (spread 38.1%) | prefix + UpdateMany(1) 10.32 ns/bar (spread 13.4%) | prefix + UpdateMany(10) 3.05 ns/bar (spread 48.5%) | prefix + UpdateMany(100) 2.52 ns/bar (spread 20.7%) | prefix + UpdateMany(1000) 2.46 ns/bar (spread 46.1%)
+ATR direct batch spread 46.2% exceeds 25.0%
+ATR abstract batch spread 63.3% exceeds 25.0%
+ATR full OpenAndFill spread 38.1% exceeds 25.0%
+ATR prefix + UpdateMany(10) spread 48.5% exceeds 25.0%
+ATR prefix + UpdateMany(1000) spread 46.1% exceeds 25.0%
+
+Fast paths on (all APIs):
+MA       200000 bars: direct batch 2.20 ns/bar (spread 44.7%) | abstract batch 2.34 ns/bar (spread 18.5%) | full OpenAndFill 2.31 ns/bar (spread 20.9%) | prefix + UpdateMany(1) 11.58 ns/bar (spread 20.6%) | prefix + UpdateMany(10) 2.82 ns/bar (spread 28.5%) | prefix + UpdateMany(100) 2.87 ns/bar (spread 8.4%) | prefix + UpdateMany(1000) 2.83 ns/bar (spread 29.6%)
+MA direct batch spread 44.7% exceeds 25.0%
+MA prefix + UpdateMany(10) spread 28.5% exceeds 25.0%
+MA prefix + UpdateMany(1000) spread 29.6% exceeds 25.0%
+SMA      200000 bars: direct batch 2.21 ns/bar (spread 36.4%) | abstract batch 2.20 ns/bar (spread 8.6%) | full OpenAndFill 2.22 ns/bar (spread 4.9%) | prefix + UpdateMany(1) 7.97 ns/bar (spread 2.3%) | prefix + UpdateMany(10) 2.38 ns/bar (spread 3.3%) | prefix + UpdateMany(100) 2.75 ns/bar (spread 2.6%) | prefix + UpdateMany(1000) 2.75 ns/bar (spread 1.5%)
+SMA direct batch spread 36.4% exceeds 25.0%
+BBANDS   200000 bars: direct batch 4.62 ns/bar (spread 54.5%) | abstract batch 4.71 ns/bar (spread 22.2%) | full OpenAndFill 4.59 ns/bar (spread 14.0%) | prefix + UpdateMany(1) 193.71 ns/bar (spread 16.7%) | prefix + UpdateMany(10) 24.46 ns/bar (spread 22.7%) | prefix + UpdateMany(100) 7.52 ns/bar (spread 42.0%) | prefix + UpdateMany(1000) 6.09 ns/bar (spread 51.3%)
+BBANDS direct batch spread 54.5% exceeds 25.0%
+BBANDS prefix + UpdateMany(100) spread 42.0% exceeds 25.0%
+BBANDS prefix + UpdateMany(1000) spread 51.3% exceeds 25.0%
+ATR      200000 bars: direct batch 1.25 ns/bar (spread 6.8%) | abstract batch 1.24 ns/bar (spread 89.1%) | full OpenAndFill 1.40 ns/bar (spread 26.8%) | prefix + UpdateMany(1) 9.67 ns/bar (spread 7.0%) | prefix + UpdateMany(10) 2.90 ns/bar (spread 2.6%) | prefix + UpdateMany(100) 2.48 ns/bar (spread 5.5%) | prefix + UpdateMany(1000) 2.28 ns/bar (spread 5.6%)
+ATR abstract batch spread 89.1% exceeds 25.0%
+ATR full OpenAndFill spread 26.8% exceeds 25.0%
 
 ## How to run ta_codegen
 

@@ -113,8 +113,8 @@ typedef struct
 /* The functions whose own body follows the setting at their default
  * parameters, whatever their MA types. */
 static const char *const evInline[] = {
-   "CVI", "DEMA", "DOSC", "EFI", "EMA", "ERI", "KC", "MACD", "MACDFIX", "MACDV",
-   "MASSI", "PSO", "SMI", "STC", "TEMA", "TRIX", "TSI", "WAVETREND", "ZLEMA"
+   "APO_EMA", "CVI", "DEMA", "DOSC", "EFI", "EMA", "ERI", "KC", "MACD", "MACDFIX", "MACDV",
+   "MASSI", "PPO_EMA", "PSO", "SMI", "STC", "TEMA", "TRIX", "TSI", "WAVETREND", "ZLEMA"
 };
 /* The functions that follow it through an MA type in evEmaFamily. */
 static const char *const evByMaType[] = {

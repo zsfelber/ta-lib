@@ -197,6 +197,18 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["APO_EMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.ApoEmaImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["APO_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.ApoSmaImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["AROON"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.AroonImpl(
@@ -251,10 +263,22 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
             return new CallOutcome(rc, b, n);
         },
+        ["BBANDS_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.BbandsSmaImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
+            return new CallOutcome(rc, b, n);
+        },
         ["BBW"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.BbwImpl(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["BBW_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.BbwSmaImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
         ["BETA"] = static (core, c, startIdx, endIdx) =>
@@ -1211,6 +1235,18 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["PPO_EMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.PpoEmaImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["PPO_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.PpoSmaImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["PSO"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.PsoImpl(
@@ -1702,6 +1738,18 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["APO_EMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.ApoEmaImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["APO_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.ApoSmaImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["AROON"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.AroonImpl(
@@ -1756,10 +1804,22 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
             return new CallOutcome(rc, b, n);
         },
+        ["BBANDS_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.BbandsSmaImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
+            return new CallOutcome(rc, b, n);
+        },
         ["BBW"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.BbwImpl(
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["BBW_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.BbwSmaImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
         ["BETA"] = static (core, c, startIdx, endIdx) =>
@@ -2716,6 +2776,18 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["PPO_EMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.PpoEmaImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["PPO_SMA"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.PpoSmaImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["PSO"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.PsoImpl(
@@ -3142,6 +3214,8 @@ internal static class NoPhantomIoBinder
         ["ALMA"] = static (core, c) => core.AlmaOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
         ["AO"] = static (core, c) => core.AoOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0), c.IntOpt(1)),
         ["APO"] = static (core, c) => core.ApoOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
+        ["APO_EMA"] = static (core, c) => core.ApoEmaOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),
+        ["APO_SMA"] = static (core, c) => core.ApoSmaOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),
         ["AROON"] = static (core, c) => core.AroonOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0)),
         ["AROONOSC"] = static (core, c) => core.AroonoscOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0)),
         ["ASI"] = static (core, c) => core.AsiOpen(c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.RealOpt(0)),
@@ -3151,7 +3225,9 @@ internal static class NoPhantomIoBinder
         ["AVGDEV"] = static (core, c) => core.AvgdevOpen(c.Series(0), c.IntOpt(0)),
         ["AVGPRICE"] = static (core, c) => core.AvgpriceOpen(c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close)),
         ["BBANDS"] = static (core, c) => core.BbandsOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3)),
+        ["BBANDS_SMA"] = static (core, c) => core.BbandsSmaOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
         ["BBW"] = static (core, c) => core.BbwOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2), (MAType)c.IntOpt(3)),
+        ["BBW_SMA"] = static (core, c) => core.BbwSmaOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOpt(2)),
         ["BETA"] = static (core, c) => core.BetaOpen(c.Series(0), c.Series(1), c.IntOpt(0)),
         ["BOP"] = static (core, c) => core.BopOpen(c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close)),
         ["CCI"] = static (core, c) => core.CciOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0)),
@@ -3311,6 +3387,8 @@ internal static class NoPhantomIoBinder
         ["PLUS_DI"] = static (core, c) => core.PlusDiOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0)),
         ["PLUS_DM"] = static (core, c) => core.PlusDmOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0)),
         ["PPO"] = static (core, c) => core.PpoOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
+        ["PPO_EMA"] = static (core, c) => core.PpoEmaOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),
+        ["PPO_SMA"] = static (core, c) => core.PpoSmaOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),
         ["PSO"] = static (core, c) => core.PsoOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1)),
         ["PSY"] = static (core, c) => core.PsyOpen(c.Series(0), c.IntOpt(0)),
         ["PVI"] = static (core, c) => core.PviOpen(c.Price(0, PriceComponents.Close), c.Price(0, PriceComponents.Volume)),

@@ -96,7 +96,6 @@ TA_LIB_API int TA_APO_DisplayShift( int optInFastPeriod, int optInSlowPeriod, TA
    return 0;
 }
 
-TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_APO( int    startIdx,
                               int    endIdx,
                               const double inReal[],
@@ -107,6 +106,7 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
                               int          *outNBElement,
                               double        outReal[] )
 {
+   int fastPathMode;
    double *tempBuffer;
    TA_RetCode retCode;
    int tempInteger;
@@ -139,6 +139,8 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
    /* Nothing to produce: the range ends before the lookback. Return before
     * touching anything.
     *
@@ -157,203 +159,21 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   if( optInMAType == TA_MAType_SMA )
+   if( fastPathMode )
    {
-      /* SMA fast path: the fast window is the newest optInFastPeriod bars of the
-       * slow one, so ONE pass over the input serves both moving averages - two
-       * running sums, no intermediate buffer and no allocation, where the general
-       * path below makes two passes and allocates the fast MA in full.
-       *
-       * Bit-identical to that path. Each sum sees exactly the add/subtract
-       * sequence TA_SMA gives it at its own period, starting from its own first
-       * output bar - which is why the fast sum is walked alone over the bars the
-       * slow MA does not reach (its running total is path-dependent, so arriving
-       * at the first output bar by a shorter route would change the low bits) -
-       * and each quotient is formed as sma.c forms it: the total AFTER adding the
-       * new bar and BEFORE dropping the trailing one, divided by the period.
-       *
-       * inReal may alias outReal, as it may in the general path. outReal[_outIdx]
-       * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
-       * indices, and both trailing bars are read before that write, so no bar is
-       * overwritten before its last read.
-       *
-       * Every read is inside [0, endIdx]: the guard above leaves the slow
-       * lookback no greater than endIdx, and the public tier rejects
-       * endIdx < startIdx, so _slowStart <= endIdx and the seeding loops stop
-       * one bar below it. There is nothing left for an empty-output arm to
-       * catch, which is why this path has none.
-       */
-      double _fastTotal;
-      double _slowTotal;
-      double _fastValue;
-      double _slowValue;
-      int _i;
-      int _j;
-      int _outIdx;
-      int _fastStart;
-      int _slowStart;
-      int _fastTrailing;
-      int _slowTrailing;
-      /* Make sure slow is really slower than the fast period! if not, swap... */
-      if( optInSlowPeriod < optInFastPeriod )
+      if( optInMAType == TA_MAType_SMA )
       {
-         tempInteger = optInSlowPeriod;
-         optInSlowPeriod = optInFastPeriod;
-         optInFastPeriod = tempInteger;
+         /* Share the fused SMA recurrence with its streaming implementation. */
+         return TA_APO_SMA(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,outBegIdx,outNBElement,outReal);
       }
-      _fastStart = optInFastPeriod - 1;
-      if( _fastStart < startIdx )
-      {
-         _fastStart = startIdx;
-      }
-      _slowStart = optInSlowPeriod - 1;
-      if( _slowStart < startIdx )
-      {
-         _slowStart = startIdx;
-      }
-      _fastTrailing = _fastStart - (optInFastPeriod - 1);
-      _fastTotal = 0.0;
-      for( _j = _fastTrailing; _j < _fastStart; _j += 1 )
-      {
-         _fastTotal += inReal[_j];
-      }
-      _slowTrailing = _slowStart - (optInSlowPeriod - 1);
-      _slowTotal = 0.0;
-      for( _j = _slowTrailing; _j < _slowStart; _j += 1 )
-      {
-         _slowTotal += inReal[_j];
-      }
-      /* The bars the fast MA has and the slow one does not: advance the fast sum
-       * alone. No output, but the sum must arrive at _slowStart along the same
-       * path TA_SMA would have taken.
-       */
-      for( _i = _fastStart; _i < _slowStart; _i += 1 )
-      {
-         _fastTotal += inReal[_i];
-         _fastTotal -= inReal[_fastTrailing];
-         _fastTrailing += 1;
-      }
-      _outIdx = 0;
-      for( _i = _slowStart; _i <= endIdx; _i += 1 )
-      {
-         _fastTotal += inReal[_i];
-         _fastValue = _fastTotal;
-         _fastTotal -= inReal[_fastTrailing];
-         _fastTrailing += 1;
-         _slowTotal += inReal[_i];
-         _slowValue = _slowTotal;
-         _slowTotal -= inReal[_slowTrailing];
-         _slowTrailing += 1;
-         outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-         _outIdx += 1;
-      }
-      *outBegIdx= _slowStart;
-      *outNBElement= _outIdx;
-      return TA_SUCCESS;
    }
-   if( optInMAType == TA_MAType_EMA )
+   if( fastPathMode )
    {
-      /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-       * the general path only while each EMA is seeded on the bar TA_EMA seeds
-       * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-       * starts earlier than the slow one, and a shared seed bar would change
-       * every output.
-       */
-      double _eFastK;
-      double _eSlowK;
-      double _eFast;
-      double _eSlow;
-      double _eX;
-      double _eFastBeta;
-      double _eSlowBeta;
-      int _eN;
-      int _eToday;
-      int _eFastToday;
-      int _eSlowToday;
-      int _eSlowStart;
-      int _eOutIdx;
-      if( optInSlowPeriod < optInFastPeriod )
+      if( optInMAType == TA_MAType_EMA )
       {
-         tempInteger = optInSlowPeriod;
-         optInSlowPeriod = optInFastPeriod;
-         optInFastPeriod = tempInteger;
+         /* Share the fused EMA recurrence with its streaming implementation. */
+         return TA_APO_EMA(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,outBegIdx,outNBElement,outReal);
       }
-      _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-      _eFastK = 1.0 - _eFastBeta;
-      if( _eFastBeta < 0.5 )
-      {
-         _eFastBeta = 1.0 - _eFastK;
-      }
-      _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-      _eSlowK = 1.0 - _eSlowBeta;
-      if( _eSlowBeta < 0.5 )
-      {
-         _eSlowBeta = 1.0 - _eSlowK;
-      }
-      _eFastToday = TA_EMA_Lookback(optInFastPeriod);
-      if( _eFastToday < startIdx )
-      {
-         _eFastToday = startIdx;
-      }
-      _eFastToday -= TA_EMA_Lookback(optInFastPeriod);
-      _eSlowStart = TA_EMA_Lookback(optInSlowPeriod);
-      if( _eSlowStart < startIdx )
-      {
-         _eSlowStart = startIdx;
-      }
-      _eSlowToday = _eSlowStart - TA_EMA_Lookback(optInSlowPeriod);
-      /* The first-bar seed: both EMA start on inReal[0], as each does in
-       * the general path, so the two stay bit-identical.
-       */
-      if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
-      {
-         _eFast = inReal[0];
-         _eSlow = inReal[0];
-         _eToday = 1;
-         while( _eToday <= _eSlowStart )
-         {
-            _eX = inReal[_eToday++];
-            _eFast = fma(_eFastBeta, _eFast, _eFastK * _eX);
-            _eSlow = fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-         }
-      } else 
-      {
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 )
-         {
-            _eFast += inReal[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart )
-         {
-            _eFast = fma(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 )
-         {
-            _eSlow += inReal[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart )
-         {
-            _eSlow = fma(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
-         }
-      }
-      _eOutIdx = 0;
-      outReal[_eOutIdx] = _eFast - _eSlow;
-      _eOutIdx += 1;
-      _eToday = _eSlowStart + 1;
-      while( _eToday <= endIdx )
-      {
-         _eX = inReal[_eToday++];
-         _eFast = fma(_eFastBeta, _eFast, _eFastK * _eX);
-         _eSlow = fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-         outReal[_eOutIdx] = _eFast - _eSlow;
-         _eOutIdx += 1;
-      }
-      *outBegIdx= _eSlowStart;
-      *outNBElement= _eOutIdx;
-      return TA_SUCCESS;
    }
    /* Allocate an intermediate buffer. */
    tempBuffer = malloc((endIdx - startIdx + 1) * sizeof(double));
@@ -401,7 +221,6 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
    return TA_SUCCESS;
 }
 
-TA_FMA_MULTIVERSION
 TA_RetCode TA_S_APO( int    startIdx,
                      int    endIdx,
                      const float inReal[],
@@ -412,6 +231,7 @@ TA_RetCode TA_S_APO( int    startIdx,
                      int          *outNBElement,
                      double        outReal[] )
 {
+   int fastPathMode;
    double *tempBuffer;
    TA_RetCode retCode;
    int tempInteger;
@@ -444,171 +264,27 @@ TA_RetCode TA_S_APO( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
    if( TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType) > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   if( optInMAType == TA_MAType_SMA )
+   if( fastPathMode )
    {
-      double _fastTotal;
-      double _slowTotal;
-      double _fastValue;
-      double _slowValue;
-      int _i;
-      int _j;
-      int _outIdx;
-      int _fastStart;
-      int _slowStart;
-      int _fastTrailing;
-      int _slowTrailing;
-      if( optInSlowPeriod < optInFastPeriod )
+      if( optInMAType == TA_MAType_SMA )
       {
-         tempInteger = optInSlowPeriod;
-         optInSlowPeriod = optInFastPeriod;
-         optInFastPeriod = tempInteger;
+         return TA_S_APO_SMA(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,outBegIdx,outNBElement,outReal);
       }
-      _fastStart = optInFastPeriod - 1;
-      if( _fastStart < startIdx )
-      {
-         _fastStart = startIdx;
-      }
-      _slowStart = optInSlowPeriod - 1;
-      if( _slowStart < startIdx )
-      {
-         _slowStart = startIdx;
-      }
-      _fastTrailing = _fastStart - (optInFastPeriod - 1);
-      _fastTotal = 0.0;
-      for( _j = _fastTrailing; _j < _fastStart; _j += 1 )
-      {
-         _fastTotal += (double)inReal[_j];
-      }
-      _slowTrailing = _slowStart - (optInSlowPeriod - 1);
-      _slowTotal = 0.0;
-      for( _j = _slowTrailing; _j < _slowStart; _j += 1 )
-      {
-         _slowTotal += (double)inReal[_j];
-      }
-      for( _i = _fastStart; _i < _slowStart; _i += 1 )
-      {
-         _fastTotal += (double)inReal[_i];
-         _fastTotal -= (double)inReal[_fastTrailing];
-         _fastTrailing += 1;
-      }
-      _outIdx = 0;
-      for( _i = _slowStart; _i <= endIdx; _i += 1 )
-      {
-         _fastTotal += (double)inReal[_i];
-         _fastValue = _fastTotal;
-         _fastTotal -= (double)inReal[_fastTrailing];
-         _fastTrailing += 1;
-         _slowTotal += (double)inReal[_i];
-         _slowValue = _slowTotal;
-         _slowTotal -= (double)inReal[_slowTrailing];
-         _slowTrailing += 1;
-         outReal[_outIdx] = _fastValue / (double)optInFastPeriod - _slowValue / (double)optInSlowPeriod;
-         _outIdx += 1;
-      }
-      *outBegIdx= _slowStart;
-      *outNBElement= _outIdx;
-      return TA_SUCCESS;
    }
-   if( optInMAType == TA_MAType_EMA )
+   if( fastPathMode )
    {
-      double _eFastK;
-      double _eSlowK;
-      double _eFast;
-      double _eSlow;
-      double _eX;
-      double _eFastBeta;
-      double _eSlowBeta;
-      int _eN;
-      int _eToday;
-      int _eFastToday;
-      int _eSlowToday;
-      int _eSlowStart;
-      int _eOutIdx;
-      if( optInSlowPeriod < optInFastPeriod )
+      if( optInMAType == TA_MAType_EMA )
       {
-         tempInteger = optInSlowPeriod;
-         optInSlowPeriod = optInFastPeriod;
-         optInFastPeriod = tempInteger;
+         return TA_S_APO_EMA(startIdx,endIdx,inReal,optInFastPeriod,optInSlowPeriod,outBegIdx,outNBElement,outReal);
       }
-      _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-      _eFastK = 1.0 - _eFastBeta;
-      if( _eFastBeta < 0.5 )
-      {
-         _eFastBeta = 1.0 - _eFastK;
-      }
-      _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-      _eSlowK = 1.0 - _eSlowBeta;
-      if( _eSlowBeta < 0.5 )
-      {
-         _eSlowBeta = 1.0 - _eSlowK;
-      }
-      _eFastToday = TA_EMA_Lookback(optInFastPeriod);
-      if( _eFastToday < startIdx )
-      {
-         _eFastToday = startIdx;
-      }
-      _eFastToday -= TA_EMA_Lookback(optInFastPeriod);
-      _eSlowStart = TA_EMA_Lookback(optInSlowPeriod);
-      if( _eSlowStart < startIdx )
-      {
-         _eSlowStart = startIdx;
-      }
-      _eSlowToday = _eSlowStart - TA_EMA_Lookback(optInSlowPeriod);
-      if( TA_GLOBALS_EMA_VARIATION == TA_EMAVariation_FIRST_BAR_SEED )
-      {
-         _eFast = (double)inReal[0];
-         _eSlow = (double)inReal[0];
-         _eToday = 1;
-         while( _eToday <= _eSlowStart )
-         {
-            _eX = (double)inReal[_eToday++];
-            _eFast = fma(_eFastBeta, _eFast, _eFastK * _eX);
-            _eSlow = fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-         }
-      } else 
-      {
-         _eFast = 0.0;
-         for( _eN = 0; _eN < optInFastPeriod; _eN += 1 )
-         {
-            _eFast += (double)inReal[_eFastToday++];
-         }
-         _eFast = _eFast / optInFastPeriod;
-         while( _eFastToday <= _eSlowStart )
-         {
-            _eFast = fma(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
-         }
-         _eSlow = 0.0;
-         for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 )
-         {
-            _eSlow += (double)inReal[_eSlowToday++];
-         }
-         _eSlow = _eSlow / optInSlowPeriod;
-         while( _eSlowToday <= _eSlowStart )
-         {
-            _eSlow = fma(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
-         }
-      }
-      _eOutIdx = 0;
-      outReal[_eOutIdx] = _eFast - _eSlow;
-      _eOutIdx += 1;
-      _eToday = _eSlowStart + 1;
-      while( _eToday <= endIdx )
-      {
-         _eX = (double)inReal[_eToday++];
-         _eFast = fma(_eFastBeta, _eFast, _eFastK * _eX);
-         _eSlow = fma(_eSlowBeta, _eSlow, _eSlowK * _eX);
-         outReal[_eOutIdx] = _eFast - _eSlow;
-         _eOutIdx += 1;
-      }
-      *outBegIdx= _eSlowStart;
-      *outNBElement= _eOutIdx;
-      return TA_SUCCESS;
    }
    tempBuffer = malloc((endIdx - startIdx + 1) * sizeof(double));
    if( !tempBuffer )
@@ -655,6 +331,9 @@ struct TA_APO_Stream {
    int optInFastPeriod;
    int optInSlowPeriod;
    TA_MAType optInMAType;
+   int fastPathMode;
+   int fastPathArm;
+   void *fastPathSub;
    TA_MA_Stream *sub0;
    TA_MA_Stream *sub1;
 };
@@ -685,6 +364,7 @@ static TA_OPEN_INLINE TA_RetCode TA_APO_OpenBody( struct TA_APO_Stream **stream,
 {
    struct TA_APO_Stream *sp;
    int endIdx;
+   int fastPathMode;
    int dummyBegIdx;
    int dummyNBElement;
    TA_RetCode subRc;
@@ -693,6 +373,56 @@ static TA_OPEN_INLINE TA_RetCode TA_APO_OpenBody( struct TA_APO_Stream **stream,
    TA_MA_Stream *sub1;
 
    endIdx = historyLen - 1;
+   fastPathMode = TA_FastPathMode();
+   if( fastPathMode < 0 ) return TA_BAD_PARAM;
+   if( fastPathMode && (optInMAType == TA_MAType_SMA) )
+   {
+      TA_APO_SMA_Stream *sub = NULL;
+      TA_RetCode rc;
+      if( outStride )
+         rc = TA_APO_SMA_OpenAndFillInternal( &sub, inReal, startIdx, historyLen, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal );
+      else
+      {
+         rc = TA_APO_SMA_OpenInternal( &sub, inReal, startIdx, historyLen, optInFastPeriod, optInSlowPeriod, outReal );
+         if( rc == TA_SUCCESS ) rc = TA_APO_SMA_OutRange( sub, outBegIdx, outNBElement );
+      }
+      if( rc != TA_SUCCESS ) { TA_APO_SMA_Close( sub ); return rc; }
+      sp = (struct TA_APO_Stream *)TA_Malloc( sizeof(*sp) );
+      if( !sp ) { TA_APO_SMA_Close( sub ); return TA_ALLOC_ERR; }
+      memset( sp, 0, sizeof(*sp) );
+      sp->fastPathMode = fastPathMode;
+      sp->fastPathArm = 1;
+      sp->fastPathSub = sub;
+      sp->outRangeBegIdx = *outBegIdx;
+      sp->outRangeCount = *outNBElement;
+      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      *stream = sp;
+      return TA_SUCCESS;
+   }
+   if( fastPathMode && (optInMAType == TA_MAType_EMA) )
+   {
+      TA_APO_EMA_Stream *sub = NULL;
+      TA_RetCode rc;
+      if( outStride )
+         rc = TA_APO_EMA_OpenAndFillInternal( &sub, inReal, startIdx, historyLen, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal );
+      else
+      {
+         rc = TA_APO_EMA_OpenInternal( &sub, inReal, startIdx, historyLen, optInFastPeriod, optInSlowPeriod, outReal );
+         if( rc == TA_SUCCESS ) rc = TA_APO_EMA_OutRange( sub, outBegIdx, outNBElement );
+      }
+      if( rc != TA_SUCCESS ) { TA_APO_EMA_Close( sub ); return rc; }
+      sp = (struct TA_APO_Stream *)TA_Malloc( sizeof(*sp) );
+      if( !sp ) { TA_APO_EMA_Close( sub ); return TA_ALLOC_ERR; }
+      memset( sp, 0, sizeof(*sp) );
+      sp->fastPathMode = fastPathMode;
+      sp->fastPathArm = 2;
+      sp->fastPathSub = sub;
+      sp->outRangeBegIdx = *outBegIdx;
+      sp->outRangeCount = *outNBElement;
+      sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
+      *stream = sp;
+      return TA_SUCCESS;
+   }
    dummyBegIdx = 0;
    dummyNBElement = 0;
    subRc = TA_SUCCESS;
@@ -814,6 +544,7 @@ static TA_OPEN_INLINE TA_RetCode TA_APO_OpenBody( struct TA_APO_Stream **stream,
       *outNBElement = dummyNBElement;
       if( !outStride ) outReal[0] = sc_outReal[dummyNBElement - 1];
       if( !outStride ) TA_Free( sc_outReal );
+      sp->fastPathMode = fastPathMode;
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
@@ -915,6 +646,27 @@ TA_LIB_API TA_RetCode TA_APO_Update( TA_APO_Stream *stream, double inReal, doubl
       return TA_OUT_OF_RANGE_END_INDEX;
    if( !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_APO_SMA_Update( (TA_APO_SMA_Stream *)stream->fastPathSub, inReal, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outReal = *outReal;
+      stream->outRangeCount++;
+      return TA_SUCCESS;
+   }
+   case 2:
+   {
+      TA_RetCode rc = TA_APO_EMA_Update( (TA_APO_EMA_Stream *)stream->fastPathSub, inReal, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outReal = *outReal;
+      stream->outRangeCount++;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
    retCode = TA_APO_StepImpl( stream, inReal, outReal );
    if( retCode != TA_SUCCESS ) return retCode;
    stream->cur_outReal = *outReal;
@@ -930,6 +682,23 @@ TA_LIB_API TA_RetCode TA_APO_Peek( const TA_APO_Stream *stream, double inReal, d
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_APO_SMA_Peek( (const TA_APO_SMA_Stream *)stream->fastPathSub, inReal, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      return TA_SUCCESS;
+   }
+   case 2:
+   {
+      TA_RetCode rc = TA_APO_EMA_Peek( (const TA_APO_EMA_Stream *)stream->fastPathSub, inReal, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
 
    /* Pipeline the new bar through the sub-streams (batch tail order). */
    {
@@ -949,6 +718,12 @@ TA_LIB_API TA_RetCode TA_APO_Peek( const TA_APO_Stream *stream, double inReal, d
 TA_LIB_API TA_RetCode TA_APO_Close( TA_APO_Stream *stream )
 {
    if( !stream ) return TA_SUCCESS;
+   switch( stream->fastPathArm )
+   {
+   case 1: TA_APO_SMA_Close( (TA_APO_SMA_Stream *)stream->fastPathSub ); break;
+   case 2: TA_APO_EMA_Close( (TA_APO_EMA_Stream *)stream->fastPathSub ); break;
+   default: break;
+   }
    TA_MA_Close( stream->sub0 );
    TA_MA_Close( stream->sub1 );
    TA_Free( stream );
@@ -976,6 +751,7 @@ TA_LIB_API TA_RetCode TA_APO_UpdateMany( TA_APO_Stream *stream, const double inR
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
@@ -995,7 +771,28 @@ TA_RetCode TA_APO_UpdateManyInternal( struct TA_APO_Stream *stream, const double
    int i;
    double smallScratch[16 * 2];
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_RetCode rc = TA_APO_SMA_UpdateManyInternal( (TA_APO_SMA_Stream *)stream->fastPathSub, inReal, nbBars, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outReal = outReal[nbBars - 1];
+      stream->outRangeCount += nbBars;
+      return TA_SUCCESS;
+   }
+   case 2:
+   {
+      TA_RetCode rc = TA_APO_EMA_UpdateManyInternal( (TA_APO_EMA_Stream *)stream->fastPathSub, inReal, nbBars, outReal );
+      if( rc != TA_SUCCESS ) return rc;
+      stream->cur_outReal = outReal[nbBars - 1];
+      stream->outRangeCount += nbBars;
+      return TA_SUCCESS;
+   }
+   default: break;
+   }
    if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 2 ) return TA_ALLOC_ERR;
    scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 2 );
    if( !scratch ) return TA_ALLOC_ERR;
@@ -1017,6 +814,7 @@ done:
 TA_LIB_API TA_RetCode TA_APO_Value( const TA_APO_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    *outReal = stream->cur_outReal;
    return TA_SUCCESS;
 }
@@ -1024,6 +822,7 @@ TA_LIB_API TA_RetCode TA_APO_Value( const TA_APO_Stream *stream, double *outReal
 TA_LIB_API TA_RetCode TA_APO_OutRange( const TA_APO_Stream *stream, int *outBegIdx, int *outNBElement )
 {
    if( !stream || !outBegIdx || !outNBElement ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    *outBegIdx = stream->outRangeBegIdx;
    *outNBElement = stream->outRangeCount;
    return TA_SUCCESS;
@@ -1032,8 +831,15 @@ TA_LIB_API TA_RetCode TA_APO_OutRange( const TA_APO_Stream *stream, int *outBegI
 TA_LIB_API TA_RetCode TA_APO_Advance( TA_APO_Stream *stream )
 {
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
       return TA_OUT_OF_RANGE_END_INDEX;
+   switch( stream->fastPathArm )
+   {
+   case 1: { TA_RetCode rc = TA_APO_SMA_Advance( (TA_APO_SMA_Stream *)stream->fastPathSub ); if( rc != TA_SUCCESS ) return rc; break; }
+   case 2: { TA_RetCode rc = TA_APO_EMA_Advance( (TA_APO_EMA_Stream *)stream->fastPathSub ); if( rc != TA_SUCCESS ) return rc; break; }
+   default: break;
+   }
    stream->outRangeCount++;
    return TA_SUCCESS;
 }
@@ -1045,17 +851,40 @@ TA_LIB_API TA_RetCode TA_APO_Clone( const TA_APO_Stream *stream, TA_APO_Stream *
    if( !clone ) return TA_BAD_PARAM;
    *clone = NULL;
    if( !stream ) return TA_BAD_PARAM;
+   if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    sp = (struct TA_APO_Stream *)TA_Malloc( sizeof(*sp) );
    if( !sp ) return TA_ALLOC_ERR;
    *sp = *stream;
    sp->sub0 = NULL;
    sp->sub1 = NULL;
+   sp->fastPathSub = NULL;
    if( stream->sub0 )
    { TA_RetCode subRc = TA_MA_Clone( stream->sub0, &sp->sub0 );
      if( subRc != TA_SUCCESS ) { TA_APO_Close( sp ); return subRc; } }
    if( stream->sub1 )
    { TA_RetCode subRc = TA_MA_Clone( stream->sub1, &sp->sub1 );
      if( subRc != TA_SUCCESS ) { TA_APO_Close( sp ); return subRc; } }
+   switch( stream->fastPathArm )
+   {
+   case 1:
+   {
+      TA_APO_SMA_Stream *sub = NULL;
+      TA_RetCode rc = TA_APO_SMA_Clone( (const TA_APO_SMA_Stream *)stream->fastPathSub, &sub );
+      sp->fastPathSub = sub;
+      if( rc != TA_SUCCESS ) { TA_APO_Close( sp ); return rc; }
+      break;
+   }
+   case 2:
+   {
+      TA_APO_EMA_Stream *sub = NULL;
+      TA_RetCode rc = TA_APO_EMA_Clone( (const TA_APO_EMA_Stream *)stream->fastPathSub, &sub );
+      sp->fastPathSub = sub;
+      if( rc != TA_SUCCESS ) { TA_APO_Close( sp ); return rc; }
+      break;
+   }
+   default: break;
+   }
+
    *clone = sp;
    return TA_SUCCESS;
 }

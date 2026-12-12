@@ -49,6 +49,8 @@ import * as ALLIGATOR from '../engine/func/alligator.ts';
 import * as ALMA from '../func/alma.ts';
 import * as AO from '../engine/func/ao.ts';
 import * as APO from '../engine/func/apo.ts';
+import * as APO_EMA from '../engine/func/apoEma.ts';
+import * as APO_SMA from '../engine/func/apoSma.ts';
 import * as AROON from '../engine/func/aroon.ts';
 import * as AROONOSC from '../engine/func/aroonosc.ts';
 import * as ASI from '../engine/func/asi.ts';
@@ -58,7 +60,9 @@ import * as ATR from '../engine/func/atr.ts';
 import * as AVGDEV from '../engine/func/avgdev.ts';
 import * as AVGPRICE from '../engine/func/avgprice.ts';
 import * as BBANDS from '../engine/func/bbands.ts';
+import * as BBANDS_SMA from '../engine/func/bbandsSma.ts';
 import * as BBW from '../engine/func/bbw.ts';
+import * as BBW_SMA from '../engine/func/bbwSma.ts';
 import * as BETA from '../engine/func/beta.ts';
 import * as BOP from '../engine/func/bop.ts';
 import * as CCI from '../engine/func/cci.ts';
@@ -218,6 +222,8 @@ import * as PERCENTRANK from '../engine/func/percentrank.ts';
 import * as PLUS_DI from '../engine/func/plusDi.ts';
 import * as PLUS_DM from '../engine/func/plusDm.ts';
 import * as PPO from '../engine/func/ppo.ts';
+import * as PPO_EMA from '../engine/func/ppoEma.ts';
+import * as PPO_SMA from '../engine/func/ppoSma.ts';
 import * as PSO from '../func/pso.ts';
 import * as PSY from '../engine/func/psy.ts';
 import * as PVI from '../engine/func/pvi.ts';
@@ -354,6 +360,16 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     displayShift: (h, o) => APO.apoDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2] as MAType, o, h.core),
     call: (h, s, e) => APO.apoPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.opts[2] as MAType, h.outputs[0] as Float64Array, h.core),
   }],
+  ['APO_EMA', {
+    lookback: (h) => APO_EMA.apoEmaLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => APO_EMA.apoEmaDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => APO_EMA.apoEmaPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['APO_SMA', {
+    lookback: (h) => APO_SMA.apoSmaLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => APO_SMA.apoSmaDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => APO_SMA.apoSmaPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
+  }],
   ['AROON', {
     lookback: (h) => AROON.aroonLookbackPositional(h.opts[0], h.core),
     displayShift: (h, o) => AROON.aroonDisplayShiftPositional(h.opts[0], o, h.core),
@@ -399,10 +415,20 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     displayShift: (h, o) => BBANDS.bbandsDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2], h.opts[3] as MAType, o, h.core),
     call: (h, s, e) => BBANDS.bbandsPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.opts[2], h.opts[3] as MAType, h.outputs[0] as Float64Array, h.outputs[1] as Float64Array, h.outputs[2] as Float64Array, h.core),
   }],
+  ['BBANDS_SMA', {
+    lookback: (h) => BBANDS_SMA.bbandsSmaLookbackPositional(h.opts[0], h.opts[1], h.opts[2], h.core),
+    displayShift: (h, o) => BBANDS_SMA.bbandsSmaDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2], o, h.core),
+    call: (h, s, e) => BBANDS_SMA.bbandsSmaPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.opts[2], h.outputs[0] as Float64Array, h.outputs[1] as Float64Array, h.outputs[2] as Float64Array, h.core),
+  }],
   ['BBW', {
     lookback: (h) => BBW.bbwLookbackPositional(h.opts[0], h.opts[1], h.opts[2], h.opts[3] as MAType, h.core),
     displayShift: (h, o) => BBW.bbwDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2], h.opts[3] as MAType, o, h.core),
     call: (h, s, e) => BBW.bbwPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.opts[2], h.opts[3] as MAType, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['BBW_SMA', {
+    lookback: (h) => BBW_SMA.bbwSmaLookbackPositional(h.opts[0], h.opts[1], h.opts[2], h.core),
+    displayShift: (h, o) => BBW_SMA.bbwSmaDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2], o, h.core),
+    call: (h, s, e) => BBW_SMA.bbwSmaPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.opts[2], h.outputs[0] as Float64Array, h.core),
   }],
   ['BETA', {
     lookback: (h) => BETA.betaLookbackPositional(h.opts[0], h.core),
@@ -1198,6 +1224,16 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => PPO.ppoLookbackPositional(h.opts[0], h.opts[1], h.opts[2] as MAType, h.core),
     displayShift: (h, o) => PPO.ppoDisplayShiftPositional(h.opts[0], h.opts[1], h.opts[2] as MAType, o, h.core),
     call: (h, s, e) => PPO.ppoPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.opts[2] as MAType, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['PPO_EMA', {
+    lookback: (h) => PPO_EMA.ppoEmaLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => PPO_EMA.ppoEmaDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => PPO_EMA.ppoEmaPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['PPO_SMA', {
+    lookback: (h) => PPO_SMA.ppoSmaLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => PPO_SMA.ppoSmaDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => PPO_SMA.ppoSmaPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
   }],
   ['PSO', {
     lookback: (h) => PSO.psoLookbackPositional(h.opts[0], h.opts[1], h.core),

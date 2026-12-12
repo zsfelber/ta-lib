@@ -200,212 +200,17 @@ public partial class Core
          outNBElement = 0;
          return RetCode.Success ;
       }
+      /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
       if( optInMAType == MAType.SMA ) {
-         /* SMA fast path: the fast window is the newest optInFastPeriod bars of the
-          * slow one, so ONE pass over the input serves both moving averages - two
-          * running sums, no intermediate buffer and no allocation, where the general
-          * path below makes two passes and allocates the fast MA in full.
-          *
-          * Bit-identical to that path. Each sum sees exactly the add/subtract
-          * sequence TA_SMA gives it at its own period, starting from its own first
-          * output bar - which is why the fast sum is walked alone over the bars the
-          * slow MA does not reach (its running total is path-dependent, so arriving
-          * at the first output bar by a shorter route would change the low bits) -
-          * and each quotient is formed as sma.c forms it: the total AFTER adding the
-          * new bar and BEFORE dropping the trailing one, divided by the period.
-          *
-          * SMA is one of the windowed types, so the dead-window rule of #454 applies
-          * here too: _zeroRun is the same counter the general path keeps, warmed over
-          * the same bars (which are the bars the slow sum is seeded from) and held at
-          * the slow lookback once the window is dead.
-          *
-          * inReal may alias outReal, as it may in the general path. outReal[_outIdx]
-          * is written at bar _i with _outIdx <= _i-optInSlowPeriod+1 <= both trailing
-          * indices, and every read of bar _i happens before that write, so no bar is
-          * overwritten before its last read.
-          *
-          * Every read is inside [0, endIdx]: the guard above leaves the slow
-          * lookback no greater than endIdx, and the public tier rejects
-          * endIdx < startIdx, so _slowStart <= endIdx and the seeding loops stop
-          * one bar below it. There is nothing left for an empty-output arm to
-          * catch, which is why this path has none.
-          */
-         double _fastTotal;
-         double _slowTotal;
-         double _fastValue;
-         double _slowValue;
-         double _slowMA;
-         int _i;
-         int _j;
-         int _outIdx;
-         int _fastStart;
-         int _slowStart;
-         int _fastTrailing;
-         int _slowTrailing;
-         int _slowLookback;
-         int _zeroRun;
-         /* Make sure slow is really slower than the fast period! if not, swap... */
-         if( optInSlowPeriod < optInFastPeriod ) {
-            tempInteger = optInSlowPeriod;
-            optInSlowPeriod = optInFastPeriod;
-            optInFastPeriod = tempInteger;
-         }
-         _fastStart = optInFastPeriod - 1;
-         if( _fastStart < startIdx ) {
-            _fastStart = startIdx;
-         }
-         _slowStart = optInSlowPeriod - 1;
-         if( _slowStart < startIdx ) {
-            _slowStart = startIdx;
-         }
-         _fastTrailing = _fastStart - (optInFastPeriod - 1);
-         _fastTotal = 0.0;
-         for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-            _fastTotal += inReal[_j];
-         }
-         /* One loop seeds the slow sum and warms the dead-window counter: the bars
-          * it walks, [_slowStart-_slowLookback, _slowStart), are exactly the ones
-          * the general path warms _zeroRun over.
-          */
-         _slowLookback = optInSlowPeriod - 1;
-         _zeroRun = 0;
-         _slowTrailing = _slowStart - _slowLookback;
-         _slowTotal = 0.0;
-         for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-            _slowTotal += inReal[_j];
-            _zeroRun = (Math.Abs(inReal[_j]) <= 0.0) ? _zeroRun + 1 : 0;
-         }
-         /* The bars the fast MA has and the slow one does not: advance the fast sum
-          * alone. No output, but the sum must arrive at _slowStart along the same
-          * path TA_SMA would have taken.
-          */
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += inReal[_i];
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
-         }
-         _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _zeroRun = (Math.Abs(inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-            _fastTotal += inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= inReal[_slowTrailing];
-            _slowTrailing += 1;
-            _slowMA = _slowValue / (double)optInSlowPeriod;
-            if( _zeroRun > _slowLookback ) {
-               _zeroRun = _slowLookback;
-               outReal[_outIdx] = 0.0;
-            } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-               outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-            } else {
-               outReal[_outIdx] = 0.0;
-            }
-            _outIdx += 1;
-         }
-         outBegIdx = _slowStart;
-         outNBElement = _outIdx;
+         OutRange _xr0 = PpoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+         outBegIdx = _xr0.BegIdx;
+         outNBElement = _xr0.Count;
          return RetCode.Success ;
       }
       if( optInMAType == MAType.EMA ) {
-         /* EMA fast path: both recursions in one loop, no buffer. Bit-identical to
-          * the general path only while each EMA is seeded on the bar TA_EMA seeds
-          * it and keeps ema.c's recursion spelling: under SMA_SEED the fast EMA
-          * starts earlier than the slow one, and a shared seed bar would change
-          * every output.
-          */
-         double _eFastK;
-         double _eSlowK;
-         double _eFast;
-         double _eSlow;
-         double _eX;
-         double _eFastBeta;
-         double _eSlowBeta;
-         int _eN;
-         int _eToday;
-         int _eFastToday;
-         int _eSlowToday;
-         int _eSlowStart;
-         int _eOutIdx;
-         if( optInSlowPeriod < optInFastPeriod ) {
-            tempInteger = optInSlowPeriod;
-            optInSlowPeriod = optInFastPeriod;
-            optInFastPeriod = tempInteger;
-         }
-         _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-         _eFastK = 1.0 - _eFastBeta;
-         if( _eFastBeta < 0.5 ) {
-            _eFastBeta = 1.0 - _eFastK;
-         }
-         _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-         _eSlowK = 1.0 - _eSlowBeta;
-         if( _eSlowBeta < 0.5 ) {
-            _eSlowBeta = 1.0 - _eSlowK;
-         }
-         _eFastToday = EmaLookback(optInFastPeriod);
-         if( _eFastToday < startIdx ) {
-            _eFastToday = startIdx;
-         }
-         _eFastToday -= EmaLookback(optInFastPeriod);
-         _eSlowStart = EmaLookback(optInSlowPeriod);
-         if( _eSlowStart < startIdx ) {
-            _eSlowStart = startIdx;
-         }
-         _eSlowToday = _eSlowStart - EmaLookback(optInSlowPeriod);
-         /* The first-bar seed: both EMA start on inReal[0], as each does in
-          * the general path, so the two stay bit-identical.
-          */
-         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
-            _eFast = inReal[0];
-            _eSlow = inReal[0];
-            _eToday = 1;
-            while( _eToday <= _eSlowStart ) {
-               _eX = inReal[_eToday++];
-               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
-               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
-            }
-         } else {
-            _eFast = 0.0;
-            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-               _eFast += inReal[_eFastToday++];
-            }
-            _eFast = _eFast / optInFastPeriod;
-            while( _eFastToday <= _eSlowStart ) {
-               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * inReal[_eFastToday++]);
-            }
-            _eSlow = 0.0;
-            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-               _eSlow += inReal[_eSlowToday++];
-            }
-            _eSlow = _eSlow / optInSlowPeriod;
-            while( _eSlowToday <= _eSlowStart ) {
-               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * inReal[_eSlowToday++]);
-            }
-         }
-         _eOutIdx = 0;
-         if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-            outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-         } else {
-            outReal[_eOutIdx] = 0.0;
-         }
-         _eOutIdx += 1;
-         _eToday = _eSlowStart + 1;
-         while( _eToday <= endIdx ) {
-            _eX = inReal[_eToday++];
-            _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
-            _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
-            if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-               outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-            } else {
-               outReal[_eOutIdx] = 0.0;
-            }
-            _eOutIdx += 1;
-         }
-         outBegIdx = _eSlowStart;
-         outNBElement = _eOutIdx;
+         OutRange _xr1 = PpoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+         outBegIdx = _xr1.BegIdx;
+         outNBElement = _xr1.Count;
          return RetCode.Success ;
       }
       /* Allocate an intermediate buffer. */
@@ -427,9 +232,9 @@ public partial class Core
           * count would, before the fast MA overwrites the input. Same bits as the
           * path below.
           */
-         OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
-         outBegIdx = _xr0.BegIdx;
-         outNBElement = _xr0.Count;
+         OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
+         outBegIdx = _xr2.BegIdx;
+         outNBElement = _xr2.Count;
          slowLookback = MaLookback(optInSlowPeriod, optInMAType);
          windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
          if( windowed != 0 ) {
@@ -445,9 +250,9 @@ public partial class Core
                }
             }
          }
-         OutRange _xr1 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
-         fastBeg = _xr1.BegIdx;
-         fastNb = _xr1.Count;
+         OutRange _xr3 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
+         fastBeg = _xr3.BegIdx;
+         fastNb = _xr3.Count;
          /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
          offset = fastNb - outNBElement;
          for( i = 0; i < outNBElement; i += 1 ) {
@@ -462,13 +267,13 @@ public partial class Core
          return RetCode.Success ;
       }
       /* Calculate the fast MA into the tempBuffer. */
-      OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg = _xr2.BegIdx;
-      fastNb = _xr2.Count;
+      OutRange _xr4 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+      fastBeg = _xr4.BegIdx;
+      fastNb = _xr4.Count;
       /* Calculate the slow MA into the output. */
-      OutRange _xr3 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-      outBegIdx = _xr3.BegIdx;
-      outNBElement = _xr3.Count;
+      OutRange _xr5 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+      outBegIdx = _xr5.BegIdx;
+      outNBElement = _xr5.Count;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
        * outReal[i], with a non-negative index. An empty slow MA skips the loop.
@@ -566,164 +371,15 @@ public partial class Core
          return RetCode.Success ;
       }
       if( optInMAType == MAType.SMA ) {
-         double _fastTotal;
-         double _slowTotal;
-         double _fastValue;
-         double _slowValue;
-         double _slowMA;
-         int _i;
-         int _j;
-         int _outIdx;
-         int _fastStart;
-         int _slowStart;
-         int _fastTrailing;
-         int _slowTrailing;
-         int _slowLookback;
-         int _zeroRun;
-         if( optInSlowPeriod < optInFastPeriod ) {
-            tempInteger = optInSlowPeriod;
-            optInSlowPeriod = optInFastPeriod;
-            optInFastPeriod = tempInteger;
-         }
-         _fastStart = optInFastPeriod - 1;
-         if( _fastStart < startIdx ) {
-            _fastStart = startIdx;
-         }
-         _slowStart = optInSlowPeriod - 1;
-         if( _slowStart < startIdx ) {
-            _slowStart = startIdx;
-         }
-         _fastTrailing = _fastStart - (optInFastPeriod - 1);
-         _fastTotal = 0.0;
-         for( _j = _fastTrailing; _j < _fastStart; _j += 1 ) {
-            _fastTotal += (double)inReal[_j];
-         }
-         _slowLookback = optInSlowPeriod - 1;
-         _zeroRun = 0;
-         _slowTrailing = _slowStart - _slowLookback;
-         _slowTotal = 0.0;
-         for( _j = _slowTrailing; _j < _slowStart; _j += 1 ) {
-            _slowTotal += (double)inReal[_j];
-            _zeroRun = (Math.Abs((double)inReal[_j]) <= 0.0) ? _zeroRun + 1 : 0;
-         }
-         for( _i = _fastStart; _i < _slowStart; _i += 1 ) {
-            _fastTotal += (double)inReal[_i];
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
-         }
-         _outIdx = 0;
-         for( _i = _slowStart; _i <= endIdx; _i += 1 ) {
-            _zeroRun = (Math.Abs((double)inReal[_i]) <= 0.0) ? _zeroRun + 1 : 0;
-            _fastTotal += (double)inReal[_i];
-            _fastValue = _fastTotal;
-            _fastTotal -= (double)inReal[_fastTrailing];
-            _fastTrailing += 1;
-            _slowTotal += (double)inReal[_i];
-            _slowValue = _slowTotal;
-            _slowTotal -= (double)inReal[_slowTrailing];
-            _slowTrailing += 1;
-            _slowMA = _slowValue / (double)optInSlowPeriod;
-            if( _zeroRun > _slowLookback ) {
-               _zeroRun = _slowLookback;
-               outReal[_outIdx] = 0.0;
-            } else if( !((-0.00000000000001 < _slowMA) && (_slowMA < 0.00000000000001)) ) {
-               outReal[_outIdx] = (_fastValue / (double)optInFastPeriod - _slowMA) / _slowMA * 100.0;
-            } else {
-               outReal[_outIdx] = 0.0;
-            }
-            _outIdx += 1;
-         }
-         outBegIdx = _slowStart;
-         outNBElement = _outIdx;
+         OutRange _xr0 = PpoSma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+         outBegIdx = _xr0.BegIdx;
+         outNBElement = _xr0.Count;
          return RetCode.Success ;
       }
       if( optInMAType == MAType.EMA ) {
-         double _eFastK;
-         double _eSlowK;
-         double _eFast;
-         double _eSlow;
-         double _eX;
-         double _eFastBeta;
-         double _eSlowBeta;
-         int _eN;
-         int _eToday;
-         int _eFastToday;
-         int _eSlowToday;
-         int _eSlowStart;
-         int _eOutIdx;
-         if( optInSlowPeriod < optInFastPeriod ) {
-            tempInteger = optInSlowPeriod;
-            optInSlowPeriod = optInFastPeriod;
-            optInFastPeriod = tempInteger;
-         }
-         _eFastBeta = (double)(optInFastPeriod - 1) / (double)(optInFastPeriod + 1);
-         _eFastK = 1.0 - _eFastBeta;
-         if( _eFastBeta < 0.5 ) {
-            _eFastBeta = 1.0 - _eFastK;
-         }
-         _eSlowBeta = (double)(optInSlowPeriod - 1) / (double)(optInSlowPeriod + 1);
-         _eSlowK = 1.0 - _eSlowBeta;
-         if( _eSlowBeta < 0.5 ) {
-            _eSlowBeta = 1.0 - _eSlowK;
-         }
-         _eFastToday = EmaLookback(optInFastPeriod);
-         if( _eFastToday < startIdx ) {
-            _eFastToday = startIdx;
-         }
-         _eFastToday -= EmaLookback(optInFastPeriod);
-         _eSlowStart = EmaLookback(optInSlowPeriod);
-         if( _eSlowStart < startIdx ) {
-            _eSlowStart = startIdx;
-         }
-         _eSlowToday = _eSlowStart - EmaLookback(optInSlowPeriod);
-         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
-            _eFast = (double)inReal[0];
-            _eSlow = (double)inReal[0];
-            _eToday = 1;
-            while( _eToday <= _eSlowStart ) {
-               _eX = (double)inReal[_eToday++];
-               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
-               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
-            }
-         } else {
-            _eFast = 0.0;
-            for( _eN = 0; _eN < optInFastPeriod; _eN += 1 ) {
-               _eFast += (double)inReal[_eFastToday++];
-            }
-            _eFast = _eFast / optInFastPeriod;
-            while( _eFastToday <= _eSlowStart ) {
-               _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * (double)inReal[_eFastToday++]);
-            }
-            _eSlow = 0.0;
-            for( _eN = 0; _eN < optInSlowPeriod; _eN += 1 ) {
-               _eSlow += (double)inReal[_eSlowToday++];
-            }
-            _eSlow = _eSlow / optInSlowPeriod;
-            while( _eSlowToday <= _eSlowStart ) {
-               _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * (double)inReal[_eSlowToday++]);
-            }
-         }
-         _eOutIdx = 0;
-         if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-            outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-         } else {
-            outReal[_eOutIdx] = 0.0;
-         }
-         _eOutIdx += 1;
-         _eToday = _eSlowStart + 1;
-         while( _eToday <= endIdx ) {
-            _eX = (double)inReal[_eToday++];
-            _eFast = Math.FusedMultiplyAdd(_eFastBeta, _eFast, _eFastK * _eX);
-            _eSlow = Math.FusedMultiplyAdd(_eSlowBeta, _eSlow, _eSlowK * _eX);
-            if( !((-0.00000000000001 < _eSlow) && (_eSlow < 0.00000000000001)) ) {
-               outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
-            } else {
-               outReal[_eOutIdx] = 0.0;
-            }
-            _eOutIdx += 1;
-         }
-         outBegIdx = _eSlowStart;
-         outNBElement = _eOutIdx;
+         OutRange _xr1 = PpoEma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal);
+         outBegIdx = _xr1.BegIdx;
+         outNBElement = _xr1.Count;
          return RetCode.Success ;
       }
       _rent_tempBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
@@ -733,11 +389,11 @@ public partial class Core
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
-      OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-      fastNb = _xr0.Count;
-      OutRange _xr1 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-      outBegIdx = _xr1.BegIdx;
-      outNBElement = _xr1.Count;
+      OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+      fastNb = _xr2.Count;
+      OutRange _xr3 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+      outBegIdx = _xr3.BegIdx;
+      outNBElement = _xr3.Count;
       offset = fastNb - outNBElement;
       slowLookback = MaLookback(optInSlowPeriod, optInMAType);
       windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
@@ -1253,6 +909,7 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
+      /* PPO and PVO share the same percentage oscillator; PVO supplies volume. */
       /* Allocate an intermediate buffer. */
       tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
       /* Make sure slow is really slower than

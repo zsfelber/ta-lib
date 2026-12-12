@@ -181,13 +181,15 @@
 //! * [`TAN`](Core::tan) — Vector Trigonometric Tan
 //! * [`TANH`](Core::tanh) — Vector Trigonometric Tanh
 //!
-//! ## Momentum Indicators (66)
+//! ## Momentum Indicators (70)
 //!
 //! * [`AC`](Core::ac) — Accelerator/Decelerator Oscillator
 //! * [`ADX`](Core::adx) — Average Directional Movement Index
 //! * [`ADXR`](Core::adxr) — Average Directional Movement Index Rating
 //! * [`AO`](Core::ao) — Awesome Oscillator
 //! * [`APO`](Core::apo) — Absolute Price Oscillator
+//! * [`APO_EMA`](Core::apo_ema) — Absolute Price Oscillator with exponential moving averages
+//! * [`APO_SMA`](Core::apo_sma) — Absolute Price Oscillator with simple moving averages
 //! * [`AROON`](Core::aroon) — Aroon
 //! * [`AROONOSC`](Core::aroonosc) — Aroon Oscillator
 //! * [`ASI`](Core::asi) — Wilder Accumulative Swing Index
@@ -226,6 +228,8 @@
 //! * [`PLUS_DI`](Core::plus_di) — Plus Directional Indicator
 //! * [`PLUS_DM`](Core::plus_dm) — Plus Directional Movement
 //! * [`PPO`](Core::ppo) — Percentage Price Oscillator
+//! * [`PPO_EMA`](Core::ppo_ema) — Percentage oscillator with exponential moving averages
+//! * [`PPO_SMA`](Core::ppo_sma) — Percentage oscillator with simple moving averages
 //! * [`PSO`](Core::pso) — Premier Stochastic Oscillator
 //! * [`PSY`](Core::psy) — Psychological Line
 //! * [`QSTICK`](Core::qstick) — Qstick
@@ -250,12 +254,13 @@
 //! * [`WAVETREND`](Core::wavetrend) — WaveTrend Oscillator
 //! * [`WILLR`](Core::willr) — Williams' %R
 //!
-//! ## Overlap Studies (39)
+//! ## Overlap Studies (40)
 //!
 //! * [`ACCBANDS`](Core::accbands) — Acceleration Bands
 //! * [`ALLIGATOR`](Core::alligator) — Williams Alligator
 //! * [`ALMA`](Core::alma) — Arnaud Legoux Moving Average
 //! * [`BBANDS`](Core::bbands) — Bollinger Bands
+//! * [`BBANDS_SMA`](Core::bbands_sma) — Bollinger Bands with a simple moving average
 //! * [`CE`](Core::ce) — Chandelier Exit
 //! * [`CKSP`](Core::cksp) — Chande Kroll Stop
 //! * [`CPR`](Core::cpr) — Central Pivot Range
@@ -384,11 +389,12 @@
 //! * [`TSF`](Core::tsf) — Time Series Forecast
 //! * [`VAR`](Core::var) — Variance
 //!
-//! ## Volatility Indicators (13)
+//! ## Volatility Indicators (14)
 //!
 //! * [`ADR`](Core::adr) — Average Day Range
 //! * [`ATR`](Core::atr) — Average True Range
 //! * [`BBW`](Core::bbw) — Bollinger BandWidth
+//! * [`BBW_SMA`](Core::bbw_sma) — Bollinger BandWidth with a simple moving average
 //! * [`CVI`](Core::cvi) — Chaikin's Volatility
 //! * [`MASSI`](Core::massi) — Mass Index
 //! * [`NATR`](Core::natr) — Normalized Average True Range

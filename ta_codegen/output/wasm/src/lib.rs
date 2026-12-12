@@ -270,6 +270,50 @@ pub unsafe extern "C" fn apo_batch(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn apo_ema_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInFastPeriod: i32,
+    optInSlowPeriod: i32,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.apo_ema(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn apo_sma_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInFastPeriod: i32,
+    optInSlowPeriod: i32,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.apo_sma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn aroon_batch(
     startIdx: usize,
     endIdx: usize,
@@ -435,6 +479,31 @@ pub unsafe extern "C" fn bbands_batch(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn bbands_sma_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInTimePeriod: i32,
+    optInNbDevUp: f64,
+    optInNbDevDn: f64,
+    outRealUpperBand: *mut f64,
+    outRealMiddleBand: *mut f64,
+    outRealLowerBand: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outRealUpperBand, out_len), span(outRealMiddleBand, out_len), span(outRealLowerBand, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outRealUpperBand), Some(outRealMiddleBand), Some(outRealLowerBand),) = (input(inReal, len), output(outRealUpperBand, out_len), output(outRealMiddleBand, out_len), output(outRealLowerBand, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.bbands_sma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outRealUpperBand, outRealMiddleBand, outRealLowerBand))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn bbw_batch(
     startIdx: usize,
     endIdx: usize,
@@ -459,6 +528,29 @@ pub unsafe extern "C" fn bbw_batch(
         return DECLINED;
     };
     answer(CORE.bbw(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outReal))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn bbw_sma_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInTimePeriod: i32,
+    optInNbDevUp: f64,
+    optInNbDevDn: f64,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.bbw_sma(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, outReal))
 }
 
 #[no_mangle]
@@ -3759,6 +3851,50 @@ pub unsafe extern "C" fn ppo_batch(
         return DECLINED;
     };
     answer(CORE.ppo(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outReal))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn ppo_ema_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInFastPeriod: i32,
+    optInSlowPeriod: i32,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.ppo_ema(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn ppo_sma_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInFastPeriod: i32,
+    optInSlowPeriod: i32,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.ppo_sma(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, outReal))
 }
 
 #[no_mangle]

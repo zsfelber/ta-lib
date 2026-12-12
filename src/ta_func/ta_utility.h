@@ -7,6 +7,8 @@
 #ifndef TA_UTILITY_H
 #define TA_UTILITY_H
 
+#include <stdlib.h>
+
 #ifndef TA_FUNC_H
    #include "ta_func.h"
 #endif
@@ -14,6 +16,16 @@
 #ifndef TA_GLOBAL_H
    #include "ta_global.h"
 #endif
+
+/* -1 denotes an invalid setting, so callers can reject it explicitly. */
+static inline int TA_FastPathMode( void )
+{
+   const char *value = getenv( "TA_LIB_FAST_PATHS" );
+   if( !value ) return 1;
+   if( value[0] == '0' && value[1] == '\0' ) return 0;
+   if( value[0] == '1' && value[1] == '\0' ) return 1;
+   return -1;
+}
 
 /* FMA runtime CPU dispatch (PR #96): mark fused indicators with target_clones so
  * a portable baseline build (e.g. a manylinux wheel) dispatches to a hardware-fma
