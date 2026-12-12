@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -586,6 +587,21 @@ TA_LIB_API TA_RetCode TA_RVIR_Close( TA_RVIR_Stream *stream )
    return TA_SUCCESS;
 }
 
+static TA_RetCode TA_RVIR_BulkCombineImpl( struct TA_RVIR_Stream *sp, double inHigh, double inLow, double *outReal, double bulk_tempHigh, double bulk_outReal )
+{
+   double cur_tempHigh = 0.0;
+   double cur_outReal = 0.0;
+
+
+   /* Pipeline the new bar through the sub-streams (batch tail order). */
+   cur_tempHigh = bulk_tempHigh;
+   cur_outReal = bulk_outReal;
+   /* Combine map (batch tail, per bar). */
+   cur_outReal = 0.5 * (cur_tempHigh + cur_outReal);
+   *outReal = cur_outReal;
+   return TA_SUCCESS;
+}
+
 
 TA_LIB_API TA_RetCode TA_RVIR_UpdateMany( TA_RVIR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
 {
@@ -597,10 +613,46 @@ TA_LIB_API TA_RetCode TA_RVIR_UpdateMany( TA_RVIR_Stream *stream, const double i
    if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
+   if( nbBars >= 16 && nbBars <= TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 && (size_t)nbBars <= (size_t)-1 / sizeof(double) )
+   {
+      size_t bytes = (size_t)nbBars * sizeof(double);
+      int safe = 1;
+      struct TA_RVIR_Stream *bulk = NULL;
+      double *bulkBuf0 = NULL;
+      double *bulkBuf1 = NULL;
+      if( ((uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh : (uintptr_t)inHigh - (uintptr_t)outReal) < bytes ) safe = 0;
+      if( ((uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow : (uintptr_t)inLow - (uintptr_t)outReal) < bytes ) safe = 0;
+      for( i = 0; safe && i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) safe = 0;
+      if( safe && TA_RVIR_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;
+      if( safe && !(bulkBuf0 = TA_Malloc( bytes )) ) safe = 0;
+      if( safe && !(bulkBuf1 = TA_Malloc( bytes )) ) safe = 0;
+      if( safe && TA_RVI_UpdateMany( bulk->sub0, inHigh, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
+      if( safe && TA_RVI_UpdateMany( bulk->sub1, inLow, nbBars, bulkBuf1 ) != TA_SUCCESS ) safe = 0;
+      if( safe )
+      {
+         for( i = 0; i < nbBars; i++ )
+         {
+            TA_RVIR_BulkCombineImpl( bulk, inHigh[i], inLow[i], &outReal[i], bulkBuf0[i], bulkBuf1[i] );
+            bulk->cur_outReal = outReal[i];
+         }
+         bulk->outRangeCount += nbBars;
+         { struct TA_RVIR_Stream old = *stream; *stream = *bulk; *bulk = old; }
+      }
+      TA_Free( bulkBuf0 );
+      TA_Free( bulkBuf1 );
+      TA_RVIR_Close( bulk );
+      if( safe ) return TA_SUCCESS;
+   }
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_RVIR_Update( stream, inHigh[i], inLow[i], &outReal[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_RVIR_StepImpl( stream, inHigh[i], inLow[i], &outReal[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outReal = outReal[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

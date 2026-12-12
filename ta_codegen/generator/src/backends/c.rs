@@ -584,6 +584,7 @@ fn gen_header() -> String {
     // server/bench builds.
     out.push_str(
         "#include <string.h>\n\
+         #include <stdint.h>\n\
          #include <math.h>\n\
          #include \"ta_func.h\"\n\
          #include \"ta_utility.h\"\n\

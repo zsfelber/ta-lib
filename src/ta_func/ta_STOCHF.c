@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -1224,8 +1225,16 @@ TA_LIB_API TA_RetCode TA_STOCHF_UpdateMany( TA_STOCHF_Stream *stream, const doub
    if( nbBars > 0 && !outFastD ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_STOCHF_Update( stream, inHigh[i], inLow[i], inClose[i], &outFastK[i], &outFastD[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_STOCHF_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outFastK[i], &outFastD[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outFastK = outFastK[i];
+      stream->cur_outFastD = outFastD[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

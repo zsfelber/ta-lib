@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -862,8 +863,13 @@ TA_LIB_API TA_RetCode TA_CRSI_UpdateMany( TA_CRSI_Stream *stream, const double i
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_CRSI_Update( stream, inReal[i], &outReal[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_CRSI_StepImpl( stream, inReal[i], &outReal[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outReal = outReal[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

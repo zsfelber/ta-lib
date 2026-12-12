@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -1009,8 +1010,15 @@ TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const do
    if( nbBars > 0 && !outMACDHist ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_MACDEXT_Update( stream, inReal[i], &outMACD[i], &outMACDSignal[i], &outMACDHist[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_MACDEXT_StepImpl( stream, inReal[i], &outMACD[i], &outMACDSignal[i], &outMACDHist[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outMACD = outMACD[i];
+      stream->cur_outMACDSignal = outMACDSignal[i];
+      stream->cur_outMACDHist = outMACDHist[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

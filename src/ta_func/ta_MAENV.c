@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -543,6 +544,30 @@ TA_LIB_API TA_RetCode TA_MAENV_Close( TA_MAENV_Stream *stream )
    return TA_SUCCESS;
 }
 
+static TA_RetCode TA_MAENV_BulkCombineImpl( struct TA_MAENV_Stream *sp, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand, double bulk_outRealMiddleBand )
+{
+   double middle;
+   double dnFactor;
+   double upFactor;
+   double cur_outRealMiddleBand = 0.0;
+   double cur_outRealUpperBand = 0.0;
+   double cur_outRealLowerBand = 0.0;
+
+
+   /* Pipeline the new bar through the sub-streams (batch tail order). */
+   cur_outRealMiddleBand = bulk_outRealMiddleBand;
+   dnFactor = sp->dnFactor;
+   upFactor = sp->upFactor;
+   /* Combine map (batch tail, per bar). */
+   middle = cur_outRealMiddleBand;
+   cur_outRealUpperBand = middle * upFactor;
+   cur_outRealLowerBand = middle * dnFactor;
+   *outRealUpperBand = cur_outRealUpperBand;
+   *outRealMiddleBand = cur_outRealMiddleBand;
+   *outRealLowerBand = cur_outRealLowerBand;
+   return TA_SUCCESS;
+}
+
 
 TA_LIB_API TA_RetCode TA_MAENV_UpdateMany( TA_MAENV_Stream *stream, const double inReal[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
 {
@@ -555,10 +580,46 @@ TA_LIB_API TA_RetCode TA_MAENV_UpdateMany( TA_MAENV_Stream *stream, const double
    if( nbBars > 0 && !outRealUpperBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealMiddleBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealLowerBand ) return TA_BAD_PARAM;
+   if( nbBars >= 16 && nbBars <= TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 && (size_t)nbBars <= (size_t)-1 / sizeof(double) )
+   {
+      size_t bytes = (size_t)nbBars * sizeof(double);
+      int safe = 1;
+      struct TA_MAENV_Stream *bulk = NULL;
+      double *bulkBuf0 = NULL;
+      if( ((uintptr_t)inReal <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outRealUpperBand) < bytes ) safe = 0;
+      if( ((uintptr_t)inReal <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outRealMiddleBand) < bytes ) safe = 0;
+      if( ((uintptr_t)inReal <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outRealLowerBand) < bytes ) safe = 0;
+      for( i = 0; safe && i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) safe = 0;
+      if( safe && TA_MAENV_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;
+      if( safe && !(bulkBuf0 = TA_Malloc( bytes )) ) safe = 0;
+      if( safe && TA_MA_UpdateMany( bulk->sub0, inReal, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
+      if( safe )
+      {
+         for( i = 0; i < nbBars; i++ )
+         {
+            TA_MAENV_BulkCombineImpl( bulk, inReal[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i], bulkBuf0[i] );
+            bulk->cur_outRealUpperBand = outRealUpperBand[i];
+            bulk->cur_outRealMiddleBand = outRealMiddleBand[i];
+            bulk->cur_outRealLowerBand = outRealLowerBand[i];
+         }
+         bulk->outRangeCount += nbBars;
+         { struct TA_MAENV_Stream old = *stream; *stream = *bulk; *bulk = old; }
+      }
+      TA_Free( bulkBuf0 );
+      TA_MAENV_Close( bulk );
+      if( safe ) return TA_SUCCESS;
+   }
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_MAENV_Update( stream, inReal[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_MAENV_StepImpl( stream, inReal[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outRealUpperBand = outRealUpperBand[i];
+      stream->cur_outRealMiddleBand = outRealMiddleBand[i];
+      stream->cur_outRealLowerBand = outRealLowerBand[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

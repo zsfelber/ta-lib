@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -817,7 +818,6 @@ TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_Close( TA_CDLHOMINGPIGEON_Stream *strea
 
 TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_UpdateMany( TA_CDLHOMINGPIGEON_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -829,8 +829,14 @@ TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_UpdateMany( TA_CDLHOMINGPIGEON_Stream *
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_CDLHOMINGPIGEON_Update( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
+      TA_CDLHOMINGPIGEON_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

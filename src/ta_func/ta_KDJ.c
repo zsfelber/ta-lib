@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -575,8 +576,17 @@ TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inH
    if( nbBars > 0 && !outJ ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_KDJ_Update( stream, inHigh[i], inLow[i], inClose[i], &outK[i], &outD[i], &outJ[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_KDJ_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outK[i], &outD[i], &outJ[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outK = outK[i];
+      stream->cur_outD = outD[i];
+      stream->cur_outJ = outJ[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

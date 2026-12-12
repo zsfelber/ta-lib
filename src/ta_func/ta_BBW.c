@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -1045,7 +1046,50 @@ TA_LIB_API TA_RetCode TA_BBW_Close( TA_BBW_Stream *stream )
    return TA_SUCCESS;
 }
 
+static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_BulkCombineImpl( struct TA_BBW_Stream *sp, double inReal, double *outReal, double bulk_tempBuffer, double bulk_outReal )
+{
+   double deviation;
+   double lower;
+   double middle;
+   double tempReal;
+   double upper;
+   double cur_tempBuffer = 0.0;
+   double cur_outReal = 0.0;
 
+
+   /* Pipeline the new bar through the sub-streams (batch tail order). */
+   cur_tempBuffer = bulk_tempBuffer;
+   cur_outReal = bulk_outReal;
+   /* Combine map (batch tail, per bar). */
+   if( sp->optInNbDevUp == sp->optInNbDevDn )
+   {
+      middle = cur_tempBuffer;
+      tempReal = sqrt(cur_outReal) * sp->optInNbDevUp;
+      upper = middle + tempReal;
+      lower = middle - tempReal;
+      cur_outReal = (upper - lower) / middle * 100.0;
+      if( middle == 0.0 )
+      {
+         cur_outReal = 0.0;
+      }
+   } else
+   {
+      middle = cur_tempBuffer;
+      deviation = sqrt(cur_outReal);
+      upper = fma(deviation, sp->optInNbDevUp, middle);
+      lower = middle - deviation * sp->optInNbDevDn;
+      cur_outReal = (upper - lower) / middle * 100.0;
+      if( middle == 0.0 )
+      {
+         cur_outReal = 0.0;
+      }
+   }
+   *outReal = cur_outReal;
+   return TA_SUCCESS;
+}
+
+
+TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_BBW_UpdateMany( TA_BBW_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
    TA_RetCode retCode;
@@ -1055,10 +1099,44 @@ TA_LIB_API TA_RetCode TA_BBW_UpdateMany( TA_BBW_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
+   if( nbBars >= 16 && nbBars <= TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 && (size_t)nbBars <= (size_t)-1 / sizeof(double) )
+   {
+      size_t bytes = (size_t)nbBars * sizeof(double);
+      int safe = 1;
+      struct TA_BBW_Stream *bulk = NULL;
+      double *bulkBuf0 = NULL;
+      double *bulkBuf1 = NULL;
+      if( ((uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outReal) < bytes ) safe = 0;
+      for( i = 0; safe && i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) safe = 0;
+      if( safe && TA_BBW_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;
+      if( safe && !(bulkBuf0 = TA_Malloc( bytes )) ) safe = 0;
+      if( safe && !(bulkBuf1 = TA_Malloc( bytes )) ) safe = 0;
+      if( safe && TA_MA_UpdateMany( bulk->sub0, inReal, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
+      if( safe && TA_VAR_UpdateMany( bulk->sub1, inReal, nbBars, bulkBuf1 ) != TA_SUCCESS ) safe = 0;
+      if( safe )
+      {
+         for( i = 0; i < nbBars; i++ )
+         {
+            TA_BBW_BulkCombineImpl( bulk, inReal[i], &outReal[i], bulkBuf0[i], bulkBuf1[i] );
+            bulk->cur_outReal = outReal[i];
+         }
+         bulk->outRangeCount += nbBars;
+         { struct TA_BBW_Stream old = *stream; *stream = *bulk; *bulk = old; }
+      }
+      TA_Free( bulkBuf0 );
+      TA_Free( bulkBuf1 );
+      TA_BBW_Close( bulk );
+      if( safe ) return TA_SUCCESS;
+   }
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_BBW_Update( stream, inReal[i], &outReal[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_BBW_StepImpl( stream, inReal[i], &outReal[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outReal = outReal[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

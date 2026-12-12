@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -862,8 +863,17 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const 
    if( nbBars > 0 && !outSenkouSpanB ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_ICHIMOKU_Update( stream, inHigh[i], inLow[i], &outTenkanSen[i], &outKijunSen[i], &outSenkouSpanA[i], &outSenkouSpanB[i] );
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
+      retCode = TA_ICHIMOKU_StepImpl( stream, inHigh[i], inLow[i], &outTenkanSen[i], &outKijunSen[i], &outSenkouSpanA[i], &outSenkouSpanB[i] );
       if( retCode != TA_SUCCESS ) return retCode;
+      stream->cur_outTenkanSen = outTenkanSen[i];
+      stream->cur_outKijunSen = outKijunSen[i];
+      stream->cur_outSenkouSpanA = outSenkouSpanA[i];
+      stream->cur_outSenkouSpanB = outSenkouSpanB[i];
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

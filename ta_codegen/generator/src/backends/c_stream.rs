@@ -1266,7 +1266,7 @@ pub fn generate(
     // Tier-independent: every tier retains into the same `cur_` fields and
     // leads its struct with the same range head, so one call here covers all
     // five and a new tier gets them without being asked.
-    emit_update_many(&mut o, func);
+    emit_update_many(&mut o, func, &plan, enums, registry, helpers, &counter);
     emit_value(&mut o, func);
     emit_out_range(&mut o, func);
     emit_advance(&mut o, func);
@@ -1281,15 +1281,31 @@ pub fn generate(
     o
 }
 
-fn emit_update_many(o: &mut String, func: &FuncDef) {
+fn emit_update_many(
+    o: &mut String,
+    func: &FuncDef,
+    plan: &StreamPlan<'_>,
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
     let n = uname(func);
     let inputs = streaming::input_array_names(func);
     let outputs: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
-    let _ = writeln!(
-        o,
-        "\n{}\n{{\n   TA_RetCode retCode;\n   int i;\n",
-        update_many_signature(func)
-    );
+    let direct_step = matches!(plan, StreamPlan::Loop(_) | StreamPlan::DualMode(_) | StreamPlan::Composed(_));
+    let fallible = matches!(plan, StreamPlan::Composed(_));
+    let bulk_composed = if let StreamPlan::Composed(cp) = plan {
+        composed_bulk_eligible(func, cp, registry)
+            && emit_composed_bulk_combine(o, func, cp, &outputs, enums, registry, helpers, counter)
+    } else {
+        false
+    };
+    let _ = writeln!(o, "\n{}\n{{", update_many_signature(func));
+    if !direct_step || fallible {
+        let _ = writeln!(o, "   TA_RetCode retCode;");
+    }
+    let _ = writeln!(o, "   int i;\n");
     let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
     let _ = writeln!(o, "   if( nbBars < 0 ) return TA_BAD_PARAM;");
     for input in &inputs {
@@ -1298,17 +1314,210 @@ fn emit_update_many(o: &mut String, func: &FuncDef) {
     for output in &outputs {
         let _ = writeln!(o, "   if( nbBars > 0 && !{output} ) return TA_BAD_PARAM;");
     }
+    if let StreamPlan::Dispatch(dp) = plan {
+        emit_dispatch_update_many(o, func, dp, &inputs, &outputs, enums, registry, helpers, counter);
+    }
+    if let StreamPlan::Composed(cp) = plan {
+        if bulk_composed {
+            emit_composed_bulk_update(o, func, cp, &inputs, &outputs);
+        }
+    }
     let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ )\n   {{");
+    if direct_step {
+        let _ = writeln!(o, "      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )");
+        let _ = writeln!(o, "         return TA_OUT_OF_RANGE_END_INDEX;");
+        for input in &inputs {
+            let _ = writeln!(o, "      if( !TA_IS_FINITE( {input}[i] ) ) return TA_BAD_PARAM;");
+        }
+    }
     let args = inputs
         .iter()
         .map(|input| format!("{input}[i]"))
         .chain(outputs.iter().map(|output| format!("&{output}[i]")))
         .collect::<Vec<_>>()
         .join(", ");
-    let _ = writeln!(o, "      retCode = TA_{n}_Update( stream, {args} );");
-    let _ = writeln!(o, "      if( retCode != TA_SUCCESS ) return retCode;");
+    if direct_step {
+        if fallible {
+            let _ = writeln!(o, "      retCode = TA_{n}_StepImpl( stream, {args} );");
+            let _ = writeln!(o, "      if( retCode != TA_SUCCESS ) return retCode;");
+            for output in &outputs {
+                let _ = writeln!(o, "      stream->cur_{output} = {output}[i];");
+            }
+        } else {
+            let _ = writeln!(o, "      TA_{n}_StepImpl( stream, {args} );");
+        }
+        emit_range_head_advance(o, "      ", "stream");
+    } else {
+        let _ = writeln!(o, "      retCode = TA_{n}_Update( stream, {args} );");
+        let _ = writeln!(o, "      if( retCode != TA_SUCCESS ) return retCode;");
+    }
     let _ = writeln!(o, "   }}");
     let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
+}
+
+fn composed_bulk_eligible(func: &FuncDef, cp: &streaming::ComposedPlan, registry: &Registry) -> bool {
+    // Only independent raw-input substreams can be advanced ahead of the maps.
+    let inputs = streaming::input_array_names(func);
+    if cp.producer.is_some() || !cp.lines.is_empty() || cp.subs.is_empty() {
+        return false;
+    }
+    let mut destinations = std::collections::BTreeSet::new();
+    for sub in &cp.subs {
+        if sub.srcs.iter().any(|src| !inputs.contains(src))
+            || sub.dsts.len() != 1
+            || !destinations.insert(&sub.dsts[0])
+            || registry.def(&sub.callee)
+                .is_none_or(|def| def.outputs.len() != 1 || out_c_type(def, &def.outputs[0].name) != "double")
+        {
+            return false;
+        }
+    }
+    cp.steps.iter().filter(|step| matches!(step, streaming::UpdateStep::Sub { .. })).count() == cp.subs.len()
+        && cp.steps.iter().take(cp.subs.len()).enumerate()
+            .all(|(i, step)| matches!(step, streaming::UpdateStep::Sub { sub_idx } if *sub_idx == i))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_composed_bulk_combine(
+    o: &mut String,
+    func: &FuncDef,
+    cp: &streaming::ComposedPlan,
+    outputs: &[String],
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) -> bool {
+    let n = uname(func);
+    let bulk_args = cp.subs.iter().map(|sub| format!("double bulk_{}", sub.dsts[0])).collect::<Vec<_>>().join(", ");
+    let (mut decls, mut body) = (String::new(), String::new());
+    emit_composed_frame_body(&mut decls, &mut body, func, cp, outputs, enums, registry, helpers, counter, StepFrame::Commit, true);
+    if body.matches("return ").count() != 1 || !body.contains("return TA_SUCCESS;") {
+        return false;
+    }
+    let _ = writeln!(o, "static TA_RetCode TA_{n}_BulkCombineImpl( struct TA_{n}_Stream *sp, {}{}, {bulk_args} )\n{{", bar_params_sig(func), out_params_sig(func));
+    o.push_str(&decls);
+    o.push('\n');
+    for line in body.lines() {
+        let _ = writeln!(o, "{}", line.trim_end());
+    }
+    let _ = writeln!(o, "}}\n");
+    true
+}
+
+fn emit_composed_bulk_update(
+    o: &mut String,
+    func: &FuncDef,
+    cp: &streaming::ComposedPlan,
+    inputs: &[String],
+    outputs: &[String],
+) {
+    let n = uname(func);
+    // Speculation leaves the original state and outputs untouched until every
+    // substream succeeds; allocation, aliasing and failures replay per bar.
+    let _ = writeln!(o, "   if( nbBars >= 16 && nbBars <= TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 && (size_t)nbBars <= (size_t)-1 / sizeof(double) )\n   {{");
+    let _ = writeln!(o, "      size_t bytes = (size_t)nbBars * sizeof(double);");
+    let _ = writeln!(o, "      int safe = 1;");
+    let _ = writeln!(o, "      struct TA_{n}_Stream *bulk = NULL;");
+    for (idx, _) in cp.subs.iter().enumerate() {
+        let _ = writeln!(o, "      double *bulkBuf{idx} = NULL;");
+    }
+    for input in inputs {
+        for output in outputs {
+            let _ = writeln!(o, "      if( ((uintptr_t){input} <= (uintptr_t){output} ? (uintptr_t){output} - (uintptr_t){input} : (uintptr_t){input} - (uintptr_t){output}) < bytes ) safe = 0;");
+        }
+    }
+    let finite = inputs.iter().map(|input| format!("TA_IS_FINITE( {input}[i] )")).collect::<Vec<_>>().join(" && ");
+    let _ = writeln!(o, "      for( i = 0; safe && i < nbBars; i++ ) if( !( {finite} ) ) safe = 0;");
+    let _ = writeln!(o, "      if( safe && TA_{n}_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;");
+    for (idx, _) in cp.subs.iter().enumerate() {
+        let _ = writeln!(o, "      if( safe && !(bulkBuf{idx} = TA_Malloc( bytes )) ) safe = 0;");
+    }
+    for (idx, sub) in cp.subs.iter().enumerate() {
+        let cpfx = callee_prefix(&sub.callee);
+        let args = sub.srcs.iter().cloned().chain(["nbBars".to_string(), format!("bulkBuf{idx}")]).collect::<Vec<_>>().join(", ");
+        let _ = writeln!(o, "      if( safe && {cpfx}_UpdateMany( bulk->sub{idx}, {args} ) != TA_SUCCESS ) safe = 0;");
+    }
+    let args = inputs.iter().map(|input| format!("{input}[i]"))
+        .chain(outputs.iter().map(|output| format!("&{output}[i]")))
+        .chain(cp.subs.iter().enumerate().map(|(idx, _)| format!("bulkBuf{idx}[i]")))
+        .collect::<Vec<_>>().join(", ");
+    let _ = writeln!(o, "      if( safe )\n      {{");
+    let _ = writeln!(o, "         for( i = 0; i < nbBars; i++ )\n         {{");
+    let _ = writeln!(o, "            TA_{n}_BulkCombineImpl( bulk, {args} );");
+    for output in outputs {
+        let _ = writeln!(o, "            bulk->cur_{output} = {output}[i];");
+    }
+    let _ = writeln!(o, "         }}");
+    let _ = writeln!(o, "         bulk->outRangeCount += nbBars;");
+    let _ = writeln!(o, "         {{ struct TA_{n}_Stream old = *stream; *stream = *bulk; *bulk = old; }}");
+    let _ = writeln!(o, "      }}");
+    for (idx, _) in cp.subs.iter().enumerate() {
+        let _ = writeln!(o, "      TA_Free( bulkBuf{idx} );");
+    }
+    let _ = writeln!(o, "      TA_{n}_Close( bulk );");
+    let _ = writeln!(o, "      if( safe ) return TA_SUCCESS;\n   }}");
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_dispatch_update_many(
+    o: &mut String,
+    func: &FuncDef,
+    dp: &DispatchPlan,
+    inputs: &[String],
+    outputs: &[String],
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let arms: Vec<_> = dp.arms.iter().filter(|arm| {
+        arm.supported && !arm.callee.is_empty()
+            && arm.out_map.iter().all(|slot| matches!(slot, streaming::OutSlot::Forward(_)))
+    }).collect();
+    if arms.is_empty() {
+        return;
+    }
+    let identity = dispatch_identity_cond_on_handle(func, dp, registry, helpers, counter);
+    if let Some(cond) = identity {
+        let _ = writeln!(o, "   if( !( {cond} ) && nbBars >= 16 )");
+    } else {
+        let _ = writeln!(o, "   if( nbBars >= 16 )");
+    }
+    let _ = writeln!(o, "   {{\n      switch( stream->{} )\n      {{", dp.param);
+    for arm in arms {
+        let cp = callee_prefix(&arm.callee);
+        let label = render_c_switch_label(&arm.label, enums);
+        let mut args = inputs.to_vec();
+        args.push("limit".to_string());
+        for slot in &arm.out_map {
+            if let streaming::OutSlot::Forward(idx) = slot {
+                args.push(outputs[*idx].clone());
+            }
+        }
+        let _ = writeln!(o, "      case {label}:\n      {{");
+        let _ = writeln!(o, "         int beforeBeg, beforeCount, afterBeg, afterCount, progress;");
+        let _ = writeln!(o, "         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;");
+        let _ = writeln!(o, "         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;");
+        let _ = writeln!(o, "         if( limit > nbBars ) limit = nbBars;");
+        let _ = writeln!(o, "         retCode = {cp}_OutRange( ({cp}_Stream *)stream->sub, &beforeBeg, &beforeCount );");
+        let _ = writeln!(o, "         if( retCode != TA_SUCCESS ) return retCode;");
+        let _ = writeln!(o, "         retCode = {cp}_UpdateMany( ({cp}_Stream *)stream->sub, {} );", args.join(", "));
+        let _ = writeln!(o, "         {{");
+        let _ = writeln!(o, "            TA_RetCode rangeRc = {cp}_OutRange( ({cp}_Stream *)stream->sub, &afterBeg, &afterCount );");
+        let _ = writeln!(o, "            if( rangeRc != TA_SUCCESS ) return rangeRc;");
+        let _ = writeln!(o, "         }}");
+        let _ = writeln!(o, "         progress = afterCount - beforeCount;");
+        let _ = writeln!(o, "         if( progress > 0 )\n         {{");
+        for output in outputs {
+            let _ = writeln!(o, "            stream->cur_{output} = {output}[progress - 1];");
+        }
+        let _ = writeln!(o, "            stream->outRangeCount += progress;\n         }}");
+        let _ = writeln!(o, "         if( retCode != TA_SUCCESS ) return retCode;");
+        let _ = writeln!(o, "         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;");
+        let _ = writeln!(o, "      }}");
+    }
+    let _ = writeln!(o, "      default: break;\n      }}\n   }}");
 }
 
 /// Every strided `_OpenImpl` not already behind FMA frames keeps only its
@@ -1391,7 +1600,13 @@ fn mark_fma_multiversion(o: &mut String, func: &FuncDef) {
         }
     }
     if step_fuses {
+        if let Some(line) = fuses_at(o, &format!("static TA_RetCode TA_{n}_BulkCombineImpl(")) {
+            o.replace_range(line..line + "static ".len(), "static TA_FMA_STEP_INLINE ");
+        }
         if let Some(line) = def_line(o, &update_signature(func)) {
+            o.insert_str(line, "TA_FMA_MULTIVERSION\n");
+        }
+        if let Some(line) = def_line(o, &update_many_signature(func)) {
             o.insert_str(line, "TA_FMA_MULTIVERSION\n");
         }
     }
@@ -1623,6 +1838,7 @@ fn emit_composed_frame_body(
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
     frame: StepFrame,
+    bulk: bool,
 ) {
     for (name, ty) in &cp.map_temps {
         let _ = writeln!(decls, "   {};", c_decl(ty, name));
@@ -1702,6 +1918,12 @@ fn emit_composed_frame_body(
         match step {
             streaming::UpdateStep::Sub { sub_idx } => {
                 let sub = &cp.subs[*sub_idx];
+                if bulk {
+                    for dst in &sub.dsts {
+                        let _ = writeln!(o, "   cur_{dst} = bulk_{dst};");
+                    }
+                    continue;
+                }
                 let cpfx = callee_prefix(&sub.callee);
                 let (loads, mut args) = streaming::lower_sub_sources(cp, *sub_idx, &lag_names);
                 render_all(o, &loads);
@@ -1816,7 +2038,7 @@ fn emit_composed(
         let (mut decls, mut body) = (String::new(), String::new());
         emit_composed_frame_body(
             &mut decls, &mut body, func, cp, &outputs, enums, registry, helpers, counter,
-            StepFrame::Commit,
+            StepFrame::Commit, false,
         );
         o.push_str(&decls);
         if !decls.is_empty() {
@@ -1841,7 +2063,7 @@ fn emit_composed(
         let (mut decls, mut body) = (String::new(), String::new());
         emit_composed_frame_body(
             &mut decls, &mut body, func, cp, &outputs, enums, registry, helpers, counter,
-            StepFrame::Peek,
+            StepFrame::Peek, false,
         );
         emit_peek(o, func, &decls, &body, true);
     }

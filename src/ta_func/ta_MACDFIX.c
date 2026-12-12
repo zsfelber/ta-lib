@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -897,9 +898,9 @@ TA_LIB_API TA_RetCode TA_MACDFIX_Close( TA_MACDFIX_Stream *stream )
 }
 
 
+TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_MACDFIX_UpdateMany( TA_MACDFIX_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -910,8 +911,11 @@ TA_LIB_API TA_RetCode TA_MACDFIX_UpdateMany( TA_MACDFIX_Stream *stream, const do
    if( nbBars > 0 && !outMACDHist ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_MACDFIX_Update( stream, inReal[i], &outMACD[i], &outMACDSignal[i], &outMACDHist[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
+      TA_MACDFIX_StepImpl( stream, inReal[i], &outMACD[i], &outMACDSignal[i], &outMACDHist[i] );
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

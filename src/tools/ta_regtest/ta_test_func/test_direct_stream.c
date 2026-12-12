@@ -29,6 +29,7 @@
  */
 
 #include <math.h>
+#include <float.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -63,6 +64,218 @@ typedef struct
 } DirectStreamCtx;
 
 static DirectStreamCtx g_das;
+
+static ErrorNumber das_ma_update_many_failure( void )
+{
+   const double bars[] = { 1.25, 1.50, NAN, 2.0 };
+   const TA_MAType modes[] = { TA_MAType_SMA, TA_MAType_EMA };
+   double many[4], single[4], valueMany, valueSingle;
+   int b, mode, begMany, countMany, begSingle, countSingle;
+   TA_MA_Stream *manyStream = NULL, *singleStream = NULL;
+
+   for( mode = 0; mode < 2; mode++ )
+   {
+      if( TA_MA_Open( &manyStream, g_das.close, 80, 5, modes[mode], &valueMany ) != TA_SUCCESS ||
+          TA_MA_Open( &singleStream, g_das.close, 80, 5, modes[mode], &valueSingle ) != TA_SUCCESS )
+      {
+         TA_MA_Close( manyStream );
+         TA_MA_Close( singleStream );
+         return TA_DIRECT_API_CALL_FAILED;
+      }
+      for( b = 0; b < 4; b++ )
+         many[b] = single[b] = -999.0;
+      if( TA_MA_UpdateMany( manyStream, bars, 4, many ) != TA_BAD_PARAM )
+         goto mismatch;
+      for( b = 0; b < 3; b++ )
+         if( TA_MA_Update( singleStream, bars[b], &single[b] ) !=
+             (b == 2 ? TA_BAD_PARAM : TA_SUCCESS) )
+            goto mismatch;
+      if( memcmp( many, single, sizeof(many) ) != 0 ||
+          TA_MA_OutRange( manyStream, &begMany, &countMany ) != TA_SUCCESS ||
+          TA_MA_OutRange( singleStream, &begSingle, &countSingle ) != TA_SUCCESS ||
+          begMany != begSingle || countMany != countSingle ||
+          TA_MA_Value( manyStream, &valueMany ) != TA_SUCCESS ||
+          TA_MA_Value( singleStream, &valueSingle ) != TA_SUCCESS ||
+          memcmp( &valueMany, &valueSingle, sizeof(valueMany) ) != 0 )
+         goto mismatch;
+      if( TA_MA_Update( manyStream, bars[3], &valueMany ) != TA_SUCCESS ||
+          TA_MA_Update( singleStream, bars[3], &valueSingle ) != TA_SUCCESS ||
+          memcmp( &valueMany, &valueSingle, sizeof(valueMany) ) != 0 )
+         goto mismatch;
+      TA_MA_Close( manyStream );
+      TA_MA_Close( singleStream );
+      manyStream = singleStream = NULL;
+   }
+   return TA_TEST_PASS;
+
+mismatch:
+   printf( "Fail: MA UpdateMany partial progress differs from Update (mode %d)\n", mode );
+   TA_MA_Close( manyStream );
+   TA_MA_Close( singleStream );
+   return TA_DIRECT_API_MISMATCH;
+}
+
+static ErrorNumber das_update_many_failure( void )
+{
+   const double bars[] = { 1.25, 1.50, NAN, 2.0 };
+   double many[3][4], single[3][4], valueMany[3], valueSingle[3];
+   int b, c, mode, begMany, countMany, begSingle, countSingle;
+   TA_BBANDS_Stream *manyStream = NULL, *singleStream = NULL;
+   const TA_MAType modes[] = { TA_MAType_SMA, TA_MAType_EMA };
+
+   for( mode = 0; mode < 2; mode++ )
+   {
+      if( TA_BBANDS_Open( &manyStream, g_das.close, 80, 5, 2.0, 1.5,
+                          modes[mode], &valueMany[0], &valueMany[1], &valueMany[2] ) != TA_SUCCESS ||
+          TA_BBANDS_Open( &singleStream, g_das.close, 80, 5, 2.0, 1.5,
+                          modes[mode], &valueSingle[0], &valueSingle[1], &valueSingle[2] ) != TA_SUCCESS )
+      {
+         TA_BBANDS_Close( manyStream );
+         TA_BBANDS_Close( singleStream );
+         return TA_DIRECT_API_CALL_FAILED;
+      }
+      for( c = 0; c < 3; c++ )
+         for( b = 0; b < 4; b++ )
+            many[c][b] = single[c][b] = -999.0;
+      if( TA_BBANDS_UpdateMany( manyStream, bars, 4, many[0], many[1], many[2] ) != TA_BAD_PARAM )
+         goto mismatch;
+      for( b = 0; b < 3; b++ )
+      {
+         TA_RetCode rc = TA_BBANDS_Update( singleStream, bars[b],
+                                          &single[0][b], &single[1][b], &single[2][b] );
+         if( rc != (b == 2 ? TA_BAD_PARAM : TA_SUCCESS) )
+            goto mismatch;
+      }
+      if( memcmp( many, single, sizeof(many) ) != 0 ||
+          TA_BBANDS_OutRange( manyStream, &begMany, &countMany ) != TA_SUCCESS ||
+          TA_BBANDS_OutRange( singleStream, &begSingle, &countSingle ) != TA_SUCCESS ||
+          begMany != begSingle || countMany != countSingle ||
+          TA_BBANDS_Value( manyStream, &valueMany[0], &valueMany[1], &valueMany[2] ) != TA_SUCCESS ||
+          TA_BBANDS_Value( singleStream, &valueSingle[0], &valueSingle[1], &valueSingle[2] ) != TA_SUCCESS ||
+          memcmp( valueMany, valueSingle, sizeof(valueMany) ) != 0 )
+         goto mismatch;
+      if( TA_BBANDS_Update( manyStream, bars[3], &valueMany[0], &valueMany[1], &valueMany[2] ) != TA_SUCCESS ||
+          TA_BBANDS_Update( singleStream, bars[3], &valueSingle[0], &valueSingle[1], &valueSingle[2] ) != TA_SUCCESS ||
+          memcmp( valueMany, valueSingle, sizeof(valueMany) ) != 0 )
+         goto mismatch;
+      TA_BBANDS_Close( manyStream );
+      TA_BBANDS_Close( singleStream );
+      manyStream = singleStream = NULL;
+   }
+   return TA_TEST_PASS;
+
+mismatch:
+   printf( "Fail: BBANDS UpdateMany partial progress differs from Update (MA mode %d)\n", mode );
+   TA_BBANDS_Close( manyStream );
+   TA_BBANDS_Close( singleStream );
+   return TA_DIRECT_API_MISMATCH;
+}
+
+static ErrorNumber das_bbands_bulk_parity( void )
+{
+   enum { N = 64 };
+   const TA_MAType modes[] = { TA_MAType_SMA, TA_MAType_EMA, TA_MAType_DEMA, TA_MAType_T3 };
+   double input[2][N + 1], output[2][3][N], value[2][3];
+   int mode, scenario, side, i, c, beg[2], count[2];
+   TA_BBANDS_Stream *stream[2] = { NULL, NULL };
+   TA_RetCode rc[2], recovery[2];
+
+   for( mode = 0; mode < 4; mode++ )
+      for( scenario = 0; scenario < 5; scenario++ )
+      {
+         for( side = 0; side < 2; side++ )
+         {
+            memcpy( input[side], &g_das.close[80], N * sizeof(double) );
+            input[side][N] = -999.0;
+            if( scenario == 1 ) input[side][25] = NAN;
+            if( scenario == 2 )
+            {
+               input[side][25] = DBL_MAX;
+               input[side][26] = -DBL_MAX;
+            }
+            for( c = 0; c < 3; c++ )
+               for( i = 0; i < N; i++ ) output[side][c][i] = -999.0;
+            if( TA_BBANDS_Open( &stream[side], g_das.close, 80, 5, 2.0, 1.5,
+                                modes[mode], &value[side][0], &value[side][1],
+                                &value[side][2] ) != TA_SUCCESS )
+               goto mismatch;
+         }
+         rc[0] = TA_BBANDS_UpdateMany( stream[0], input[0], N,
+                                       scenario >= 3 ? input[0] + scenario - 3 : output[0][0],
+                                       output[0][1], output[0][2] );
+         rc[1] = TA_SUCCESS;
+         for( i = 0; i < N && rc[1] == TA_SUCCESS; i++ )
+            rc[1] = TA_BBANDS_Update( stream[1], input[1][i],
+                                      scenario >= 3 ? &input[1][i + scenario - 3] : &output[1][0][i],
+                                      &output[1][1][i], &output[1][2][i] );
+         if( rc[0] != rc[1] ||
+             memcmp( input[0], input[1], sizeof(input[0]) ) != 0 ||
+             memcmp( output[0], output[1], sizeof(output[0]) ) != 0 )
+         {
+            printf( "Bulk rc %d, scalar rc %d, input cmp %d, output cmp %d\n",
+                    rc[0], rc[1], memcmp( input[0], input[1], sizeof(input[0]) ),
+                    memcmp( output[0], output[1], sizeof(output[0]) ) );
+            goto mismatch;
+         }
+         for( side = 0; side < 2; side++ )
+         {
+            if( TA_BBANDS_OutRange( stream[side], &beg[side], &count[side] ) != TA_SUCCESS ||
+                TA_BBANDS_Value( stream[side], &value[side][0], &value[side][1], &value[side][2] ) != TA_SUCCESS )
+               goto mismatch;
+         }
+         if( beg[0] != beg[1] || count[0] != count[1] ||
+             memcmp( value[0], value[1], sizeof(value[0]) ) != 0 )
+            goto mismatch;
+         for( side = 0; side < 2; side++ )
+            recovery[side] = TA_BBANDS_Update( stream[side], 1.0, &value[side][0],
+                                               &value[side][1], &value[side][2] );
+         if( recovery[0] != recovery[1] ||
+             memcmp( value[0], value[1], sizeof(value[0]) ) != 0 )
+            goto mismatch;
+         for( side = 0; side < 2; side++ )
+         {
+            TA_BBANDS_Close( stream[side] );
+            stream[side] = NULL;
+         }
+      }
+   return TA_TEST_PASS;
+
+mismatch:
+   printf( "Fail: BBANDS bulk parity (MA mode %d, scenario %d)\n", mode, scenario );
+   TA_BBANDS_Close( stream[0] );
+   TA_BBANDS_Close( stream[1] );
+   return TA_DIRECT_API_MISMATCH;
+}
+
+static ErrorNumber das_apo_bulk_parity( void )
+{
+   enum { N = 64 };
+   TA_APO_Stream *bulk = NULL, *single = NULL;
+   double many[N], one[N], v0, v1;
+   int i;
+   if( TA_APO_Open( &bulk, g_das.close, 80, 5, 12, TA_MAType_EMA, &v0 ) != TA_SUCCESS ||
+       TA_APO_Open( &single, g_das.close, 80, 5, 12, TA_MAType_EMA, &v1 ) != TA_SUCCESS )
+      goto mismatch;
+   if( TA_APO_UpdateMany( bulk, &g_das.close[80], N, many ) != TA_SUCCESS )
+      goto mismatch;
+   for( i = 0; i < N; i++ )
+      if( TA_APO_Update( single, g_das.close[80 + i], &one[i] ) != TA_SUCCESS )
+         goto mismatch;
+   if( memcmp( many, one, sizeof(many) ) != 0 ||
+       TA_APO_Value( bulk, &v0 ) != TA_SUCCESS ||
+       TA_APO_Value( single, &v1 ) != TA_SUCCESS ||
+       memcmp( &v0, &v1, sizeof(v0) ) != 0 )
+      goto mismatch;
+   TA_APO_Close( bulk );
+   TA_APO_Close( single );
+   return TA_TEST_PASS;
+
+mismatch:
+   printf( "Fail: APO bulk parity\n" );
+   TA_APO_Close( bulk );
+   TA_APO_Close( single );
+   return TA_DIRECT_API_MISMATCH;
+}
 
 static const TA_StreamEntry *das_find_stream( const char *name )
 {
@@ -458,6 +671,19 @@ ErrorNumber test_func_direct_stream( TA_History *history )
    (void)history;
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
    das_fill_inputs();
+
+   rc = das_ma_update_many_failure();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_update_many_failure();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_bbands_bulk_parity();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_apo_bulk_parity();
+   if( rc != TA_TEST_PASS )
+      return rc;
 
    for( i = 0; i < TA_VARIANT_TABLE_SIZE; i++ )
    {

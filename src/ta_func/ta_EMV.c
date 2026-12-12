@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -698,7 +699,6 @@ TA_LIB_API TA_RetCode TA_EMV_Close( TA_EMV_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_EMV_UpdateMany( TA_EMV_Stream *stream, const double inHigh[], const double inLow[], const double inVolume[], int nbBars, double outReal[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -709,8 +709,13 @@ TA_LIB_API TA_RetCode TA_EMV_UpdateMany( TA_EMV_Stream *stream, const double inH
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_EMV_Update( stream, inHigh[i], inLow[i], inVolume[i], &outReal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
+      TA_EMV_StepImpl( stream, inHigh[i], inLow[i], inVolume[i], &outReal[i] );
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }

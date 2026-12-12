@@ -36,6 +36,7 @@
 */
 
 #include <string.h>
+#include <stdint.h>
 #include <math.h>
 #include "ta_func.h"
 #include "ta_utility.h"
@@ -1385,9 +1386,9 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Close( TA_WAVETREND_Stream *stream )
 }
 
 
+TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_WAVETREND_UpdateMany( TA_WAVETREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outWT1[], double outWT2[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -1399,8 +1400,13 @@ TA_LIB_API TA_RetCode TA_WAVETREND_UpdateMany( TA_WAVETREND_Stream *stream, cons
    if( nbBars > 0 && !outWT2 ) return TA_BAD_PARAM;
    for( i = 0; i < nbBars; i++ )
    {
-      retCode = TA_WAVETREND_Update( stream, inHigh[i], inLow[i], inClose[i], &outWT1[i], &outWT2[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
+      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
+         return TA_OUT_OF_RANGE_END_INDEX;
+      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
+      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
+      TA_WAVETREND_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outWT1[i], &outWT2[i] );
+      stream->outRangeCount++;
    }
    return TA_SUCCESS;
 }
