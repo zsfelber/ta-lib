@@ -49,7 +49,7 @@
 #define DEFAULT_ITERS  500
 #define BENCH_PASSES   9
 #define MAX_POINTS     200000
-#define NB_APIS        6
+#define NB_APIS        7
 #define NB_SAMPLES     BENCH_PASSES
 #define MAX_OUTPUTS    3
 
@@ -58,6 +58,7 @@ enum {
    API_ABSTRACT_BATCH,
    API_FULL_OPEN_FILL,
    API_UPDATE_MANY_1,
+   API_UPDATE_MANY_10,
    API_UPDATE_MANY_100,
    API_UPDATE_MANY_1000
 };
@@ -102,7 +103,8 @@ static TA_Real *g_periods;
 static BenchState *g_active;
 static int g_noisy;
 static int g_updateChunkBars = 1;
-static const int g_updateChunkSizes[3] = { 1, 100, 1000 };
+static const int g_updateChunkSizes_length = 4;
+static const int g_updateChunkSizes[4] = { 1, 10, 100, 1000 };
 
 static long long nanotime(void)
 {
@@ -520,7 +522,7 @@ static int check_case( const BenchCase *test, BenchState *state )
          return 0;
       }
 
-   for( int chunkIndex = 0; chunkIndex < 3; chunkIndex++ )
+   for( int chunkIndex = 0; chunkIndex < g_updateChunkSizes_length; chunkIndex++ )
    {
       g_updateChunkBars = g_updateChunkSizes[chunkIndex];
       rc = test->prefixAndUpdates();
@@ -556,6 +558,7 @@ static int call_api( const BenchCase *test, int api )
       rc = test->fullOpenFill();
       break;
    case API_UPDATE_MANY_1:
+   case API_UPDATE_MANY_10:
    case API_UPDATE_MANY_100:
    case API_UPDATE_MANY_1000:
       g_updateChunkBars = g_updateChunkSizes[api - API_UPDATE_MANY_1];
@@ -594,7 +597,7 @@ static int benchmark_case( const BenchCase *test, BenchState *state )
 {
    static const char *const labels[NB_APIS] = {
       "direct batch", "abstract batch", "full OpenAndFill",
-      "prefix + UpdateMany(1)", "prefix + UpdateMany(100)",
+      "prefix + UpdateMany(1)", "prefix + UpdateMany(10)", "prefix + UpdateMany(100)",
       "prefix + UpdateMany(1000)"
    };
    double samples[NB_APIS][NB_SAMPLES];
