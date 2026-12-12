@@ -643,6 +643,7 @@ fn emit_handle_class(o: &mut String, em: &Em, fields: &[Field], members: &Member
         out_range_ceiling_guard(em.func, "    ", "advance")
     );
     emit_update_method(o, em);
+    emit_update_many_method(o, em);
     emit_peek_method(o, em, frame);
     emit_value_method(o, em);
     let _ = write!(o, "\n{}", ts_doc::stream_method_docs(em.func, StreamMethod::Clone));
@@ -782,6 +783,63 @@ fn emit_update_method(o: &mut String, em: &Em) {
     } else {
         let _ = writeln!(o, "    return this.cur_{};", func.outputs[0].name);
     }
+    let _ = writeln!(o, "  }}");
+}
+
+fn emit_update_many_method(o: &mut String, em: &Em) {
+    let func = em.func;
+    let inputs = streaming::input_array_names(func);
+    let mut params: Vec<String> = inputs.iter().map(|name| format!("{name}: Float64Array")).collect();
+    params.extend(
+        func.outputs.iter().map(|out| {
+            format!("{}: {}", out.name, arr_ty(out_ctype(func, &out.name)))
+        }),
+    );
+    let _ = writeln!(
+        o,
+        "\n  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;\n\
+         \x20  * output arrays must be at least that long. If an update fails, earlier bars\n\
+         \x20  * remain committed; inspect {{@link outRange}} to see how far the stream advanced.\n\
+         \x20  */\n\
+         \x20 updateMany({}): void {{",
+        params.join(", ")
+    );
+    let first = &inputs[0];
+    let _ = writeln!(o, "    const nbBars = {first}.length;");
+    for input in inputs.iter().skip(1) {
+        let _ = writeln!(
+            o,
+            "    if ({input}.length !== nbBars) throw streamFailure('{} updateMany', RetCode.BAD_PARAM);",
+            func.name
+        );
+    }
+    for output in &func.outputs {
+        let _ = writeln!(
+            o,
+            "    if ({}.length < nbBars) throw streamFailure('{} updateMany', RetCode.BAD_PARAM);",
+            output.name, func.name
+        );
+    }
+    if has_out_class(func) {
+        let _ = writeln!(o, "    const out = new {}();", em.out_class());
+    }
+    let _ = writeln!(o, "    for (let i = 0; i < nbBars; i++) {{");
+    let bar_args = inputs.iter().map(|name| format!("{name}[i]")).collect::<Vec<_>>().join(", ");
+    if has_out_class(func) {
+        let _ = writeln!(o, "      this.update({bar_args}, out);");
+        for output in &func.outputs {
+            let _ = writeln!(
+                o,
+                "      {}[i] = out.{};",
+                output.name,
+                ts::output_key(&output.name)
+            );
+        }
+    } else {
+        let output = &func.outputs[0];
+        let _ = writeln!(o, "      {}[i] = this.update({bar_args});", output.name);
+    }
+    let _ = writeln!(o, "    }}");
     let _ = writeln!(o, "  }}");
 }
 

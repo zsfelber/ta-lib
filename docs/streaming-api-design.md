@@ -21,9 +21,15 @@ https://ta-lib.org/spec/errors/; the gates are `src/tools/ta_regtest/CLAUDE.md`.
    why it carries its own code. The history may be freed afterwards.
 2. **`update(handle, bar) → value`** — once per CLOSED bar. Always produces the
    new value; the handle is sized at open.
-3. **`peek(handle, bar) → value`** — a provisional bar, evaluated without
+3. **`update_many(handle, bars[], outputs[])`** — process consecutive bars in
+   one API call, writing each output into caller-owned arrays. All input arrays
+   must have equal lengths and each output array must be at least that long.
+   The method applies the same transition as `update` in order. If a bar is
+   rejected, earlier bars in the chunk stay committed; `OutRange` identifies
+   how far the handle advanced.
+4. **`peek(handle, bar) → value`** — a provisional bar, evaluated without
    committing. Call it as often as the forming bar is revised.
-4. **`close(handle)`** — explicit in C, nothing in the managed backends.
+5. **`close(handle)`** — explicit in C, nothing in the managed backends.
 
 Parameters and history are fixed at open; changing a parameter means a new
 stream. The handle is opaque and tied to the library version that created it —
@@ -187,6 +193,9 @@ TA_LIB_API TA_RetCode TA_SMA_OpenAndFill( TA_SMA_Stream **stream, const double i
                                           int *outBegIdx, int *outNBElement,
                                           double outReal[] );
 TA_LIB_API TA_RetCode TA_SMA_Update( TA_SMA_Stream *stream, double inReal, double *outReal );
+TA_LIB_API TA_RetCode TA_SMA_UpdateMany( TA_SMA_Stream *stream,
+                                         const double inReal[], int nbBars,
+                                         double outReal[] );
 TA_LIB_API TA_RetCode TA_SMA_Peek( const TA_SMA_Stream *stream, double inReal, double *outReal );
 TA_LIB_API TA_RetCode TA_SMA_Value( const TA_SMA_Stream *stream, double *outReal );
 TA_LIB_API TA_RetCode TA_SMA_OutRange( const TA_SMA_Stream *stream, int *outBegIdx,
@@ -205,6 +214,7 @@ let core = Core::builder().build()?;               // immutable settings
 let (mut s, _last) = core.sma_open(&history, 14)?; // &self on Core; the handle
                                                    // borrows nothing from it
 let v = s.update(x)?;                              // &mut self
+s.update_many(&new_bars, &mut outputs)?;           // one call for the whole slice
 let provisional = s.peek(forming)?;                // &self, commits nothing
 let r = s.out_range();
 ```

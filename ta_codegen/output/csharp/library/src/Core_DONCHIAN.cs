@@ -676,6 +676,36 @@ public partial class Core
          return new DonchianValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inHigh">Consecutive values for that input series.</param>
+      /// <param name="inLow">Consecutive values for that input series.</param>
+      /// <param name="outRealUpperBand">Receives that output for each accepted bar.</param>
+      /// <param name="outRealMiddleBand">Receives that output for each accepted bar.</param>
+      /// <param name="outRealLowerBand">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inHigh, double[] inLow, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand )
+      {
+         if( inHigh is null ) throw new ArgumentNullException( nameof(inHigh) );
+         if( inLow is null ) throw new ArgumentNullException( nameof(inLow) );
+         int nbBars = inHigh.Length;
+         if( inLow.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( outRealUpperBand is null || outRealUpperBand.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outRealUpperBand) );
+         if( outRealMiddleBand is null || outRealMiddleBand.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outRealMiddleBand) );
+         if( outRealLowerBand is null || outRealLowerBand.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outRealLowerBand) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inHigh[i], inLow[i] );
+            outRealUpperBand[i] = value.RealUpperBand;
+            outRealMiddleBand[i] = value.RealMiddleBand;
+            outRealLowerBand[i] = value.RealLowerBand;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

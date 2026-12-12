@@ -962,6 +962,25 @@ TA_LIB_API TA_RetCode TA_MINMAX_Close( TA_MINMAX_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_MINMAX_UpdateMany( TA_MINMAX_Stream *stream, const double inReal[], int nbBars, double outMin[], double outMax[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMin ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMax ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_MINMAX_Update( stream, inReal[i], &outMin[i], &outMax[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_MINMAX_Value( const TA_MINMAX_Stream *stream, double *outMin, double *outMax )
 {
    if( !stream || !outMin || !outMax ) return TA_BAD_PARAM;

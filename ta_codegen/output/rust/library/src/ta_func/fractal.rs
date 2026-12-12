@@ -714,6 +714,23 @@ impl FractalStream {
         Ok((outSwingHigh, outSwingLow))
     }
 
+    /// Commit consecutive bars from slices, writing each output into its caller-owned slice.
+    /// Every input slice must have the same length and every output slice must be at
+    /// least that long. If an update fails, earlier bars remain committed; inspect
+    /// [`Self::out_range`] to see how far the stream advanced.
+    pub fn update_many(&mut self, inHigh: &[f64], inLow: &[f64], outSwingHigh: &mut [i32], outSwingLow: &mut [i32]) -> Result<(), RetCode> {
+        let nb_bars = inHigh.len();
+        if inLow.len() != nb_bars { return Err(RetCode::BadParam); }
+        if outSwingHigh.len() < nb_bars { return Err(RetCode::BadParam); }
+        if outSwingLow.len() < nb_bars { return Err(RetCode::BadParam); }
+        for i in 0..nb_bars {
+            let (value_outSwingHigh, value_outSwingLow) = self.update(inHigh[i], inLow[i])?;
+            outSwingHigh[i] = value_outSwingHigh;
+            outSwingLow[i] = value_outSwingLow;
+        }
+        Ok(())
+    }
+
     /// Evaluate a forming bar without committing — bit-identical to what the
     /// next `update` with the same bar would return: the same transition,
     /// rewritten so every store it would make lives in a local instead. It

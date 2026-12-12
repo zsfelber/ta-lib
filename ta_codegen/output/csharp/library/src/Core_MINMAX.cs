@@ -693,6 +693,30 @@ public partial class Core
          return new MinmaxValue(cur_outMin, cur_outMax);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inReal">Consecutive values for that input series.</param>
+      /// <param name="outMin">Receives that output for each accepted bar.</param>
+      /// <param name="outMax">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inReal, double[] outMin, double[] outMax )
+      {
+         if( inReal is null ) throw new ArgumentNullException( nameof(inReal) );
+         int nbBars = inReal.Length;
+         if( outMin is null || outMin.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outMin) );
+         if( outMax is null || outMax.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outMax) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inReal[i] );
+            outMin[i] = value.Min;
+            outMax[i] = value.Max;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

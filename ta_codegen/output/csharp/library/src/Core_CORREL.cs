@@ -871,6 +871,29 @@ public partial class Core
          return cur_outReal;
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inReal0">Consecutive values for that input series.</param>
+      /// <param name="inReal1">Consecutive values for that input series.</param>
+      /// <param name="outReal">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inReal0, double[] inReal1, double[] outReal )
+      {
+         if( inReal0 is null ) throw new ArgumentNullException( nameof(inReal0) );
+         if( inReal1 is null ) throw new ArgumentNullException( nameof(inReal1) );
+         int nbBars = inReal0.Length;
+         if( inReal1.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( outReal is null || outReal.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outReal) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            outReal[i] = Update( inReal0[i], inReal1[i] );
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

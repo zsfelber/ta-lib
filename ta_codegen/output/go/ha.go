@@ -323,6 +323,28 @@ func (sp *HAStream) Update(inOpen, inHigh, inLow, inClose float64) (float64, flo
 	sp.cur_outHAClose = sp.haClose
 	return sp.cur_outHAOpen, sp.cur_outHAHigh, sp.cur_outHALow, sp.cur_outHAClose, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *HAStream) UpdateMany(inOpen []float64, inHigh []float64, inLow []float64, inClose []float64, outHAOpen []float64, outHAHigh []float64, outHALow []float64, outHAClose []float64) error {
+	nbBars := len(inOpen)
+	if len(inHigh) != nbBars { return BadParam }
+	if len(inLow) != nbBars { return BadParam }
+	if len(inClose) != nbBars { return BadParam }
+	if len(outHAOpen) < nbBars { return BadParam }
+	if len(outHAHigh) < nbBars { return BadParam }
+	if len(outHALow) < nbBars { return BadParam }
+	if len(outHAClose) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, value2, value3, err := sp.Update(inOpen[i], inHigh[i], inLow[i], inClose[i])
+	    if err != nil { return err }
+	    outHAOpen[i] = value0
+	    outHAHigh[i] = value1
+	    outHALow[i] = value2
+	    outHAClose[i] = value3
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inOpen, inHigh, inLow and
 // inClose), changing nothing. It returns [BadParam] for a bar value that is not

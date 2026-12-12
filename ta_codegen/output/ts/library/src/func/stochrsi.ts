@@ -578,6 +578,22 @@ export class StochrsiStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outFastK: Float64Array, outFastD: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outFastK.length < nbBars) throw streamFailure('STOCHRSI updateMany', RetCode.BAD_PARAM);
+    if (outFastD.length < nbBars) throw streamFailure('STOCHRSI updateMany', RetCode.BAD_PARAM);
+    const out = new StochrsiOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outFastK[i] = out.outFastK;
+      outFastD[i] = out.outFastD;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

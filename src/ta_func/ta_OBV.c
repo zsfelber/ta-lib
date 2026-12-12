@@ -327,6 +327,25 @@ TA_LIB_API TA_RetCode TA_OBV_Close( TA_OBV_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_OBV_UpdateMany( TA_OBV_Stream *stream, const double inReal[], const double inVolume[], int nbBars, double outReal[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_OBV_Update( stream, inReal[i], inVolume[i], &outReal[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_OBV_Value( const TA_OBV_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;

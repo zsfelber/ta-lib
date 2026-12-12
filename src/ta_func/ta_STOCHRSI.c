@@ -646,6 +646,25 @@ TA_LIB_API TA_RetCode TA_STOCHRSI_Close( TA_STOCHRSI_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_STOCHRSI_UpdateMany( TA_STOCHRSI_Stream *stream, const double inReal[], int nbBars, double outFastK[], double outFastD[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outFastK ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outFastD ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_STOCHRSI_Update( stream, inReal[i], &outFastK[i], &outFastD[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_STOCHRSI_Value( const TA_STOCHRSI_Stream *stream, double *outFastK, double *outFastD )
 {
    if( !stream || !outFastK || !outFastD ) return TA_BAD_PARAM;

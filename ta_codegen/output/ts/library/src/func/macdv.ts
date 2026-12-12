@@ -1178,6 +1178,26 @@ export class MacdvStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outMACDV: Float64Array, outMACDVSignal: Float64Array, outMACDVHist: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('MACDV updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('MACDV updateMany', RetCode.BAD_PARAM);
+    if (outMACDV.length < nbBars) throw streamFailure('MACDV updateMany', RetCode.BAD_PARAM);
+    if (outMACDVSignal.length < nbBars) throw streamFailure('MACDV updateMany', RetCode.BAD_PARAM);
+    if (outMACDVHist.length < nbBars) throw streamFailure('MACDV updateMany', RetCode.BAD_PARAM);
+    const out = new MacdvOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outMACDV[i] = out.outMacdv;
+      outMACDVSignal[i] = out.outMacdvSignal;
+      outMACDVHist[i] = out.outMacdvHist;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

@@ -719,6 +719,25 @@ TA_LIB_API TA_RetCode TA_CVI_Close( TA_CVI_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_CVI_UpdateMany( TA_CVI_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_CVI_Update( stream, inHigh[i], inLow[i], &outReal[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_CVI_Value( const TA_CVI_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;

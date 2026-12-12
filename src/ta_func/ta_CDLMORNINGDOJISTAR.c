@@ -1003,6 +1003,27 @@ TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_Close( TA_CDLMORNINGDOJISTAR_Stream 
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_UpdateMany( TA_CDLMORNINGDOJISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inOpen ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_CDLMORNINGDOJISTAR_Update( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_Value( const TA_CDLMORNINGDOJISTAR_Stream *stream, int *outInteger )
 {
    if( !stream || !outInteger ) return TA_BAD_PARAM;

@@ -137,6 +137,15 @@ TA_LIB_API TA_RetCode TA_AC_Open( TA_AC_Stream **stream, const double inHigh[], 
 
 TA_LIB_API TA_RetCode TA_AC_Update( TA_AC_Stream *stream, double inHigh, double inLow, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_AC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_AC_UpdateMany( TA_AC_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_AC_Peek( const TA_AC_Stream *stream, double inHigh, double inLow, double *outReal );
 
 TA_LIB_API TA_RetCode TA_AC_Close( TA_AC_Stream *stream );
@@ -232,6 +241,15 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_Open( TA_ACCBANDS_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_ACCBANDS_Update( TA_ACCBANDS_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ACCBANDS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ACCBANDS_UpdateMany( TA_ACCBANDS_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+;
+
 TA_LIB_API TA_RetCode TA_ACCBANDS_Peek( const TA_ACCBANDS_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
 TA_LIB_API TA_RetCode TA_ACCBANDS_Close( TA_ACCBANDS_Stream *stream );
@@ -310,6 +328,15 @@ typedef struct TA_ACOS_Stream TA_ACOS_Stream;
 TA_LIB_API TA_RetCode TA_ACOS_Open( TA_ACOS_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ACOS_Update( TA_ACOS_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ACOS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ACOS_UpdateMany( TA_ACOS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ACOS_Peek( const TA_ACOS_Stream *stream, double inReal, double *outReal );
 
@@ -396,6 +423,15 @@ TA_LIB_API TA_RetCode TA_AD_Open( TA_AD_Stream **stream, const double inHigh[], 
 
 TA_LIB_API TA_RetCode TA_AD_Update( TA_AD_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_AD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_AD_UpdateMany( TA_AD_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_AD_Peek( const TA_AD_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_AD_Close( TA_AD_Stream *stream );
@@ -476,6 +512,15 @@ typedef struct TA_ADD_Stream TA_ADD_Stream;
 TA_LIB_API TA_RetCode TA_ADD_Open( TA_ADD_Stream **stream, const double inReal0[], const double inReal1[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ADD_Update( TA_ADD_Stream *stream, double inReal0, double inReal1, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ADD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ADD_UpdateMany( TA_ADD_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ADD_Peek( const TA_ADD_Stream *stream, double inReal0, double inReal1, double *outReal );
 
@@ -576,6 +621,15 @@ TA_LIB_API TA_RetCode TA_ADOSC_Open( TA_ADOSC_Stream **stream, const double inHi
 
 TA_LIB_API TA_RetCode TA_ADOSC_Update( TA_ADOSC_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ADOSC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ADOSC_UpdateMany( TA_ADOSC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ADOSC_Peek( const TA_ADOSC_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ADOSC_Close( TA_ADOSC_Stream *stream );
@@ -664,6 +718,15 @@ typedef struct TA_ADR_Stream TA_ADR_Stream;
 TA_LIB_API TA_RetCode TA_ADR_Open( TA_ADR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ADR_Update( TA_ADR_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ADR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ADR_UpdateMany( TA_ADR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ADR_Peek( const TA_ADR_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -756,6 +819,15 @@ TA_LIB_API TA_RetCode TA_ADX_Open( TA_ADX_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_ADX_Update( TA_ADX_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ADX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ADX_UpdateMany( TA_ADX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ADX_Peek( const TA_ADX_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ADX_Close( TA_ADX_Stream *stream );
@@ -846,6 +918,15 @@ typedef struct TA_ADXR_Stream TA_ADXR_Stream;
 TA_LIB_API TA_RetCode TA_ADXR_Open( TA_ADXR_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ADXR_Update( TA_ADXR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ADXR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ADXR_UpdateMany( TA_ADXR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ADXR_Peek( const TA_ADXR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -970,6 +1051,15 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_Open( TA_ALLIGATOR_Stream **stream, const dou
 
 TA_LIB_API TA_RetCode TA_ALLIGATOR_Update( TA_ALLIGATOR_Stream *stream, double inHigh, double inLow, double *outJaw, double *outTeeth, double *outLips );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ALLIGATOR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ALLIGATOR_UpdateMany( TA_ALLIGATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outJaw[], double outTeeth[], double outLips[] );
+;
+
 TA_LIB_API TA_RetCode TA_ALLIGATOR_Peek( const TA_ALLIGATOR_Stream *stream, double inHigh, double inLow, double *outJaw, double *outTeeth, double *outLips );
 
 TA_LIB_API TA_RetCode TA_ALLIGATOR_Close( TA_ALLIGATOR_Stream *stream );
@@ -1069,6 +1159,15 @@ TA_LIB_API TA_RetCode TA_ALMA_Open( TA_ALMA_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_ALMA_Update( TA_ALMA_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ALMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ALMA_UpdateMany( TA_ALMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ALMA_Peek( const TA_ALMA_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ALMA_Close( TA_ALMA_Stream *stream );
@@ -1163,6 +1262,15 @@ typedef struct TA_AO_Stream TA_AO_Stream;
 TA_LIB_API TA_RetCode TA_AO_Open( TA_AO_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInFastPeriod, int optInSlowPeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_AO_Update( TA_AO_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_AO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_AO_UpdateMany( TA_AO_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_AO_Peek( const TA_AO_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -1262,6 +1370,15 @@ TA_LIB_API TA_RetCode TA_APO_Open( TA_APO_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_APO_Update( TA_APO_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_APO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_APO_UpdateMany( TA_APO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_APO_Peek( const TA_APO_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_APO_Close( TA_APO_Stream *stream );
@@ -1353,6 +1470,15 @@ TA_LIB_API TA_RetCode TA_AROON_Open( TA_AROON_Stream **stream, const double inHi
 
 TA_LIB_API TA_RetCode TA_AROON_Update( TA_AROON_Stream *stream, double inHigh, double inLow, double *outAroonDown, double *outAroonUp );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_AROON_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_AROON_UpdateMany( TA_AROON_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outAroonDown[], double outAroonUp[] );
+;
+
 TA_LIB_API TA_RetCode TA_AROON_Peek( const TA_AROON_Stream *stream, double inHigh, double inLow, double *outAroonDown, double *outAroonUp );
 
 TA_LIB_API TA_RetCode TA_AROON_Close( TA_AROON_Stream *stream );
@@ -1441,6 +1567,15 @@ typedef struct TA_AROONOSC_Stream TA_AROONOSC_Stream;
 TA_LIB_API TA_RetCode TA_AROONOSC_Open( TA_AROONOSC_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_AROONOSC_Update( TA_AROONOSC_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_AROONOSC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_AROONOSC_UpdateMany( TA_AROONOSC_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_AROONOSC_Peek( const TA_AROONOSC_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -1535,6 +1670,15 @@ TA_LIB_API TA_RetCode TA_ASI_Open( TA_ASI_Stream **stream, const double inOpen[]
 
 TA_LIB_API TA_RetCode TA_ASI_Update( TA_ASI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ASI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ASI_UpdateMany( TA_ASI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ASI_Peek( const TA_ASI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ASI_Close( TA_ASI_Stream *stream );
@@ -1614,6 +1758,15 @@ TA_LIB_API TA_RetCode TA_ASIN_Open( TA_ASIN_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_ASIN_Update( TA_ASIN_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ASIN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ASIN_UpdateMany( TA_ASIN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ASIN_Peek( const TA_ASIN_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ASIN_Close( TA_ASIN_Stream *stream );
@@ -1692,6 +1845,15 @@ typedef struct TA_ATAN_Stream TA_ATAN_Stream;
 TA_LIB_API TA_RetCode TA_ATAN_Open( TA_ATAN_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ATAN_Update( TA_ATAN_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ATAN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ATAN_UpdateMany( TA_ATAN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ATAN_Peek( const TA_ATAN_Stream *stream, double inReal, double *outReal );
 
@@ -1784,6 +1946,15 @@ TA_LIB_API TA_RetCode TA_ATR_Open( TA_ATR_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_ATR_Update( TA_ATR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ATR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ATR_UpdateMany( TA_ATR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ATR_Peek( const TA_ATR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ATR_Close( TA_ATR_Stream *stream );
@@ -1871,6 +2042,15 @@ TA_LIB_API TA_RetCode TA_AVGDEV_Open( TA_AVGDEV_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_AVGDEV_Update( TA_AVGDEV_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_AVGDEV_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_AVGDEV_UpdateMany( TA_AVGDEV_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_AVGDEV_Peek( const TA_AVGDEV_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_AVGDEV_Close( TA_AVGDEV_Stream *stream );
@@ -1955,6 +2135,15 @@ typedef struct TA_AVGPRICE_Stream TA_AVGPRICE_Stream;
 TA_LIB_API TA_RetCode TA_AVGPRICE_Open( TA_AVGPRICE_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_AVGPRICE_Update( TA_AVGPRICE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_AVGPRICE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_AVGPRICE_UpdateMany( TA_AVGPRICE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_AVGPRICE_Peek( const TA_AVGPRICE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -2064,6 +2253,15 @@ TA_LIB_API TA_RetCode TA_BBANDS_Open( TA_BBANDS_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_BBANDS_Update( TA_BBANDS_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_BBANDS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_BBANDS_UpdateMany( TA_BBANDS_Stream *stream, const double inReal[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+;
+
 TA_LIB_API TA_RetCode TA_BBANDS_Peek( const TA_BBANDS_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
 TA_LIB_API TA_RetCode TA_BBANDS_Close( TA_BBANDS_Stream *stream );
@@ -2168,6 +2366,15 @@ TA_LIB_API TA_RetCode TA_BBW_Open( TA_BBW_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_BBW_Update( TA_BBW_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_BBW_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_BBW_UpdateMany( TA_BBW_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_BBW_Peek( const TA_BBW_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_BBW_Close( TA_BBW_Stream *stream );
@@ -2257,6 +2464,15 @@ TA_LIB_API TA_RetCode TA_BETA_Open( TA_BETA_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_BETA_Update( TA_BETA_Stream *stream, double inReal0, double inReal1, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_BETA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_BETA_UpdateMany( TA_BETA_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_BETA_Peek( const TA_BETA_Stream *stream, double inReal0, double inReal1, double *outReal );
 
 TA_LIB_API TA_RetCode TA_BETA_Close( TA_BETA_Stream *stream );
@@ -2341,6 +2557,15 @@ typedef struct TA_BOP_Stream TA_BOP_Stream;
 TA_LIB_API TA_RetCode TA_BOP_Open( TA_BOP_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_BOP_Update( TA_BOP_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_BOP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_BOP_UpdateMany( TA_BOP_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_BOP_Peek( const TA_BOP_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -2433,6 +2658,15 @@ TA_LIB_API TA_RetCode TA_CCI_Open( TA_CCI_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_CCI_Update( TA_CCI_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CCI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CCI_UpdateMany( TA_CCI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CCI_Close( TA_CCI_Stream *stream );
@@ -2517,6 +2751,15 @@ typedef struct TA_CDL2CROWS_Stream TA_CDL2CROWS_Stream;
 TA_LIB_API TA_RetCode TA_CDL2CROWS_Open( TA_CDL2CROWS_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDL2CROWS_Update( TA_CDL2CROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDL2CROWS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDL2CROWS_UpdateMany( TA_CDL2CROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDL2CROWS_Peek( const TA_CDL2CROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -2603,6 +2846,15 @@ TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_Open( TA_CDL3BLACKCROWS_Stream **stream,
 
 TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_Update( TA_CDL3BLACKCROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDL3BLACKCROWS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_UpdateMany( TA_CDL3BLACKCROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_Peek( const TA_CDL3BLACKCROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_Close( TA_CDL3BLACKCROWS_Stream *stream );
@@ -2687,6 +2939,15 @@ typedef struct TA_CDL3INSIDE_Stream TA_CDL3INSIDE_Stream;
 TA_LIB_API TA_RetCode TA_CDL3INSIDE_Open( TA_CDL3INSIDE_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDL3INSIDE_Update( TA_CDL3INSIDE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDL3INSIDE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDL3INSIDE_UpdateMany( TA_CDL3INSIDE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDL3INSIDE_Peek( const TA_CDL3INSIDE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -2773,6 +3034,15 @@ TA_LIB_API TA_RetCode TA_CDL3LINESTRIKE_Open( TA_CDL3LINESTRIKE_Stream **stream,
 
 TA_LIB_API TA_RetCode TA_CDL3LINESTRIKE_Update( TA_CDL3LINESTRIKE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDL3LINESTRIKE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDL3LINESTRIKE_UpdateMany( TA_CDL3LINESTRIKE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDL3LINESTRIKE_Peek( const TA_CDL3LINESTRIKE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDL3LINESTRIKE_Close( TA_CDL3LINESTRIKE_Stream *stream );
@@ -2857,6 +3127,15 @@ typedef struct TA_CDL3OUTSIDE_Stream TA_CDL3OUTSIDE_Stream;
 TA_LIB_API TA_RetCode TA_CDL3OUTSIDE_Open( TA_CDL3OUTSIDE_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDL3OUTSIDE_Update( TA_CDL3OUTSIDE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDL3OUTSIDE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDL3OUTSIDE_UpdateMany( TA_CDL3OUTSIDE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDL3OUTSIDE_Peek( const TA_CDL3OUTSIDE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -2943,6 +3222,15 @@ TA_LIB_API TA_RetCode TA_CDL3STARSINSOUTH_Open( TA_CDL3STARSINSOUTH_Stream **str
 
 TA_LIB_API TA_RetCode TA_CDL3STARSINSOUTH_Update( TA_CDL3STARSINSOUTH_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDL3STARSINSOUTH_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDL3STARSINSOUTH_UpdateMany( TA_CDL3STARSINSOUTH_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDL3STARSINSOUTH_Peek( const TA_CDL3STARSINSOUTH_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDL3STARSINSOUTH_Close( TA_CDL3STARSINSOUTH_Stream *stream );
@@ -3027,6 +3315,15 @@ typedef struct TA_CDL3WHITESOLDIERS_Stream TA_CDL3WHITESOLDIERS_Stream;
 TA_LIB_API TA_RetCode TA_CDL3WHITESOLDIERS_Open( TA_CDL3WHITESOLDIERS_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDL3WHITESOLDIERS_Update( TA_CDL3WHITESOLDIERS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDL3WHITESOLDIERS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDL3WHITESOLDIERS_UpdateMany( TA_CDL3WHITESOLDIERS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDL3WHITESOLDIERS_Peek( const TA_CDL3WHITESOLDIERS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -3121,6 +3418,15 @@ TA_LIB_API TA_RetCode TA_CDLABANDONEDBABY_Open( TA_CDLABANDONEDBABY_Stream **str
 
 TA_LIB_API TA_RetCode TA_CDLABANDONEDBABY_Update( TA_CDLABANDONEDBABY_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLABANDONEDBABY_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLABANDONEDBABY_UpdateMany( TA_CDLABANDONEDBABY_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLABANDONEDBABY_Peek( const TA_CDLABANDONEDBABY_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLABANDONEDBABY_Close( TA_CDLABANDONEDBABY_Stream *stream );
@@ -3205,6 +3511,15 @@ typedef struct TA_CDLADVANCEBLOCK_Stream TA_CDLADVANCEBLOCK_Stream;
 TA_LIB_API TA_RetCode TA_CDLADVANCEBLOCK_Open( TA_CDLADVANCEBLOCK_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLADVANCEBLOCK_Update( TA_CDLADVANCEBLOCK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLADVANCEBLOCK_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLADVANCEBLOCK_UpdateMany( TA_CDLADVANCEBLOCK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLADVANCEBLOCK_Peek( const TA_CDLADVANCEBLOCK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -3291,6 +3606,15 @@ TA_LIB_API TA_RetCode TA_CDLBELTHOLD_Open( TA_CDLBELTHOLD_Stream **stream, const
 
 TA_LIB_API TA_RetCode TA_CDLBELTHOLD_Update( TA_CDLBELTHOLD_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLBELTHOLD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLBELTHOLD_UpdateMany( TA_CDLBELTHOLD_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLBELTHOLD_Peek( const TA_CDLBELTHOLD_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLBELTHOLD_Close( TA_CDLBELTHOLD_Stream *stream );
@@ -3375,6 +3699,15 @@ typedef struct TA_CDLBREAKAWAY_Stream TA_CDLBREAKAWAY_Stream;
 TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_Open( TA_CDLBREAKAWAY_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_Update( TA_CDLBREAKAWAY_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLBREAKAWAY_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_UpdateMany( TA_CDLBREAKAWAY_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_Peek( const TA_CDLBREAKAWAY_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -3461,6 +3794,15 @@ TA_LIB_API TA_RetCode TA_CDLCLOSINGMARUBOZU_Open( TA_CDLCLOSINGMARUBOZU_Stream *
 
 TA_LIB_API TA_RetCode TA_CDLCLOSINGMARUBOZU_Update( TA_CDLCLOSINGMARUBOZU_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLCLOSINGMARUBOZU_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLCLOSINGMARUBOZU_UpdateMany( TA_CDLCLOSINGMARUBOZU_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLCLOSINGMARUBOZU_Peek( const TA_CDLCLOSINGMARUBOZU_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLCLOSINGMARUBOZU_Close( TA_CDLCLOSINGMARUBOZU_Stream *stream );
@@ -3546,6 +3888,15 @@ TA_LIB_API TA_RetCode TA_CDLCONCEALBABYSWALL_Open( TA_CDLCONCEALBABYSWALL_Stream
 
 TA_LIB_API TA_RetCode TA_CDLCONCEALBABYSWALL_Update( TA_CDLCONCEALBABYSWALL_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLCONCEALBABYSWALL_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLCONCEALBABYSWALL_UpdateMany( TA_CDLCONCEALBABYSWALL_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLCONCEALBABYSWALL_Peek( const TA_CDLCONCEALBABYSWALL_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLCONCEALBABYSWALL_Close( TA_CDLCONCEALBABYSWALL_Stream *stream );
@@ -3630,6 +3981,15 @@ typedef struct TA_CDLCOUNTERATTACK_Stream TA_CDLCOUNTERATTACK_Stream;
 TA_LIB_API TA_RetCode TA_CDLCOUNTERATTACK_Open( TA_CDLCOUNTERATTACK_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLCOUNTERATTACK_Update( TA_CDLCOUNTERATTACK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLCOUNTERATTACK_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLCOUNTERATTACK_UpdateMany( TA_CDLCOUNTERATTACK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLCOUNTERATTACK_Peek( const TA_CDLCOUNTERATTACK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -3724,6 +4084,15 @@ TA_LIB_API TA_RetCode TA_CDLDARKCLOUDCOVER_Open( TA_CDLDARKCLOUDCOVER_Stream **s
 
 TA_LIB_API TA_RetCode TA_CDLDARKCLOUDCOVER_Update( TA_CDLDARKCLOUDCOVER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLDARKCLOUDCOVER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLDARKCLOUDCOVER_UpdateMany( TA_CDLDARKCLOUDCOVER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLDARKCLOUDCOVER_Peek( const TA_CDLDARKCLOUDCOVER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLDARKCLOUDCOVER_Close( TA_CDLDARKCLOUDCOVER_Stream *stream );
@@ -3808,6 +4177,15 @@ typedef struct TA_CDLDOJI_Stream TA_CDLDOJI_Stream;
 TA_LIB_API TA_RetCode TA_CDLDOJI_Open( TA_CDLDOJI_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLDOJI_Update( TA_CDLDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLDOJI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLDOJI_UpdateMany( TA_CDLDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLDOJI_Peek( const TA_CDLDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -3894,6 +4272,15 @@ TA_LIB_API TA_RetCode TA_CDLDOJISTAR_Open( TA_CDLDOJISTAR_Stream **stream, const
 
 TA_LIB_API TA_RetCode TA_CDLDOJISTAR_Update( TA_CDLDOJISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLDOJISTAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLDOJISTAR_UpdateMany( TA_CDLDOJISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLDOJISTAR_Peek( const TA_CDLDOJISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLDOJISTAR_Close( TA_CDLDOJISTAR_Stream *stream );
@@ -3979,6 +4366,15 @@ TA_LIB_API TA_RetCode TA_CDLDRAGONFLYDOJI_Open( TA_CDLDRAGONFLYDOJI_Stream **str
 
 TA_LIB_API TA_RetCode TA_CDLDRAGONFLYDOJI_Update( TA_CDLDRAGONFLYDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLDRAGONFLYDOJI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLDRAGONFLYDOJI_UpdateMany( TA_CDLDRAGONFLYDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLDRAGONFLYDOJI_Peek( const TA_CDLDRAGONFLYDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLDRAGONFLYDOJI_Close( TA_CDLDRAGONFLYDOJI_Stream *stream );
@@ -4063,6 +4459,15 @@ typedef struct TA_CDLENGULFING_Stream TA_CDLENGULFING_Stream;
 TA_LIB_API TA_RetCode TA_CDLENGULFING_Open( TA_CDLENGULFING_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLENGULFING_Update( TA_CDLENGULFING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLENGULFING_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLENGULFING_UpdateMany( TA_CDLENGULFING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLENGULFING_Peek( const TA_CDLENGULFING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -4157,6 +4562,15 @@ TA_LIB_API TA_RetCode TA_CDLEVENINGDOJISTAR_Open( TA_CDLEVENINGDOJISTAR_Stream *
 
 TA_LIB_API TA_RetCode TA_CDLEVENINGDOJISTAR_Update( TA_CDLEVENINGDOJISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLEVENINGDOJISTAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLEVENINGDOJISTAR_UpdateMany( TA_CDLEVENINGDOJISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLEVENINGDOJISTAR_Peek( const TA_CDLEVENINGDOJISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLEVENINGDOJISTAR_Close( TA_CDLEVENINGDOJISTAR_Stream *stream );
@@ -4250,6 +4664,15 @@ TA_LIB_API TA_RetCode TA_CDLEVENINGSTAR_Open( TA_CDLEVENINGSTAR_Stream **stream,
 
 TA_LIB_API TA_RetCode TA_CDLEVENINGSTAR_Update( TA_CDLEVENINGSTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLEVENINGSTAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLEVENINGSTAR_UpdateMany( TA_CDLEVENINGSTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLEVENINGSTAR_Peek( const TA_CDLEVENINGSTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLEVENINGSTAR_Close( TA_CDLEVENINGSTAR_Stream *stream );
@@ -4334,6 +4757,15 @@ typedef struct TA_CDLGAPSIDESIDEWHITE_Stream TA_CDLGAPSIDESIDEWHITE_Stream;
 TA_LIB_API TA_RetCode TA_CDLGAPSIDESIDEWHITE_Open( TA_CDLGAPSIDESIDEWHITE_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLGAPSIDESIDEWHITE_Update( TA_CDLGAPSIDESIDEWHITE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLGAPSIDESIDEWHITE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLGAPSIDESIDEWHITE_UpdateMany( TA_CDLGAPSIDESIDEWHITE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLGAPSIDESIDEWHITE_Peek( const TA_CDLGAPSIDESIDEWHITE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -4420,6 +4852,15 @@ TA_LIB_API TA_RetCode TA_CDLGRAVESTONEDOJI_Open( TA_CDLGRAVESTONEDOJI_Stream **s
 
 TA_LIB_API TA_RetCode TA_CDLGRAVESTONEDOJI_Update( TA_CDLGRAVESTONEDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLGRAVESTONEDOJI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLGRAVESTONEDOJI_UpdateMany( TA_CDLGRAVESTONEDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLGRAVESTONEDOJI_Peek( const TA_CDLGRAVESTONEDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLGRAVESTONEDOJI_Close( TA_CDLGRAVESTONEDOJI_Stream *stream );
@@ -4504,6 +4945,15 @@ typedef struct TA_CDLHAMMER_Stream TA_CDLHAMMER_Stream;
 TA_LIB_API TA_RetCode TA_CDLHAMMER_Open( TA_CDLHAMMER_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHAMMER_Update( TA_CDLHAMMER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHAMMER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHAMMER_UpdateMany( TA_CDLHAMMER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLHAMMER_Peek( const TA_CDLHAMMER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -4590,6 +5040,15 @@ TA_LIB_API TA_RetCode TA_CDLHANGINGMAN_Open( TA_CDLHANGINGMAN_Stream **stream, c
 
 TA_LIB_API TA_RetCode TA_CDLHANGINGMAN_Update( TA_CDLHANGINGMAN_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHANGINGMAN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHANGINGMAN_UpdateMany( TA_CDLHANGINGMAN_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLHANGINGMAN_Peek( const TA_CDLHANGINGMAN_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHANGINGMAN_Close( TA_CDLHANGINGMAN_Stream *stream );
@@ -4674,6 +5133,15 @@ typedef struct TA_CDLHARAMI_Stream TA_CDLHARAMI_Stream;
 TA_LIB_API TA_RetCode TA_CDLHARAMI_Open( TA_CDLHARAMI_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHARAMI_Update( TA_CDLHARAMI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHARAMI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHARAMI_UpdateMany( TA_CDLHARAMI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLHARAMI_Peek( const TA_CDLHARAMI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -4760,6 +5228,15 @@ TA_LIB_API TA_RetCode TA_CDLHARAMICROSS_Open( TA_CDLHARAMICROSS_Stream **stream,
 
 TA_LIB_API TA_RetCode TA_CDLHARAMICROSS_Update( TA_CDLHARAMICROSS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHARAMICROSS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHARAMICROSS_UpdateMany( TA_CDLHARAMICROSS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLHARAMICROSS_Peek( const TA_CDLHARAMICROSS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHARAMICROSS_Close( TA_CDLHARAMICROSS_Stream *stream );
@@ -4844,6 +5321,15 @@ typedef struct TA_CDLHIGHWAVE_Stream TA_CDLHIGHWAVE_Stream;
 TA_LIB_API TA_RetCode TA_CDLHIGHWAVE_Open( TA_CDLHIGHWAVE_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHIGHWAVE_Update( TA_CDLHIGHWAVE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHIGHWAVE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHIGHWAVE_UpdateMany( TA_CDLHIGHWAVE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLHIGHWAVE_Peek( const TA_CDLHIGHWAVE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -4930,6 +5416,15 @@ TA_LIB_API TA_RetCode TA_CDLHIKKAKE_Open( TA_CDLHIKKAKE_Stream **stream, const d
 
 TA_LIB_API TA_RetCode TA_CDLHIKKAKE_Update( TA_CDLHIKKAKE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHIKKAKE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHIKKAKE_UpdateMany( TA_CDLHIKKAKE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLHIKKAKE_Peek( const TA_CDLHIKKAKE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHIKKAKE_Close( TA_CDLHIKKAKE_Stream *stream );
@@ -5014,6 +5509,15 @@ typedef struct TA_CDLHIKKAKEMOD_Stream TA_CDLHIKKAKEMOD_Stream;
 TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_Open( TA_CDLHIKKAKEMOD_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_Update( TA_CDLHIKKAKEMOD_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHIKKAKEMOD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_UpdateMany( TA_CDLHIKKAKEMOD_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_Peek( const TA_CDLHIKKAKEMOD_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -5100,6 +5604,15 @@ TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_Open( TA_CDLHOMINGPIGEON_Stream **strea
 
 TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_Update( TA_CDLHOMINGPIGEON_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLHOMINGPIGEON_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_UpdateMany( TA_CDLHOMINGPIGEON_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_Peek( const TA_CDLHOMINGPIGEON_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_Close( TA_CDLHOMINGPIGEON_Stream *stream );
@@ -5184,6 +5697,15 @@ typedef struct TA_CDLIDENTICAL3CROWS_Stream TA_CDLIDENTICAL3CROWS_Stream;
 TA_LIB_API TA_RetCode TA_CDLIDENTICAL3CROWS_Open( TA_CDLIDENTICAL3CROWS_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLIDENTICAL3CROWS_Update( TA_CDLIDENTICAL3CROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLIDENTICAL3CROWS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLIDENTICAL3CROWS_UpdateMany( TA_CDLIDENTICAL3CROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLIDENTICAL3CROWS_Peek( const TA_CDLIDENTICAL3CROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -5270,6 +5792,15 @@ TA_LIB_API TA_RetCode TA_CDLINNECK_Open( TA_CDLINNECK_Stream **stream, const dou
 
 TA_LIB_API TA_RetCode TA_CDLINNECK_Update( TA_CDLINNECK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLINNECK_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLINNECK_UpdateMany( TA_CDLINNECK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLINNECK_Peek( const TA_CDLINNECK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLINNECK_Close( TA_CDLINNECK_Stream *stream );
@@ -5354,6 +5885,15 @@ typedef struct TA_CDLINVERTEDHAMMER_Stream TA_CDLINVERTEDHAMMER_Stream;
 TA_LIB_API TA_RetCode TA_CDLINVERTEDHAMMER_Open( TA_CDLINVERTEDHAMMER_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLINVERTEDHAMMER_Update( TA_CDLINVERTEDHAMMER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLINVERTEDHAMMER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLINVERTEDHAMMER_UpdateMany( TA_CDLINVERTEDHAMMER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLINVERTEDHAMMER_Peek( const TA_CDLINVERTEDHAMMER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -5440,6 +5980,15 @@ TA_LIB_API TA_RetCode TA_CDLKICKING_Open( TA_CDLKICKING_Stream **stream, const d
 
 TA_LIB_API TA_RetCode TA_CDLKICKING_Update( TA_CDLKICKING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLKICKING_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLKICKING_UpdateMany( TA_CDLKICKING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLKICKING_Peek( const TA_CDLKICKING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLKICKING_Close( TA_CDLKICKING_Stream *stream );
@@ -5524,6 +6073,15 @@ typedef struct TA_CDLKICKINGBYLENGTH_Stream TA_CDLKICKINGBYLENGTH_Stream;
 TA_LIB_API TA_RetCode TA_CDLKICKINGBYLENGTH_Open( TA_CDLKICKINGBYLENGTH_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLKICKINGBYLENGTH_Update( TA_CDLKICKINGBYLENGTH_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLKICKINGBYLENGTH_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLKICKINGBYLENGTH_UpdateMany( TA_CDLKICKINGBYLENGTH_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLKICKINGBYLENGTH_Peek( const TA_CDLKICKINGBYLENGTH_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -5610,6 +6168,15 @@ TA_LIB_API TA_RetCode TA_CDLLADDERBOTTOM_Open( TA_CDLLADDERBOTTOM_Stream **strea
 
 TA_LIB_API TA_RetCode TA_CDLLADDERBOTTOM_Update( TA_CDLLADDERBOTTOM_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLLADDERBOTTOM_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLLADDERBOTTOM_UpdateMany( TA_CDLLADDERBOTTOM_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLLADDERBOTTOM_Peek( const TA_CDLLADDERBOTTOM_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLLADDERBOTTOM_Close( TA_CDLLADDERBOTTOM_Stream *stream );
@@ -5694,6 +6261,15 @@ typedef struct TA_CDLLONGLEGGEDDOJI_Stream TA_CDLLONGLEGGEDDOJI_Stream;
 TA_LIB_API TA_RetCode TA_CDLLONGLEGGEDDOJI_Open( TA_CDLLONGLEGGEDDOJI_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLLONGLEGGEDDOJI_Update( TA_CDLLONGLEGGEDDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLLONGLEGGEDDOJI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLLONGLEGGEDDOJI_UpdateMany( TA_CDLLONGLEGGEDDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLLONGLEGGEDDOJI_Peek( const TA_CDLLONGLEGGEDDOJI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -5780,6 +6356,15 @@ TA_LIB_API TA_RetCode TA_CDLLONGLINE_Open( TA_CDLLONGLINE_Stream **stream, const
 
 TA_LIB_API TA_RetCode TA_CDLLONGLINE_Update( TA_CDLLONGLINE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLLONGLINE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLLONGLINE_UpdateMany( TA_CDLLONGLINE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLLONGLINE_Peek( const TA_CDLLONGLINE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLLONGLINE_Close( TA_CDLLONGLINE_Stream *stream );
@@ -5865,6 +6450,15 @@ TA_LIB_API TA_RetCode TA_CDLMARUBOZU_Open( TA_CDLMARUBOZU_Stream **stream, const
 
 TA_LIB_API TA_RetCode TA_CDLMARUBOZU_Update( TA_CDLMARUBOZU_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLMARUBOZU_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLMARUBOZU_UpdateMany( TA_CDLMARUBOZU_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLMARUBOZU_Peek( const TA_CDLMARUBOZU_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLMARUBOZU_Close( TA_CDLMARUBOZU_Stream *stream );
@@ -5949,6 +6543,15 @@ typedef struct TA_CDLMATCHINGLOW_Stream TA_CDLMATCHINGLOW_Stream;
 TA_LIB_API TA_RetCode TA_CDLMATCHINGLOW_Open( TA_CDLMATCHINGLOW_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLMATCHINGLOW_Update( TA_CDLMATCHINGLOW_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLMATCHINGLOW_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLMATCHINGLOW_UpdateMany( TA_CDLMATCHINGLOW_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLMATCHINGLOW_Peek( const TA_CDLMATCHINGLOW_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -6043,6 +6646,15 @@ TA_LIB_API TA_RetCode TA_CDLMATHOLD_Open( TA_CDLMATHOLD_Stream **stream, const d
 
 TA_LIB_API TA_RetCode TA_CDLMATHOLD_Update( TA_CDLMATHOLD_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLMATHOLD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLMATHOLD_UpdateMany( TA_CDLMATHOLD_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLMATHOLD_Peek( const TA_CDLMATHOLD_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLMATHOLD_Close( TA_CDLMATHOLD_Stream *stream );
@@ -6135,6 +6747,15 @@ typedef struct TA_CDLMORNINGDOJISTAR_Stream TA_CDLMORNINGDOJISTAR_Stream;
 TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_Open( TA_CDLMORNINGDOJISTAR_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, double optInPenetration, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_Update( TA_CDLMORNINGDOJISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLMORNINGDOJISTAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_UpdateMany( TA_CDLMORNINGDOJISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_Peek( const TA_CDLMORNINGDOJISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -6229,6 +6850,15 @@ TA_LIB_API TA_RetCode TA_CDLMORNINGSTAR_Open( TA_CDLMORNINGSTAR_Stream **stream,
 
 TA_LIB_API TA_RetCode TA_CDLMORNINGSTAR_Update( TA_CDLMORNINGSTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLMORNINGSTAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLMORNINGSTAR_UpdateMany( TA_CDLMORNINGSTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLMORNINGSTAR_Peek( const TA_CDLMORNINGSTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLMORNINGSTAR_Close( TA_CDLMORNINGSTAR_Stream *stream );
@@ -6313,6 +6943,15 @@ typedef struct TA_CDLONNECK_Stream TA_CDLONNECK_Stream;
 TA_LIB_API TA_RetCode TA_CDLONNECK_Open( TA_CDLONNECK_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLONNECK_Update( TA_CDLONNECK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLONNECK_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLONNECK_UpdateMany( TA_CDLONNECK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLONNECK_Peek( const TA_CDLONNECK_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -6399,6 +7038,15 @@ TA_LIB_API TA_RetCode TA_CDLPIERCING_Open( TA_CDLPIERCING_Stream **stream, const
 
 TA_LIB_API TA_RetCode TA_CDLPIERCING_Update( TA_CDLPIERCING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLPIERCING_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLPIERCING_UpdateMany( TA_CDLPIERCING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLPIERCING_Peek( const TA_CDLPIERCING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLPIERCING_Close( TA_CDLPIERCING_Stream *stream );
@@ -6483,6 +7131,15 @@ typedef struct TA_CDLRICKSHAWMAN_Stream TA_CDLRICKSHAWMAN_Stream;
 TA_LIB_API TA_RetCode TA_CDLRICKSHAWMAN_Open( TA_CDLRICKSHAWMAN_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLRICKSHAWMAN_Update( TA_CDLRICKSHAWMAN_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLRICKSHAWMAN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLRICKSHAWMAN_UpdateMany( TA_CDLRICKSHAWMAN_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLRICKSHAWMAN_Peek( const TA_CDLRICKSHAWMAN_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -6569,6 +7226,15 @@ TA_LIB_API TA_RetCode TA_CDLRISEFALL3METHODS_Open( TA_CDLRISEFALL3METHODS_Stream
 
 TA_LIB_API TA_RetCode TA_CDLRISEFALL3METHODS_Update( TA_CDLRISEFALL3METHODS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLRISEFALL3METHODS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLRISEFALL3METHODS_UpdateMany( TA_CDLRISEFALL3METHODS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLRISEFALL3METHODS_Peek( const TA_CDLRISEFALL3METHODS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLRISEFALL3METHODS_Close( TA_CDLRISEFALL3METHODS_Stream *stream );
@@ -6653,6 +7319,15 @@ typedef struct TA_CDLSEPARATINGLINES_Stream TA_CDLSEPARATINGLINES_Stream;
 TA_LIB_API TA_RetCode TA_CDLSEPARATINGLINES_Open( TA_CDLSEPARATINGLINES_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLSEPARATINGLINES_Update( TA_CDLSEPARATINGLINES_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLSEPARATINGLINES_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLSEPARATINGLINES_UpdateMany( TA_CDLSEPARATINGLINES_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLSEPARATINGLINES_Peek( const TA_CDLSEPARATINGLINES_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -6739,6 +7414,15 @@ TA_LIB_API TA_RetCode TA_CDLSHOOTINGSTAR_Open( TA_CDLSHOOTINGSTAR_Stream **strea
 
 TA_LIB_API TA_RetCode TA_CDLSHOOTINGSTAR_Update( TA_CDLSHOOTINGSTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLSHOOTINGSTAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLSHOOTINGSTAR_UpdateMany( TA_CDLSHOOTINGSTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLSHOOTINGSTAR_Peek( const TA_CDLSHOOTINGSTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLSHOOTINGSTAR_Close( TA_CDLSHOOTINGSTAR_Stream *stream );
@@ -6823,6 +7507,15 @@ typedef struct TA_CDLSHORTLINE_Stream TA_CDLSHORTLINE_Stream;
 TA_LIB_API TA_RetCode TA_CDLSHORTLINE_Open( TA_CDLSHORTLINE_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLSHORTLINE_Update( TA_CDLSHORTLINE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLSHORTLINE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLSHORTLINE_UpdateMany( TA_CDLSHORTLINE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLSHORTLINE_Peek( const TA_CDLSHORTLINE_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -6909,6 +7602,15 @@ TA_LIB_API TA_RetCode TA_CDLSPINNINGTOP_Open( TA_CDLSPINNINGTOP_Stream **stream,
 
 TA_LIB_API TA_RetCode TA_CDLSPINNINGTOP_Update( TA_CDLSPINNINGTOP_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLSPINNINGTOP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLSPINNINGTOP_UpdateMany( TA_CDLSPINNINGTOP_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLSPINNINGTOP_Peek( const TA_CDLSPINNINGTOP_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLSPINNINGTOP_Close( TA_CDLSPINNINGTOP_Stream *stream );
@@ -6993,6 +7695,15 @@ typedef struct TA_CDLSTALLEDPATTERN_Stream TA_CDLSTALLEDPATTERN_Stream;
 TA_LIB_API TA_RetCode TA_CDLSTALLEDPATTERN_Open( TA_CDLSTALLEDPATTERN_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLSTALLEDPATTERN_Update( TA_CDLSTALLEDPATTERN_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLSTALLEDPATTERN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLSTALLEDPATTERN_UpdateMany( TA_CDLSTALLEDPATTERN_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLSTALLEDPATTERN_Peek( const TA_CDLSTALLEDPATTERN_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -7079,6 +7790,15 @@ TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_Open( TA_CDLSTICKSANDWICH_Stream **str
 
 TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_Update( TA_CDLSTICKSANDWICH_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLSTICKSANDWICH_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_UpdateMany( TA_CDLSTICKSANDWICH_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_Peek( const TA_CDLSTICKSANDWICH_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_Close( TA_CDLSTICKSANDWICH_Stream *stream );
@@ -7163,6 +7883,15 @@ typedef struct TA_CDLTAKURI_Stream TA_CDLTAKURI_Stream;
 TA_LIB_API TA_RetCode TA_CDLTAKURI_Open( TA_CDLTAKURI_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLTAKURI_Update( TA_CDLTAKURI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLTAKURI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLTAKURI_UpdateMany( TA_CDLTAKURI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLTAKURI_Peek( const TA_CDLTAKURI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -7249,6 +7978,15 @@ TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_Open( TA_CDLTASUKIGAP_Stream **stream, con
 
 TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_Update( TA_CDLTASUKIGAP_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLTASUKIGAP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_UpdateMany( TA_CDLTASUKIGAP_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_Peek( const TA_CDLTASUKIGAP_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_Close( TA_CDLTASUKIGAP_Stream *stream );
@@ -7333,6 +8071,15 @@ typedef struct TA_CDLTHRUSTING_Stream TA_CDLTHRUSTING_Stream;
 TA_LIB_API TA_RetCode TA_CDLTHRUSTING_Open( TA_CDLTHRUSTING_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLTHRUSTING_Update( TA_CDLTHRUSTING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLTHRUSTING_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLTHRUSTING_UpdateMany( TA_CDLTHRUSTING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLTHRUSTING_Peek( const TA_CDLTHRUSTING_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -7419,6 +8166,15 @@ TA_LIB_API TA_RetCode TA_CDLTRISTAR_Open( TA_CDLTRISTAR_Stream **stream, const d
 
 TA_LIB_API TA_RetCode TA_CDLTRISTAR_Update( TA_CDLTRISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLTRISTAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLTRISTAR_UpdateMany( TA_CDLTRISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLTRISTAR_Peek( const TA_CDLTRISTAR_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLTRISTAR_Close( TA_CDLTRISTAR_Stream *stream );
@@ -7503,6 +8259,15 @@ typedef struct TA_CDLUNIQUE3RIVER_Stream TA_CDLUNIQUE3RIVER_Stream;
 TA_LIB_API TA_RetCode TA_CDLUNIQUE3RIVER_Open( TA_CDLUNIQUE3RIVER_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLUNIQUE3RIVER_Update( TA_CDLUNIQUE3RIVER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLUNIQUE3RIVER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLUNIQUE3RIVER_UpdateMany( TA_CDLUNIQUE3RIVER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLUNIQUE3RIVER_Peek( const TA_CDLUNIQUE3RIVER_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -7589,6 +8354,15 @@ TA_LIB_API TA_RetCode TA_CDLUPSIDEGAP2CROWS_Open( TA_CDLUPSIDEGAP2CROWS_Stream *
 
 TA_LIB_API TA_RetCode TA_CDLUPSIDEGAP2CROWS_Update( TA_CDLUPSIDEGAP2CROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLUPSIDEGAP2CROWS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLUPSIDEGAP2CROWS_UpdateMany( TA_CDLUPSIDEGAP2CROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_CDLUPSIDEGAP2CROWS_Peek( const TA_CDLUPSIDEGAP2CROWS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLUPSIDEGAP2CROWS_Close( TA_CDLUPSIDEGAP2CROWS_Stream *stream );
@@ -7673,6 +8447,15 @@ typedef struct TA_CDLXSIDEGAP3METHODS_Stream TA_CDLXSIDEGAP3METHODS_Stream;
 TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Open( TA_CDLXSIDEGAP3METHODS_Stream **stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Update( TA_CDLXSIDEGAP3METHODS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CDLXSIDEGAP3METHODS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_UpdateMany( TA_CDLXSIDEGAP3METHODS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Peek( const TA_CDLXSIDEGAP3METHODS_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, int *outInteger );
 
@@ -7773,6 +8556,15 @@ TA_LIB_API TA_RetCode TA_CE_Open( TA_CE_Stream **stream, const double inHigh[], 
 
 TA_LIB_API TA_RetCode TA_CE_Update( TA_CE_Stream *stream, double inHigh, double inLow, double inClose, double *outRealLong, double *outRealShort );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CE_UpdateMany( TA_CE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealLong[], double outRealShort[] );
+;
+
 TA_LIB_API TA_RetCode TA_CE_Peek( const TA_CE_Stream *stream, double inHigh, double inLow, double inClose, double *outRealLong, double *outRealShort );
 
 TA_LIB_API TA_RetCode TA_CE_Close( TA_CE_Stream *stream );
@@ -7851,6 +8643,15 @@ typedef struct TA_CEIL_Stream TA_CEIL_Stream;
 TA_LIB_API TA_RetCode TA_CEIL_Open( TA_CEIL_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CEIL_Update( TA_CEIL_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CEIL_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CEIL_UpdateMany( TA_CEIL_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_CEIL_Peek( const TA_CEIL_Stream *stream, double inReal, double *outReal );
 
@@ -7938,6 +8739,15 @@ typedef struct TA_CG_Stream TA_CG_Stream;
 TA_LIB_API TA_RetCode TA_CG_Open( TA_CG_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CG_Update( TA_CG_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CG_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CG_UpdateMany( TA_CG_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_CG_Peek( const TA_CG_Stream *stream, double inReal, double *outReal );
 
@@ -8030,6 +8840,15 @@ TA_LIB_API TA_RetCode TA_CHOP_Open( TA_CHOP_Stream **stream, const double inHigh
 
 TA_LIB_API TA_RetCode TA_CHOP_Update( TA_CHOP_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CHOP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CHOP_UpdateMany( TA_CHOP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CHOP_Peek( const TA_CHOP_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CHOP_Close( TA_CHOP_Stream *stream );
@@ -8120,6 +8939,15 @@ typedef struct TA_CHOPTR_Stream TA_CHOPTR_Stream;
 TA_LIB_API TA_RetCode TA_CHOPTR_Open( TA_CHOPTR_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CHOPTR_Update( TA_CHOPTR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CHOPTR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CHOPTR_UpdateMany( TA_CHOPTR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -8226,6 +9054,15 @@ TA_LIB_API TA_RetCode TA_CKSP_Open( TA_CKSP_Stream **stream, const double inHigh
 
 TA_LIB_API TA_RetCode TA_CKSP_Update( TA_CKSP_Stream *stream, double inHigh, double inLow, double inClose, double *outHighStop, double *outLowStop );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CKSP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CKSP_UpdateMany( TA_CKSP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outHighStop[], double outLowStop[] );
+;
+
 TA_LIB_API TA_RetCode TA_CKSP_Peek( const TA_CKSP_Stream *stream, double inHigh, double inLow, double inClose, double *outHighStop, double *outLowStop );
 
 TA_LIB_API TA_RetCode TA_CKSP_Close( TA_CKSP_Stream *stream );
@@ -8319,6 +9156,15 @@ TA_LIB_API TA_RetCode TA_CMF_Open( TA_CMF_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_CMF_Update( TA_CMF_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CMF_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CMF_UpdateMany( TA_CMF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CMF_Peek( const TA_CMF_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CMF_Close( TA_CMF_Stream *stream );
@@ -8406,6 +9252,15 @@ TA_LIB_API TA_RetCode TA_CMO_Open( TA_CMO_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_CMO_Update( TA_CMO_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CMO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CMO_UpdateMany( TA_CMO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CMO_Peek( const TA_CMO_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CMO_Close( TA_CMO_Stream *stream );
@@ -8492,6 +9347,15 @@ typedef struct TA_CMOU_Stream TA_CMOU_Stream;
 TA_LIB_API TA_RetCode TA_CMOU_Open( TA_CMOU_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CMOU_Update( TA_CMOU_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CMOU_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CMOU_UpdateMany( TA_CMOU_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_CMOU_Peek( const TA_CMOU_Stream *stream, double inReal, double *outReal );
 
@@ -8592,6 +9456,15 @@ TA_LIB_API TA_RetCode TA_COPPOCK_Open( TA_COPPOCK_Stream **stream, const double 
 
 TA_LIB_API TA_RetCode TA_COPPOCK_Update( TA_COPPOCK_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_COPPOCK_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_COPPOCK_UpdateMany( TA_COPPOCK_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_COPPOCK_Peek( const TA_COPPOCK_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_COPPOCK_Close( TA_COPPOCK_Stream *stream );
@@ -8681,6 +9554,15 @@ TA_LIB_API TA_RetCode TA_CORREL_Open( TA_CORREL_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_CORREL_Update( TA_CORREL_Stream *stream, double inReal0, double inReal1, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CORREL_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CORREL_UpdateMany( TA_CORREL_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inReal0, double inReal1, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CORREL_Close( TA_CORREL_Stream *stream );
@@ -8760,6 +9642,15 @@ TA_LIB_API TA_RetCode TA_COS_Open( TA_COS_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_COS_Update( TA_COS_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_COS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_COS_UpdateMany( TA_COS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_COS_Peek( const TA_COS_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_COS_Close( TA_COS_Stream *stream );
@@ -8838,6 +9729,15 @@ typedef struct TA_COSH_Stream TA_COSH_Stream;
 TA_LIB_API TA_RetCode TA_COSH_Open( TA_COSH_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_COSH_Update( TA_COSH_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_COSH_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_COSH_UpdateMany( TA_COSH_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_COSH_Peek( const TA_COSH_Stream *stream, double inReal, double *outReal );
 
@@ -8925,6 +9825,15 @@ typedef struct TA_CPR_Stream TA_CPR_Stream;
 TA_LIB_API TA_RetCode TA_CPR_Open( TA_CPR_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
 TA_LIB_API TA_RetCode TA_CPR_Update( TA_CPR_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CPR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CPR_UpdateMany( TA_CPR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+;
 
 TA_LIB_API TA_RetCode TA_CPR_Peek( const TA_CPR_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
@@ -9025,6 +9934,15 @@ TA_LIB_API TA_RetCode TA_CRSI_Open( TA_CRSI_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_CRSI_Update( TA_CRSI_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CRSI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CRSI_UpdateMany( TA_CRSI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CRSI_Peek( const TA_CRSI_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CRSI_Close( TA_CRSI_Stream *stream );
@@ -9112,6 +10030,15 @@ TA_LIB_API TA_RetCode TA_CTI_Open( TA_CTI_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_CTI_Update( TA_CTI_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CTI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CTI_UpdateMany( TA_CTI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CTI_Peek( const TA_CTI_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CTI_Close( TA_CTI_Stream *stream );
@@ -9190,6 +10117,15 @@ typedef struct TA_CUMSUM_Stream TA_CUMSUM_Stream;
 TA_LIB_API TA_RetCode TA_CUMSUM_Open( TA_CUMSUM_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CUMSUM_Update( TA_CUMSUM_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CUMSUM_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CUMSUM_UpdateMany( TA_CUMSUM_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_CUMSUM_Peek( const TA_CUMSUM_Stream *stream, double inReal, double *outReal );
 
@@ -9286,6 +10222,15 @@ TA_LIB_API TA_RetCode TA_CVI_Open( TA_CVI_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_CVI_Update( TA_CVI_Stream *stream, double inHigh, double inLow, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_CVI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_CVI_UpdateMany( TA_CVI_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_CVI_Peek( const TA_CVI_Stream *stream, double inHigh, double inLow, double *outReal );
 
 TA_LIB_API TA_RetCode TA_CVI_Close( TA_CVI_Stream *stream );
@@ -9373,6 +10318,15 @@ TA_LIB_API TA_RetCode TA_DEMA_Open( TA_DEMA_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_DEMA_Update( TA_DEMA_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_DEMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_DEMA_UpdateMany( TA_DEMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_DEMA_Peek( const TA_DEMA_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_DEMA_Close( TA_DEMA_Stream *stream );
@@ -9453,6 +10407,15 @@ typedef struct TA_DIV_Stream TA_DIV_Stream;
 TA_LIB_API TA_RetCode TA_DIV_Open( TA_DIV_Stream **stream, const double inReal0[], const double inReal1[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_DIV_Update( TA_DIV_Stream *stream, double inReal0, double inReal1, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_DIV_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_DIV_UpdateMany( TA_DIV_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_DIV_Peek( const TA_DIV_Stream *stream, double inReal0, double inReal1, double *outReal );
 
@@ -9546,6 +10509,15 @@ typedef struct TA_DONCHIAN_Stream TA_DONCHIAN_Stream;
 TA_LIB_API TA_RetCode TA_DONCHIAN_Open( TA_DONCHIAN_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInTimePeriod, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
 TA_LIB_API TA_RetCode TA_DONCHIAN_Update( TA_DONCHIAN_Stream *stream, double inHigh, double inLow, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_DONCHIAN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_DONCHIAN_UpdateMany( TA_DONCHIAN_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+;
 
 TA_LIB_API TA_RetCode TA_DONCHIAN_Peek( const TA_DONCHIAN_Stream *stream, double inHigh, double inLow, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
@@ -9652,6 +10624,15 @@ TA_LIB_API TA_RetCode TA_DOSC_Open( TA_DOSC_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_DOSC_Update( TA_DOSC_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_DOSC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_DOSC_UpdateMany( TA_DOSC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_DOSC_Peek( const TA_DOSC_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_DOSC_Close( TA_DOSC_Stream *stream );
@@ -9738,6 +10719,15 @@ typedef struct TA_DPO_Stream TA_DPO_Stream;
 TA_LIB_API TA_RetCode TA_DPO_Open( TA_DPO_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_DPO_Update( TA_DPO_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_DPO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_DPO_UpdateMany( TA_DPO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_DPO_Peek( const TA_DPO_Stream *stream, double inReal, double *outReal );
 
@@ -9830,6 +10820,15 @@ TA_LIB_API TA_RetCode TA_DX_Open( TA_DX_Stream **stream, const double inHigh[], 
 
 TA_LIB_API TA_RetCode TA_DX_Update( TA_DX_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_DX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_DX_UpdateMany( TA_DX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_DX_Peek( const TA_DX_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_DX_Close( TA_DX_Stream *stream );
@@ -9919,6 +10918,15 @@ TA_LIB_API TA_RetCode TA_EFI_Open( TA_EFI_Stream **stream, const double inClose[
 
 TA_LIB_API TA_RetCode TA_EFI_Update( TA_EFI_Stream *stream, double inClose, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_EFI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_EFI_UpdateMany( TA_EFI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_EFI_Peek( const TA_EFI_Stream *stream, double inClose, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_EFI_Close( TA_EFI_Stream *stream );
@@ -10005,6 +11013,15 @@ typedef struct TA_EMA_Stream TA_EMA_Stream;
 TA_LIB_API TA_RetCode TA_EMA_Open( TA_EMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_EMA_Update( TA_EMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_EMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_EMA_UpdateMany( TA_EMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_EMA_Peek( const TA_EMA_Stream *stream, double inReal, double *outReal );
 
@@ -10103,6 +11120,15 @@ TA_LIB_API TA_RetCode TA_EMV_Open( TA_EMV_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_EMV_Update( TA_EMV_Stream *stream, double inHigh, double inLow, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_EMV_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_EMV_UpdateMany( TA_EMV_Stream *stream, const double inHigh[], const double inLow[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_EMV_Peek( const TA_EMV_Stream *stream, double inHigh, double inLow, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_EMV_Close( TA_EMV_Stream *stream );
@@ -10189,6 +11215,15 @@ typedef struct TA_ER_Stream TA_ER_Stream;
 TA_LIB_API TA_RetCode TA_ER_Open( TA_ER_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ER_Update( TA_ER_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ER_UpdateMany( TA_ER_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ER_Peek( const TA_ER_Stream *stream, double inReal, double *outReal );
 
@@ -10283,6 +11318,15 @@ TA_LIB_API TA_RetCode TA_ERI_Open( TA_ERI_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_ERI_Update( TA_ERI_Stream *stream, double inHigh, double inLow, double inClose, double *outBullPower, double *outBearPower );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ERI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ERI_UpdateMany( TA_ERI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outBullPower[], double outBearPower[] );
+;
+
 TA_LIB_API TA_RetCode TA_ERI_Peek( const TA_ERI_Stream *stream, double inHigh, double inLow, double inClose, double *outBullPower, double *outBearPower );
 
 TA_LIB_API TA_RetCode TA_ERI_Close( TA_ERI_Stream *stream );
@@ -10361,6 +11405,15 @@ typedef struct TA_EXP_Stream TA_EXP_Stream;
 TA_LIB_API TA_RetCode TA_EXP_Open( TA_EXP_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_EXP_Update( TA_EXP_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_EXP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_EXP_UpdateMany( TA_EXP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_EXP_Peek( const TA_EXP_Stream *stream, double inReal, double *outReal );
 
@@ -10453,6 +11506,15 @@ TA_LIB_API TA_RetCode TA_FISHER_Open( TA_FISHER_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_FISHER_Update( TA_FISHER_Stream *stream, double inHigh, double inLow, double *outFisher, double *outTrigger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_FISHER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_FISHER_UpdateMany( TA_FISHER_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outFisher[], double outTrigger[] );
+;
+
 TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inHigh, double inLow, double *outFisher, double *outTrigger );
 
 TA_LIB_API TA_RetCode TA_FISHER_Close( TA_FISHER_Stream *stream );
@@ -10531,6 +11593,15 @@ typedef struct TA_FLOOR_Stream TA_FLOOR_Stream;
 TA_LIB_API TA_RetCode TA_FLOOR_Open( TA_FLOOR_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_FLOOR_Update( TA_FLOOR_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_FLOOR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_FLOOR_UpdateMany( TA_FLOOR_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_FLOOR_Peek( const TA_FLOOR_Stream *stream, double inReal, double *outReal );
 
@@ -10618,6 +11689,15 @@ typedef struct TA_FOSC_Stream TA_FOSC_Stream;
 TA_LIB_API TA_RetCode TA_FOSC_Open( TA_FOSC_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_FOSC_Update( TA_FOSC_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_FOSC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_FOSC_UpdateMany( TA_FOSC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_FOSC_Peek( const TA_FOSC_Stream *stream, double inReal, double *outReal );
 
@@ -10716,6 +11796,15 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Open( TA_FRACTAL_Stream **stream, const double 
 
 TA_LIB_API TA_RetCode TA_FRACTAL_Update( TA_FRACTAL_Stream *stream, double inHigh, double inLow, int *outSwingHigh, int *outSwingLow );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_FRACTAL_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_FRACTAL_UpdateMany( TA_FRACTAL_Stream *stream, const double inHigh[], const double inLow[], int nbBars, int outSwingHigh[], int outSwingLow[] );
+;
+
 TA_LIB_API TA_RetCode TA_FRACTAL_Peek( const TA_FRACTAL_Stream *stream, double inHigh, double inLow, int *outSwingHigh, int *outSwingLow );
 
 TA_LIB_API TA_RetCode TA_FRACTAL_Close( TA_FRACTAL_Stream *stream );
@@ -10804,6 +11893,15 @@ typedef struct TA_FRAMA_Stream TA_FRAMA_Stream;
 TA_LIB_API TA_RetCode TA_FRAMA_Open( TA_FRAMA_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_FRAMA_Update( TA_FRAMA_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_FRAMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_FRAMA_UpdateMany( TA_FRAMA_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_FRAMA_Peek( const TA_FRAMA_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -10926,6 +12024,15 @@ TA_LIB_API TA_RetCode TA_GATOR_Open( TA_GATOR_Stream **stream, const double inHi
 
 TA_LIB_API TA_RetCode TA_GATOR_Update( TA_GATOR_Stream *stream, double inHigh, double inLow, double *outUpper, double *outLower );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_GATOR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_GATOR_UpdateMany( TA_GATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outUpper[], double outLower[] );
+;
+
 TA_LIB_API TA_RetCode TA_GATOR_Peek( const TA_GATOR_Stream *stream, double inHigh, double inLow, double *outUpper, double *outLower );
 
 TA_LIB_API TA_RetCode TA_GATOR_Close( TA_GATOR_Stream *stream );
@@ -11017,6 +12124,15 @@ TA_LIB_API TA_RetCode TA_HA_Open( TA_HA_Stream **stream, const double inOpen[], 
 
 TA_LIB_API TA_RetCode TA_HA_Update( TA_HA_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outHAOpen, double *outHAHigh, double *outHALow, double *outHAClose );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HA_UpdateMany( TA_HA_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outHAOpen[], double outHAHigh[], double outHALow[], double outHAClose[] );
+;
+
 TA_LIB_API TA_RetCode TA_HA_Peek( const TA_HA_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outHAOpen, double *outHAHigh, double *outHALow, double *outHAClose );
 
 TA_LIB_API TA_RetCode TA_HA_Close( TA_HA_Stream *stream );
@@ -11104,6 +12220,15 @@ TA_LIB_API TA_RetCode TA_HMA_Open( TA_HMA_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_HMA_Update( TA_HMA_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HMA_UpdateMany( TA_HMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_HMA_Close( TA_HMA_Stream *stream );
@@ -11183,6 +12308,15 @@ TA_LIB_API TA_RetCode TA_HT_DCPERIOD_Open( TA_HT_DCPERIOD_Stream **stream, const
 
 TA_LIB_API TA_RetCode TA_HT_DCPERIOD_Update( TA_HT_DCPERIOD_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HT_DCPERIOD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HT_DCPERIOD_UpdateMany( TA_HT_DCPERIOD_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_HT_DCPERIOD_Peek( const TA_HT_DCPERIOD_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_HT_DCPERIOD_Close( TA_HT_DCPERIOD_Stream *stream );
@@ -11261,6 +12395,15 @@ typedef struct TA_HT_DCPHASE_Stream TA_HT_DCPHASE_Stream;
 TA_LIB_API TA_RetCode TA_HT_DCPHASE_Open( TA_HT_DCPHASE_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_HT_DCPHASE_Update( TA_HT_DCPHASE_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HT_DCPHASE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HT_DCPHASE_UpdateMany( TA_HT_DCPHASE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_HT_DCPHASE_Peek( const TA_HT_DCPHASE_Stream *stream, double inReal, double *outReal );
 
@@ -11343,6 +12486,15 @@ TA_LIB_API TA_RetCode TA_HT_PHASOR_Open( TA_HT_PHASOR_Stream **stream, const dou
 
 TA_LIB_API TA_RetCode TA_HT_PHASOR_Update( TA_HT_PHASOR_Stream *stream, double inReal, double *outInPhase, double *outQuadrature );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HT_PHASOR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HT_PHASOR_UpdateMany( TA_HT_PHASOR_Stream *stream, const double inReal[], int nbBars, double outInPhase[], double outQuadrature[] );
+;
+
 TA_LIB_API TA_RetCode TA_HT_PHASOR_Peek( const TA_HT_PHASOR_Stream *stream, double inReal, double *outInPhase, double *outQuadrature );
 
 TA_LIB_API TA_RetCode TA_HT_PHASOR_Close( TA_HT_PHASOR_Stream *stream );
@@ -11424,6 +12576,15 @@ TA_LIB_API TA_RetCode TA_HT_SINE_Open( TA_HT_SINE_Stream **stream, const double 
 
 TA_LIB_API TA_RetCode TA_HT_SINE_Update( TA_HT_SINE_Stream *stream, double inReal, double *outSine, double *outLeadSine );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HT_SINE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HT_SINE_UpdateMany( TA_HT_SINE_Stream *stream, const double inReal[], int nbBars, double outSine[], double outLeadSine[] );
+;
+
 TA_LIB_API TA_RetCode TA_HT_SINE_Peek( const TA_HT_SINE_Stream *stream, double inReal, double *outSine, double *outLeadSine );
 
 TA_LIB_API TA_RetCode TA_HT_SINE_Close( TA_HT_SINE_Stream *stream );
@@ -11503,6 +12664,15 @@ TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Open( TA_HT_TRENDLINE_Stream **stream, con
 
 TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Update( TA_HT_TRENDLINE_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HT_TRENDLINE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HT_TRENDLINE_UpdateMany( TA_HT_TRENDLINE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Peek( const TA_HT_TRENDLINE_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Close( TA_HT_TRENDLINE_Stream *stream );
@@ -11581,6 +12751,15 @@ typedef struct TA_HT_TRENDMODE_Stream TA_HT_TRENDMODE_Stream;
 TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Open( TA_HT_TRENDMODE_Stream **stream, const double inReal[], int historyLen, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Update( TA_HT_TRENDMODE_Stream *stream, double inReal, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_HT_TRENDMODE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_HT_TRENDMODE_UpdateMany( TA_HT_TRENDMODE_Stream *stream, const double inReal[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Peek( const TA_HT_TRENDMODE_Stream *stream, double inReal, int *outInteger );
 
@@ -11664,6 +12843,15 @@ typedef struct TA_IBS_Stream TA_IBS_Stream;
 TA_LIB_API TA_RetCode TA_IBS_Open( TA_IBS_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_IBS_Update( TA_IBS_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_IBS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_IBS_UpdateMany( TA_IBS_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_IBS_Peek( const TA_IBS_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -11772,6 +12960,15 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_Open( TA_ICHIMOKU_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_ICHIMOKU_Update( TA_ICHIMOKU_Stream *stream, double inHigh, double inLow, double *outTenkanSen, double *outKijunSen, double *outSenkouSpanA, double *outSenkouSpanB );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ICHIMOKU_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] );
+;
+
 TA_LIB_API TA_RetCode TA_ICHIMOKU_Peek( const TA_ICHIMOKU_Stream *stream, double inHigh, double inLow, double *outTenkanSen, double *outKijunSen, double *outSenkouSpanA, double *outSenkouSpanB );
 
 TA_LIB_API TA_RetCode TA_ICHIMOKU_Close( TA_ICHIMOKU_Stream *stream );
@@ -11861,6 +13058,15 @@ TA_LIB_API TA_RetCode TA_IMI_Open( TA_IMI_Stream **stream, const double inOpen[]
 
 TA_LIB_API TA_RetCode TA_IMI_Update( TA_IMI_Stream *stream, double inOpen, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_IMI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_IMI_UpdateMany( TA_IMI_Stream *stream, const double inOpen[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_IMI_Peek( const TA_IMI_Stream *stream, double inOpen, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_IMI_Close( TA_IMI_Stream *stream );
@@ -11947,6 +13153,15 @@ typedef struct TA_KAMA_Stream TA_KAMA_Stream;
 TA_LIB_API TA_RetCode TA_KAMA_Open( TA_KAMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_KAMA_Update( TA_KAMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_KAMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_KAMA_UpdateMany( TA_KAMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_KAMA_Peek( const TA_KAMA_Stream *stream, double inReal, double *outReal );
 
@@ -12054,6 +13269,15 @@ typedef struct TA_KC_Stream TA_KC_Stream;
 TA_LIB_API TA_RetCode TA_KC_Open( TA_KC_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInTimePeriod, int optInATRPeriod, double optInNbDev, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
 TA_LIB_API TA_RetCode TA_KC_Update( TA_KC_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_KC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_KC_UpdateMany( TA_KC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+;
 
 TA_LIB_API TA_RetCode TA_KC_Peek( const TA_KC_Stream *stream, double inHigh, double inLow, double inClose, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
@@ -12172,6 +13396,15 @@ typedef struct TA_KDJ_Stream TA_KDJ_Stream;
 TA_LIB_API TA_RetCode TA_KDJ_Open( TA_KDJ_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType, double *outK, double *outD, double *outJ );
 
 TA_LIB_API TA_RetCode TA_KDJ_Update( TA_KDJ_Stream *stream, double inHigh, double inLow, double inClose, double *outK, double *outD, double *outJ );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_KDJ_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outK[], double outD[], double outJ[] );
+;
 
 TA_LIB_API TA_RetCode TA_KDJ_Peek( const TA_KDJ_Stream *stream, double inHigh, double inLow, double inClose, double *outK, double *outD, double *outJ );
 
@@ -12309,6 +13542,15 @@ typedef struct TA_KST_Stream TA_KST_Stream;
 TA_LIB_API TA_RetCode TA_KST_Open( TA_KST_Stream **stream, const double inReal[], int historyLen, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod, double *outKST, double *outKSTSignal );
 
 TA_LIB_API TA_RetCode TA_KST_Update( TA_KST_Stream *stream, double inReal, double *outKST, double *outKSTSignal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_KST_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_KST_UpdateMany( TA_KST_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] );
+;
 
 TA_LIB_API TA_RetCode TA_KST_Peek( const TA_KST_Stream *stream, double inReal, double *outKST, double *outKSTSignal );
 
@@ -12458,6 +13700,15 @@ TA_LIB_API TA_RetCode TA_KSTEXT_Open( TA_KSTEXT_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_KSTEXT_Update( TA_KSTEXT_Stream *stream, double inReal, double *outKST, double *outKSTSignal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_KSTEXT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_KSTEXT_UpdateMany( TA_KSTEXT_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] );
+;
+
 TA_LIB_API TA_RetCode TA_KSTEXT_Peek( const TA_KSTEXT_Stream *stream, double inReal, double *outKST, double *outKSTSignal );
 
 TA_LIB_API TA_RetCode TA_KSTEXT_Close( TA_KSTEXT_Stream *stream );
@@ -12544,6 +13795,15 @@ typedef struct TA_KURTOSIS_Stream TA_KURTOSIS_Stream;
 TA_LIB_API TA_RetCode TA_KURTOSIS_Open( TA_KURTOSIS_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_KURTOSIS_Update( TA_KURTOSIS_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_KURTOSIS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_KURTOSIS_UpdateMany( TA_KURTOSIS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_KURTOSIS_Peek( const TA_KURTOSIS_Stream *stream, double inReal, double *outReal );
 
@@ -12652,6 +13912,15 @@ TA_LIB_API TA_RetCode TA_KVO_Open( TA_KVO_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_KVO_Update( TA_KVO_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outKVO, double *outKVOSignal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_KVO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_KVO_UpdateMany( TA_KVO_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outKVO[], double outKVOSignal[] );
+;
+
 TA_LIB_API TA_RetCode TA_KVO_Peek( const TA_KVO_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outKVO, double *outKVOSignal );
 
 TA_LIB_API TA_RetCode TA_KVO_Close( TA_KVO_Stream *stream );
@@ -12738,6 +14007,15 @@ typedef struct TA_LINEARREG_Stream TA_LINEARREG_Stream;
 TA_LIB_API TA_RetCode TA_LINEARREG_Open( TA_LINEARREG_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_LINEARREG_Update( TA_LINEARREG_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_LINEARREG_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_LINEARREG_UpdateMany( TA_LINEARREG_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_LINEARREG_Peek( const TA_LINEARREG_Stream *stream, double inReal, double *outReal );
 
@@ -12826,6 +14104,15 @@ TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Open( TA_LINEARREG_ANGLE_Stream **strea
 
 TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Update( TA_LINEARREG_ANGLE_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_LINEARREG_ANGLE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_UpdateMany( TA_LINEARREG_ANGLE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Peek( const TA_LINEARREG_ANGLE_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Close( TA_LINEARREG_ANGLE_Stream *stream );
@@ -12912,6 +14199,15 @@ typedef struct TA_LINEARREG_INTERCEPT_Stream TA_LINEARREG_INTERCEPT_Stream;
 TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_Open( TA_LINEARREG_INTERCEPT_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_Update( TA_LINEARREG_INTERCEPT_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_LINEARREG_INTERCEPT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_UpdateMany( TA_LINEARREG_INTERCEPT_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_Peek( const TA_LINEARREG_INTERCEPT_Stream *stream, double inReal, double *outReal );
 
@@ -13000,6 +14296,15 @@ TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_Open( TA_LINEARREG_SLOPE_Stream **strea
 
 TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_Update( TA_LINEARREG_SLOPE_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_LINEARREG_SLOPE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_UpdateMany( TA_LINEARREG_SLOPE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_Peek( const TA_LINEARREG_SLOPE_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_Close( TA_LINEARREG_SLOPE_Stream *stream );
@@ -13079,6 +14384,15 @@ TA_LIB_API TA_RetCode TA_LN_Open( TA_LN_Stream **stream, const double inReal[], 
 
 TA_LIB_API TA_RetCode TA_LN_Update( TA_LN_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_LN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_LN_UpdateMany( TA_LN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_LN_Peek( const TA_LN_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_LN_Close( TA_LN_Stream *stream );
@@ -13157,6 +14471,15 @@ typedef struct TA_LOG10_Stream TA_LOG10_Stream;
 TA_LIB_API TA_RetCode TA_LOG10_Open( TA_LOG10_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_LOG10_Update( TA_LOG10_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_LOG10_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_LOG10_UpdateMany( TA_LOG10_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_LOG10_Peek( const TA_LOG10_Stream *stream, double inReal, double *outReal );
 
@@ -13249,6 +14572,15 @@ typedef struct TA_MA_Stream TA_MA_Stream;
 TA_LIB_API TA_RetCode TA_MA_Open( TA_MA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, TA_MAType optInMAType, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MA_Update( TA_MA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MA_UpdateMany( TA_MA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MA_Peek( const TA_MA_Stream *stream, double inReal, double *outReal );
 
@@ -13352,6 +14684,15 @@ typedef struct TA_MACD_Stream TA_MACD_Stream;
 TA_LIB_API TA_RetCode TA_MACD_Open( TA_MACD_Stream **stream, const double inReal[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double *outMACD, double *outMACDSignal, double *outMACDHist );
 
 TA_LIB_API TA_RetCode TA_MACD_Update( TA_MACD_Stream *stream, double inReal, double *outMACD, double *outMACDSignal, double *outMACDHist );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MACD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MACD_UpdateMany( TA_MACD_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] );
+;
 
 TA_LIB_API TA_RetCode TA_MACD_Peek( const TA_MACD_Stream *stream, double inReal, double *outMACD, double *outMACDSignal, double *outMACDHist );
 
@@ -13473,6 +14814,15 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Open( TA_MACDEXT_Stream **stream, const double 
 
 TA_LIB_API TA_RetCode TA_MACDEXT_Update( TA_MACDEXT_Stream *stream, double inReal, double *outMACD, double *outMACDSignal, double *outMACDHist );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MACDEXT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] );
+;
+
 TA_LIB_API TA_RetCode TA_MACDEXT_Peek( const TA_MACDEXT_Stream *stream, double inReal, double *outMACD, double *outMACDSignal, double *outMACDHist );
 
 TA_LIB_API TA_RetCode TA_MACDEXT_Close( TA_MACDEXT_Stream *stream );
@@ -13563,6 +14913,15 @@ typedef struct TA_MACDFIX_Stream TA_MACDFIX_Stream;
 TA_LIB_API TA_RetCode TA_MACDFIX_Open( TA_MACDFIX_Stream **stream, const double inReal[], int historyLen, int optInSignalPeriod, double *outMACD, double *outMACDSignal, double *outMACDHist );
 
 TA_LIB_API TA_RetCode TA_MACDFIX_Update( TA_MACDFIX_Stream *stream, double inReal, double *outMACD, double *outMACDSignal, double *outMACDHist );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MACDFIX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MACDFIX_UpdateMany( TA_MACDFIX_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] );
+;
 
 TA_LIB_API TA_RetCode TA_MACDFIX_Peek( const TA_MACDFIX_Stream *stream, double inReal, double *outMACD, double *outMACDSignal, double *outMACDHist );
 
@@ -13670,6 +15029,15 @@ typedef struct TA_MACDV_Stream TA_MACDV_Stream;
 TA_LIB_API TA_RetCode TA_MACDV_Open( TA_MACDV_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double *outMACDV, double *outMACDVSignal, double *outMACDVHist );
 
 TA_LIB_API TA_RetCode TA_MACDV_Update( TA_MACDV_Stream *stream, double inHigh, double inLow, double inClose, double *outMACDV, double *outMACDVSignal, double *outMACDVHist );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MACDV_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MACDV_UpdateMany( TA_MACDV_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] );
+;
 
 TA_LIB_API TA_RetCode TA_MACDV_Peek( const TA_MACDV_Stream *stream, double inHigh, double inLow, double inClose, double *outMACDV, double *outMACDVSignal, double *outMACDVHist );
 
@@ -13779,6 +15147,15 @@ TA_LIB_API TA_RetCode TA_MAENV_Open( TA_MAENV_Stream **stream, const double inRe
 
 TA_LIB_API TA_RetCode TA_MAENV_Update( TA_MAENV_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MAENV_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MAENV_UpdateMany( TA_MAENV_Stream *stream, const double inReal[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
+;
+
 TA_LIB_API TA_RetCode TA_MAENV_Peek( const TA_MAENV_Stream *stream, double inReal, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 
 TA_LIB_API TA_RetCode TA_MAENV_Close( TA_MAENV_Stream *stream );
@@ -13874,6 +15251,15 @@ TA_LIB_API TA_RetCode TA_MAMA_Open( TA_MAMA_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_MAMA_Update( TA_MAMA_Stream *stream, double inReal, double *outMAMA, double *outFAMA );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MAMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MAMA_UpdateMany( TA_MAMA_Stream *stream, const double inReal[], int nbBars, double outMAMA[], double outFAMA[] );
+;
+
 TA_LIB_API TA_RetCode TA_MAMA_Peek( const TA_MAMA_Stream *stream, double inReal, double *outMAMA, double *outFAMA );
 
 TA_LIB_API TA_RetCode TA_MAMA_Close( TA_MAMA_Stream *stream );
@@ -13956,6 +15342,15 @@ typedef struct TA_MARKETFI_Stream TA_MARKETFI_Stream;
 TA_LIB_API TA_RetCode TA_MARKETFI_Open( TA_MARKETFI_Stream **stream, const double inHigh[], const double inLow[], const double inVolume[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MARKETFI_Update( TA_MARKETFI_Stream *stream, double inHigh, double inLow, double inVolume, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MARKETFI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MARKETFI_UpdateMany( TA_MARKETFI_Stream *stream, const double inHigh[], const double inLow[], const double inVolume[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MARKETFI_Peek( const TA_MARKETFI_Stream *stream, double inHigh, double inLow, double inVolume, double *outReal );
 
@@ -14051,6 +15446,15 @@ typedef struct TA_MASSI_Stream TA_MASSI_Stream;
 TA_LIB_API TA_RetCode TA_MASSI_Open( TA_MASSI_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInFastPeriod, int optInSlowPeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MASSI_Update( TA_MASSI_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MASSI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MASSI_UpdateMany( TA_MASSI_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MASSI_Peek( const TA_MASSI_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -14152,6 +15556,15 @@ TA_LIB_API TA_RetCode TA_MAVP_Open( TA_MAVP_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_MAVP_Update( TA_MAVP_Stream *stream, double inReal, double inPeriods, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MAVP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MAVP_UpdateMany( TA_MAVP_Stream *stream, const double inReal[], const double inPeriods[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MAVP_Peek( const TA_MAVP_Stream *stream, double inReal, double inPeriods, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MAVP_Close( TA_MAVP_Stream *stream );
@@ -14238,6 +15651,15 @@ typedef struct TA_MAX_Stream TA_MAX_Stream;
 TA_LIB_API TA_RetCode TA_MAX_Open( TA_MAX_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MAX_Update( TA_MAX_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MAX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MAX_UpdateMany( TA_MAX_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MAX_Peek( const TA_MAX_Stream *stream, double inReal, double *outReal );
 
@@ -14326,6 +15748,15 @@ TA_LIB_API TA_RetCode TA_MAXINDEX_Open( TA_MAXINDEX_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_MAXINDEX_Update( TA_MAXINDEX_Stream *stream, double inReal, int *outInteger );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MAXINDEX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MAXINDEX_UpdateMany( TA_MAXINDEX_Stream *stream, const double inReal[], int nbBars, int outInteger[] );
+;
+
 TA_LIB_API TA_RetCode TA_MAXINDEX_Peek( const TA_MAXINDEX_Stream *stream, double inReal, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_MAXINDEX_Close( TA_MAXINDEX_Stream *stream );
@@ -14412,6 +15843,15 @@ typedef struct TA_MCGD_Stream TA_MCGD_Stream;
 TA_LIB_API TA_RetCode TA_MCGD_Open( TA_MCGD_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MCGD_Update( TA_MCGD_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MCGD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MCGD_UpdateMany( TA_MCGD_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MCGD_Peek( const TA_MCGD_Stream *stream, double inReal, double *outReal );
 
@@ -14500,6 +15940,15 @@ TA_LIB_API TA_RetCode TA_MEDIAN_Open( TA_MEDIAN_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_MEDIAN_Update( TA_MEDIAN_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MEDIAN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MEDIAN_UpdateMany( TA_MEDIAN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MEDIAN_Peek( const TA_MEDIAN_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MEDIAN_Close( TA_MEDIAN_Stream *stream );
@@ -14580,6 +16029,15 @@ typedef struct TA_MEDPRICE_Stream TA_MEDPRICE_Stream;
 TA_LIB_API TA_RetCode TA_MEDPRICE_Open( TA_MEDPRICE_Stream **stream, const double inHigh[], const double inLow[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MEDPRICE_Update( TA_MEDPRICE_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MEDPRICE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MEDPRICE_UpdateMany( TA_MEDPRICE_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MEDPRICE_Peek( const TA_MEDPRICE_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -14674,6 +16132,15 @@ TA_LIB_API TA_RetCode TA_MFI_Open( TA_MFI_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_MFI_Update( TA_MFI_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MFI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MFI_UpdateMany( TA_MFI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MFI_Peek( const TA_MFI_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MFI_Close( TA_MFI_Stream *stream );
@@ -14760,6 +16227,15 @@ typedef struct TA_MIDPOINT_Stream TA_MIDPOINT_Stream;
 TA_LIB_API TA_RetCode TA_MIDPOINT_Open( TA_MIDPOINT_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MIDPOINT_Update( TA_MIDPOINT_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MIDPOINT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MIDPOINT_UpdateMany( TA_MIDPOINT_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MIDPOINT_Peek( const TA_MIDPOINT_Stream *stream, double inReal, double *outReal );
 
@@ -14850,6 +16326,15 @@ TA_LIB_API TA_RetCode TA_MIDPRICE_Open( TA_MIDPRICE_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_MIDPRICE_Update( TA_MIDPRICE_Stream *stream, double inHigh, double inLow, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MIDPRICE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MIDPRICE_UpdateMany( TA_MIDPRICE_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MIDPRICE_Peek( const TA_MIDPRICE_Stream *stream, double inHigh, double inLow, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MIDPRICE_Close( TA_MIDPRICE_Stream *stream );
@@ -14937,6 +16422,15 @@ TA_LIB_API TA_RetCode TA_MIN_Open( TA_MIN_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_MIN_Update( TA_MIN_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MIN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MIN_UpdateMany( TA_MIN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MIN_Peek( const TA_MIN_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MIN_Close( TA_MIN_Stream *stream );
@@ -15023,6 +16517,15 @@ typedef struct TA_MININDEX_Stream TA_MININDEX_Stream;
 TA_LIB_API TA_RetCode TA_MININDEX_Open( TA_MININDEX_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outInteger );
 
 TA_LIB_API TA_RetCode TA_MININDEX_Update( TA_MININDEX_Stream *stream, double inReal, int *outInteger );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MININDEX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MININDEX_UpdateMany( TA_MININDEX_Stream *stream, const double inReal[], int nbBars, int outInteger[] );
+;
 
 TA_LIB_API TA_RetCode TA_MININDEX_Peek( const TA_MININDEX_Stream *stream, double inReal, int *outInteger );
 
@@ -15113,6 +16616,15 @@ TA_LIB_API TA_RetCode TA_MINMAX_Open( TA_MINMAX_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_MINMAX_Update( TA_MINMAX_Stream *stream, double inReal, double *outMin, double *outMax );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MINMAX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MINMAX_UpdateMany( TA_MINMAX_Stream *stream, const double inReal[], int nbBars, double outMin[], double outMax[] );
+;
+
 TA_LIB_API TA_RetCode TA_MINMAX_Peek( const TA_MINMAX_Stream *stream, double inReal, double *outMin, double *outMax );
 
 TA_LIB_API TA_RetCode TA_MINMAX_Close( TA_MINMAX_Stream *stream );
@@ -15201,6 +16713,15 @@ typedef struct TA_MINMAXINDEX_Stream TA_MINMAXINDEX_Stream;
 TA_LIB_API TA_RetCode TA_MINMAXINDEX_Open( TA_MINMAXINDEX_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outMinIdx, int *outMaxIdx );
 
 TA_LIB_API TA_RetCode TA_MINMAXINDEX_Update( TA_MINMAXINDEX_Stream *stream, double inReal, int *outMinIdx, int *outMaxIdx );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MINMAXINDEX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MINMAXINDEX_UpdateMany( TA_MINMAXINDEX_Stream *stream, const double inReal[], int nbBars, int outMinIdx[], int outMaxIdx[] );
+;
 
 TA_LIB_API TA_RetCode TA_MINMAXINDEX_Peek( const TA_MINMAXINDEX_Stream *stream, double inReal, int *outMinIdx, int *outMaxIdx );
 
@@ -15293,6 +16814,15 @@ TA_LIB_API TA_RetCode TA_MINUS_DI_Open( TA_MINUS_DI_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_MINUS_DI_Update( TA_MINUS_DI_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MINUS_DI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MINUS_DI_UpdateMany( TA_MINUS_DI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MINUS_DI_Peek( const TA_MINUS_DI_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MINUS_DI_Close( TA_MINUS_DI_Stream *stream );
@@ -15382,6 +16912,15 @@ TA_LIB_API TA_RetCode TA_MINUS_DM_Open( TA_MINUS_DM_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_MINUS_DM_Update( TA_MINUS_DM_Stream *stream, double inHigh, double inLow, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MINUS_DM_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MINUS_DM_UpdateMany( TA_MINUS_DM_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MINUS_DM_Peek( const TA_MINUS_DM_Stream *stream, double inHigh, double inLow, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MINUS_DM_Close( TA_MINUS_DM_Stream *stream );
@@ -15469,6 +17008,15 @@ TA_LIB_API TA_RetCode TA_MOM_Open( TA_MOM_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_MOM_Update( TA_MOM_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MOM_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MOM_UpdateMany( TA_MOM_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_MOM_Peek( const TA_MOM_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MOM_Close( TA_MOM_Stream *stream );
@@ -15549,6 +17097,15 @@ typedef struct TA_MULT_Stream TA_MULT_Stream;
 TA_LIB_API TA_RetCode TA_MULT_Open( TA_MULT_Stream **stream, const double inReal0[], const double inReal1[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_MULT_Update( TA_MULT_Stream *stream, double inReal0, double inReal1, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_MULT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_MULT_UpdateMany( TA_MULT_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_MULT_Peek( const TA_MULT_Stream *stream, double inReal0, double inReal1, double *outReal );
 
@@ -15641,6 +17198,15 @@ TA_LIB_API TA_RetCode TA_NATR_Open( TA_NATR_Stream **stream, const double inHigh
 
 TA_LIB_API TA_RetCode TA_NATR_Update( TA_NATR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_NATR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_NATR_UpdateMany( TA_NATR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_NATR_Peek( const TA_NATR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_NATR_Close( TA_NATR_Stream *stream );
@@ -15722,6 +17288,15 @@ TA_LIB_API TA_RetCode TA_NVI_Open( TA_NVI_Stream **stream, const double inClose[
 
 TA_LIB_API TA_RetCode TA_NVI_Update( TA_NVI_Stream *stream, double inClose, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_NVI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_NVI_UpdateMany( TA_NVI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_NVI_Peek( const TA_NVI_Stream *stream, double inClose, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_NVI_Close( TA_NVI_Stream *stream );
@@ -15802,6 +17377,15 @@ typedef struct TA_OBV_Stream TA_OBV_Stream;
 TA_LIB_API TA_RetCode TA_OBV_Open( TA_OBV_Stream **stream, const double inReal[], const double inVolume[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_OBV_Update( TA_OBV_Stream *stream, double inReal, double inVolume, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_OBV_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_OBV_UpdateMany( TA_OBV_Stream *stream, const double inReal[], const double inVolume[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_OBV_Peek( const TA_OBV_Stream *stream, double inReal, double inVolume, double *outReal );
 
@@ -15907,6 +17491,15 @@ TA_LIB_API TA_RetCode TA_PERCENTB_Open( TA_PERCENTB_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_PERCENTB_Update( TA_PERCENTB_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PERCENTB_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PERCENTB_UpdateMany( TA_PERCENTB_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_PERCENTB_Peek( const TA_PERCENTB_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PERCENTB_Close( TA_PERCENTB_Stream *stream );
@@ -16000,6 +17593,15 @@ TA_LIB_API TA_RetCode TA_PERCENTILE_Open( TA_PERCENTILE_Stream **stream, const d
 
 TA_LIB_API TA_RetCode TA_PERCENTILE_Update( TA_PERCENTILE_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PERCENTILE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PERCENTILE_UpdateMany( TA_PERCENTILE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_PERCENTILE_Peek( const TA_PERCENTILE_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PERCENTILE_Close( TA_PERCENTILE_Stream *stream );
@@ -16086,6 +17688,15 @@ typedef struct TA_PERCENTRANK_Stream TA_PERCENTRANK_Stream;
 TA_LIB_API TA_RetCode TA_PERCENTRANK_Open( TA_PERCENTRANK_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PERCENTRANK_Update( TA_PERCENTRANK_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PERCENTRANK_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PERCENTRANK_UpdateMany( TA_PERCENTRANK_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_PERCENTRANK_Peek( const TA_PERCENTRANK_Stream *stream, double inReal, double *outReal );
 
@@ -16178,6 +17789,15 @@ TA_LIB_API TA_RetCode TA_PLUS_DI_Open( TA_PLUS_DI_Stream **stream, const double 
 
 TA_LIB_API TA_RetCode TA_PLUS_DI_Update( TA_PLUS_DI_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PLUS_DI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PLUS_DI_UpdateMany( TA_PLUS_DI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_PLUS_DI_Peek( const TA_PLUS_DI_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PLUS_DI_Close( TA_PLUS_DI_Stream *stream );
@@ -16266,6 +17886,15 @@ typedef struct TA_PLUS_DM_Stream TA_PLUS_DM_Stream;
 TA_LIB_API TA_RetCode TA_PLUS_DM_Open( TA_PLUS_DM_Stream **stream, const double inHigh[], const double inLow[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PLUS_DM_Update( TA_PLUS_DM_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PLUS_DM_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PLUS_DM_UpdateMany( TA_PLUS_DM_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_PLUS_DM_Peek( const TA_PLUS_DM_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -16365,6 +17994,15 @@ TA_LIB_API TA_RetCode TA_PPO_Open( TA_PPO_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_PPO_Update( TA_PPO_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PPO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PPO_UpdateMany( TA_PPO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_PPO_Peek( const TA_PPO_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PPO_Close( TA_PPO_Stream *stream );
@@ -16462,6 +18100,15 @@ TA_LIB_API TA_RetCode TA_PSO_Open( TA_PSO_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_PSO_Update( TA_PSO_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PSO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PSO_UpdateMany( TA_PSO_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_PSO_Peek( const TA_PSO_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PSO_Close( TA_PSO_Stream *stream );
@@ -16549,6 +18196,15 @@ TA_LIB_API TA_RetCode TA_PSY_Open( TA_PSY_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_PSY_Update( TA_PSY_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PSY_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PSY_UpdateMany( TA_PSY_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_PSY_Peek( const TA_PSY_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PSY_Close( TA_PSY_Stream *stream );
@@ -16629,6 +18285,15 @@ typedef struct TA_PVI_Stream TA_PVI_Stream;
 TA_LIB_API TA_RetCode TA_PVI_Open( TA_PVI_Stream **stream, const double inClose[], const double inVolume[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PVI_Update( TA_PVI_Stream *stream, double inClose, double inVolume, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PVI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PVI_UpdateMany( TA_PVI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_PVI_Peek( const TA_PVI_Stream *stream, double inClose, double inVolume, double *outReal );
 
@@ -16728,6 +18393,15 @@ TA_LIB_API TA_RetCode TA_PVO_Open( TA_PVO_Stream **stream, const double inVolume
 
 TA_LIB_API TA_RetCode TA_PVO_Update( TA_PVO_Stream *stream, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PVO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PVO_UpdateMany( TA_PVO_Stream *stream, const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_PVO_Peek( const TA_PVO_Stream *stream, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PVO_Close( TA_PVO_Stream *stream );
@@ -16808,6 +18482,15 @@ typedef struct TA_PVT_Stream TA_PVT_Stream;
 TA_LIB_API TA_RetCode TA_PVT_Open( TA_PVT_Stream **stream, const double inClose[], const double inVolume[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_PVT_Update( TA_PVT_Stream *stream, double inClose, double inVolume, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_PVT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_PVT_UpdateMany( TA_PVT_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_PVT_Peek( const TA_PVT_Stream *stream, double inClose, double inVolume, double *outReal );
 
@@ -16898,6 +18581,15 @@ TA_LIB_API TA_RetCode TA_QSTICK_Open( TA_QSTICK_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_QSTICK_Update( TA_QSTICK_Stream *stream, double inOpen, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_QSTICK_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_QSTICK_UpdateMany( TA_QSTICK_Stream *stream, const double inOpen[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_QSTICK_Peek( const TA_QSTICK_Stream *stream, double inOpen, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_QSTICK_Close( TA_QSTICK_Stream *stream );
@@ -16984,6 +18676,15 @@ typedef struct TA_RMA_Stream TA_RMA_Stream;
 TA_LIB_API TA_RetCode TA_RMA_Open( TA_RMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_RMA_Update( TA_RMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_RMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_RMA_UpdateMany( TA_RMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_RMA_Peek( const TA_RMA_Stream *stream, double inReal, double *outReal );
 
@@ -17072,6 +18773,15 @@ TA_LIB_API TA_RetCode TA_ROC_Open( TA_ROC_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_ROC_Update( TA_ROC_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ROC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ROC_UpdateMany( TA_ROC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ROC_Peek( const TA_ROC_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ROC_Close( TA_ROC_Stream *stream );
@@ -17158,6 +18868,15 @@ typedef struct TA_ROCP_Stream TA_ROCP_Stream;
 TA_LIB_API TA_RetCode TA_ROCP_Open( TA_ROCP_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ROCP_Update( TA_ROCP_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ROCP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ROCP_UpdateMany( TA_ROCP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ROCP_Peek( const TA_ROCP_Stream *stream, double inReal, double *outReal );
 
@@ -17246,6 +18965,15 @@ TA_LIB_API TA_RetCode TA_ROCR_Open( TA_ROCR_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_ROCR_Update( TA_ROCR_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ROCR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ROCR_UpdateMany( TA_ROCR_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ROCR_Peek( const TA_ROCR_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ROCR_Close( TA_ROCR_Stream *stream );
@@ -17332,6 +19060,15 @@ typedef struct TA_ROCR100_Stream TA_ROCR100_Stream;
 TA_LIB_API TA_RetCode TA_ROCR100_Open( TA_ROCR100_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ROCR100_Update( TA_ROCR100_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ROCR100_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ROCR100_UpdateMany( TA_ROCR100_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ROCR100_Peek( const TA_ROCR100_Stream *stream, double inReal, double *outReal );
 
@@ -17432,6 +19169,15 @@ TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Open( TA_ROGERSSATCHELL_Stream **stream,
 
 TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Update( TA_ROGERSSATCHELL_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ROGERSSATCHELL_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_UpdateMany( TA_ROGERSSATCHELL_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Peek( const TA_ROGERSSATCHELL_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Close( TA_ROGERSSATCHELL_Stream *stream );
@@ -17518,6 +19264,15 @@ typedef struct TA_RSI_Stream TA_RSI_Stream;
 TA_LIB_API TA_RetCode TA_RSI_Open( TA_RSI_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_RSI_Update( TA_RSI_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_RSI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_RSI_UpdateMany( TA_RSI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_RSI_Peek( const TA_RSI_Stream *stream, double inReal, double *outReal );
 
@@ -17611,6 +19366,15 @@ typedef struct TA_RVI_Stream TA_RVI_Stream;
 TA_LIB_API TA_RetCode TA_RVI_Open( TA_RVI_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int optInStdDevPeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_RVI_Update( TA_RVI_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_RVI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_RVI_UpdateMany( TA_RVI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_RVI_Peek( const TA_RVI_Stream *stream, double inReal, double *outReal );
 
@@ -17707,6 +19471,15 @@ TA_LIB_API TA_RetCode TA_RVIR_Open( TA_RVIR_Stream **stream, const double inHigh
 
 TA_LIB_API TA_RetCode TA_RVIR_Update( TA_RVIR_Stream *stream, double inHigh, double inLow, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_RVIR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_RVIR_UpdateMany( TA_RVIR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_RVIR_Peek( const TA_RVIR_Stream *stream, double inHigh, double inLow, double *outReal );
 
 TA_LIB_API TA_RetCode TA_RVIR_Close( TA_RVIR_Stream *stream );
@@ -17793,6 +19566,15 @@ typedef struct TA_RVOL_Stream TA_RVOL_Stream;
 TA_LIB_API TA_RetCode TA_RVOL_Open( TA_RVOL_Stream **stream, const double inVolume[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_RVOL_Update( TA_RVOL_Stream *stream, double inVolume, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_RVOL_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_RVOL_UpdateMany( TA_RVOL_Stream *stream, const double inVolume[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_RVOL_Peek( const TA_RVOL_Stream *stream, double inVolume, double *outReal );
 
@@ -17888,6 +19670,15 @@ typedef struct TA_SAR_Stream TA_SAR_Stream;
 TA_LIB_API TA_RetCode TA_SAR_Open( TA_SAR_Stream **stream, const double inHigh[], const double inLow[], int historyLen, double optInAcceleration, double optInMaximum, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SAR_Update( TA_SAR_Stream *stream, double inHigh, double inLow, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SAR_UpdateMany( TA_SAR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SAR_Peek( const TA_SAR_Stream *stream, double inHigh, double inLow, double *outReal );
 
@@ -18020,6 +19811,15 @@ TA_LIB_API TA_RetCode TA_SAREXT_Open( TA_SAREXT_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_SAREXT_Update( TA_SAREXT_Stream *stream, double inHigh, double inLow, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SAREXT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SAREXT_UpdateMany( TA_SAREXT_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SAREXT_Peek( const TA_SAREXT_Stream *stream, double inHigh, double inLow, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SAREXT_Close( TA_SAREXT_Stream *stream );
@@ -18119,6 +19919,15 @@ TA_LIB_API TA_RetCode TA_SHARPE_Open( TA_SHARPE_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_SHARPE_Update( TA_SHARPE_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SHARPE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SHARPE_UpdateMany( TA_SHARPE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SHARPE_Peek( const TA_SHARPE_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SHARPE_Close( TA_SHARPE_Stream *stream );
@@ -18212,6 +20021,15 @@ TA_LIB_API TA_RetCode TA_SI_Open( TA_SI_Stream **stream, const double inOpen[], 
 
 TA_LIB_API TA_RetCode TA_SI_Update( TA_SI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SI_UpdateMany( TA_SI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SI_Peek( const TA_SI_Stream *stream, double inOpen, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SI_Close( TA_SI_Stream *stream );
@@ -18291,6 +20109,15 @@ TA_LIB_API TA_RetCode TA_SIN_Open( TA_SIN_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_SIN_Update( TA_SIN_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SIN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SIN_UpdateMany( TA_SIN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SIN_Peek( const TA_SIN_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SIN_Close( TA_SIN_Stream *stream );
@@ -18369,6 +20196,15 @@ typedef struct TA_SINH_Stream TA_SINH_Stream;
 TA_LIB_API TA_RetCode TA_SINH_Open( TA_SINH_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SINH_Update( TA_SINH_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SINH_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SINH_UpdateMany( TA_SINH_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SINH_Peek( const TA_SINH_Stream *stream, double inReal, double *outReal );
 
@@ -18457,6 +20293,15 @@ TA_LIB_API TA_RetCode TA_SKEW_Open( TA_SKEW_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_SKEW_Update( TA_SKEW_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SKEW_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SKEW_UpdateMany( TA_SKEW_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SKEW_Peek( const TA_SKEW_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SKEW_Close( TA_SKEW_Stream *stream );
@@ -18543,6 +20388,15 @@ typedef struct TA_SMA_Stream TA_SMA_Stream;
 TA_LIB_API TA_RetCode TA_SMA_Open( TA_SMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SMA_Update( TA_SMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SMA_UpdateMany( TA_SMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SMA_Peek( const TA_SMA_Stream *stream, double inReal, double *outReal );
 
@@ -18655,6 +20509,15 @@ TA_LIB_API TA_RetCode TA_SMI_Open( TA_SMI_Stream **stream, const double inHigh[]
 
 TA_LIB_API TA_RetCode TA_SMI_Update( TA_SMI_Stream *stream, double inHigh, double inLow, double inClose, double *outSMI, double *outSMISignal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SMI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SMI_UpdateMany( TA_SMI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSMI[], double outSMISignal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SMI_Peek( const TA_SMI_Stream *stream, double inHigh, double inLow, double inClose, double *outSMI, double *outSMISignal );
 
 TA_LIB_API TA_RetCode TA_SMI_Close( TA_SMI_Stream *stream );
@@ -18754,6 +20617,15 @@ TA_LIB_API TA_RetCode TA_SORTINO_Open( TA_SORTINO_Stream **stream, const double 
 
 TA_LIB_API TA_RetCode TA_SORTINO_Update( TA_SORTINO_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SORTINO_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SORTINO_UpdateMany( TA_SORTINO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SORTINO_Peek( const TA_SORTINO_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SORTINO_Close( TA_SORTINO_Stream *stream );
@@ -18832,6 +20704,15 @@ typedef struct TA_SQRT_Stream TA_SQRT_Stream;
 TA_LIB_API TA_RetCode TA_SQRT_Open( TA_SQRT_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SQRT_Update( TA_SQRT_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SQRT_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SQRT_UpdateMany( TA_SQRT_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SQRT_Peek( const TA_SQRT_Stream *stream, double inReal, double *outReal );
 
@@ -18956,6 +20837,15 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Open( TA_SQZMOM_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_SQZMOM_Update( TA_SQZMOM_Stream *stream, double inHigh, double inLow, double inClose, double *outMomentum, int *outSqueeze );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SQZMOM_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SQZMOM_UpdateMany( TA_SQZMOM_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMomentum[], int outSqueeze[] );
+;
+
 TA_LIB_API TA_RetCode TA_SQZMOM_Peek( const TA_SQZMOM_Stream *stream, double inHigh, double inLow, double inClose, double *outMomentum, int *outSqueeze );
 
 TA_LIB_API TA_RetCode TA_SQZMOM_Close( TA_SQZMOM_Stream *stream );
@@ -19042,6 +20932,15 @@ typedef struct TA_SSF_Stream TA_SSF_Stream;
 TA_LIB_API TA_RetCode TA_SSF_Open( TA_SSF_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SSF_Update( TA_SSF_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SSF_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SSF_UpdateMany( TA_SSF_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SSF_Peek( const TA_SSF_Stream *stream, double inReal, double *outReal );
 
@@ -19142,6 +21041,15 @@ TA_LIB_API TA_RetCode TA_STC_Open( TA_STC_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_STC_Update( TA_STC_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_STC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_STC_UpdateMany( TA_STC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_STC_Peek( const TA_STC_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_STC_Close( TA_STC_Stream *stream );
@@ -19234,6 +21142,15 @@ typedef struct TA_STDDEV_Stream TA_STDDEV_Stream;
 TA_LIB_API TA_RetCode TA_STDDEV_Open( TA_STDDEV_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double optInNbDev, double *outReal );
 
 TA_LIB_API TA_RetCode TA_STDDEV_Update( TA_STDDEV_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_STDDEV_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_STDDEV_UpdateMany( TA_STDDEV_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_STDDEV_Peek( const TA_STDDEV_Stream *stream, double inReal, double *outReal );
 
@@ -19351,6 +21268,15 @@ TA_LIB_API TA_RetCode TA_STOCH_Open( TA_STOCH_Stream **stream, const double inHi
 
 TA_LIB_API TA_RetCode TA_STOCH_Update( TA_STOCH_Stream *stream, double inHigh, double inLow, double inClose, double *outSlowK, double *outSlowD );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_STOCH_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_STOCH_UpdateMany( TA_STOCH_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSlowK[], double outSlowD[] );
+;
+
 TA_LIB_API TA_RetCode TA_STOCH_Peek( const TA_STOCH_Stream *stream, double inHigh, double inLow, double inClose, double *outSlowK, double *outSlowD );
 
 TA_LIB_API TA_RetCode TA_STOCH_Close( TA_STOCH_Stream *stream );
@@ -19454,6 +21380,15 @@ typedef struct TA_STOCHF_Stream TA_STOCHF_Stream;
 TA_LIB_API TA_RetCode TA_STOCHF_Open( TA_STOCHF_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, int optInFastK_Period, int optInFastD_Period, TA_MAType optInFastD_MAType, double *outFastK, double *outFastD );
 
 TA_LIB_API TA_RetCode TA_STOCHF_Update( TA_STOCHF_Stream *stream, double inHigh, double inLow, double inClose, double *outFastK, double *outFastD );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_STOCHF_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_STOCHF_UpdateMany( TA_STOCHF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outFastK[], double outFastD[] );
+;
 
 TA_LIB_API TA_RetCode TA_STOCHF_Peek( const TA_STOCHF_Stream *stream, double inHigh, double inLow, double inClose, double *outFastK, double *outFastD );
 
@@ -19561,6 +21496,15 @@ TA_LIB_API TA_RetCode TA_STOCHRSI_Open( TA_STOCHRSI_Stream **stream, const doubl
 
 TA_LIB_API TA_RetCode TA_STOCHRSI_Update( TA_STOCHRSI_Stream *stream, double inReal, double *outFastK, double *outFastD );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_STOCHRSI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_STOCHRSI_UpdateMany( TA_STOCHRSI_Stream *stream, const double inReal[], int nbBars, double outFastK[], double outFastD[] );
+;
+
 TA_LIB_API TA_RetCode TA_STOCHRSI_Peek( const TA_STOCHRSI_Stream *stream, double inReal, double *outFastK, double *outFastD );
 
 TA_LIB_API TA_RetCode TA_STOCHRSI_Close( TA_STOCHRSI_Stream *stream );
@@ -19641,6 +21585,15 @@ typedef struct TA_SUB_Stream TA_SUB_Stream;
 TA_LIB_API TA_RetCode TA_SUB_Open( TA_SUB_Stream **stream, const double inReal0[], const double inReal1[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SUB_Update( TA_SUB_Stream *stream, double inReal0, double inReal1, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SUB_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SUB_UpdateMany( TA_SUB_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SUB_Peek( const TA_SUB_Stream *stream, double inReal0, double inReal1, double *outReal );
 
@@ -19728,6 +21681,15 @@ typedef struct TA_SUM_Stream TA_SUM_Stream;
 TA_LIB_API TA_RetCode TA_SUM_Open( TA_SUM_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SUM_Update( TA_SUM_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SUM_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SUM_UpdateMany( TA_SUM_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SUM_Peek( const TA_SUM_Stream *stream, double inReal, double *outReal );
 
@@ -19828,6 +21790,15 @@ TA_LIB_API TA_RetCode TA_SUPERTREND_Open( TA_SUPERTREND_Stream **stream, const d
 
 TA_LIB_API TA_RetCode TA_SUPERTREND_Update( TA_SUPERTREND_Stream *stream, double inHigh, double inLow, double inClose, double *outSupertrend, int *outTrend );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SUPERTREND_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SUPERTREND_UpdateMany( TA_SUPERTREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSupertrend[], int outTrend[] );
+;
+
 TA_LIB_API TA_RetCode TA_SUPERTREND_Peek( const TA_SUPERTREND_Stream *stream, double inHigh, double inLow, double inClose, double *outSupertrend, int *outTrend );
 
 TA_LIB_API TA_RetCode TA_SUPERTREND_Close( TA_SUPERTREND_Stream *stream );
@@ -19914,6 +21885,15 @@ typedef struct TA_SWAK_2PHP_Stream TA_SWAK_2PHP_Stream;
 TA_LIB_API TA_RetCode TA_SWAK_2PHP_Open( TA_SWAK_2PHP_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SWAK_2PHP_Update( TA_SWAK_2PHP_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SWAK_2PHP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SWAK_2PHP_UpdateMany( TA_SWAK_2PHP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SWAK_2PHP_Peek( const TA_SWAK_2PHP_Stream *stream, double inReal, double *outReal );
 
@@ -20008,6 +21988,15 @@ TA_LIB_API TA_RetCode TA_SWAK_BP_Open( TA_SWAK_BP_Stream **stream, const double 
 
 TA_LIB_API TA_RetCode TA_SWAK_BP_Update( TA_SWAK_BP_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SWAK_BP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SWAK_BP_UpdateMany( TA_SWAK_BP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SWAK_BP_Peek( const TA_SWAK_BP_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SWAK_BP_Close( TA_SWAK_BP_Stream *stream );
@@ -20094,6 +22083,15 @@ typedef struct TA_SWAK_BUTTER_Stream TA_SWAK_BUTTER_Stream;
 TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Open( TA_SWAK_BUTTER_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Update( TA_SWAK_BUTTER_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SWAK_BUTTER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SWAK_BUTTER_UpdateMany( TA_SWAK_BUTTER_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Peek( const TA_SWAK_BUTTER_Stream *stream, double inReal, double *outReal );
 
@@ -20182,6 +22180,15 @@ TA_LIB_API TA_RetCode TA_SWAK_GAUSS_Open( TA_SWAK_GAUSS_Stream **stream, const d
 
 TA_LIB_API TA_RetCode TA_SWAK_GAUSS_Update( TA_SWAK_GAUSS_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SWAK_GAUSS_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SWAK_GAUSS_UpdateMany( TA_SWAK_GAUSS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_SWAK_GAUSS_Peek( const TA_SWAK_GAUSS_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SWAK_GAUSS_Close( TA_SWAK_GAUSS_Stream *stream );
@@ -20268,6 +22275,15 @@ typedef struct TA_SWAK_HP_Stream TA_SWAK_HP_Stream;
 TA_LIB_API TA_RetCode TA_SWAK_HP_Open( TA_SWAK_HP_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_SWAK_HP_Update( TA_SWAK_HP_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_SWAK_HP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_SWAK_HP_UpdateMany( TA_SWAK_HP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_SWAK_HP_Peek( const TA_SWAK_HP_Stream *stream, double inReal, double *outReal );
 
@@ -20362,6 +22378,15 @@ TA_LIB_API TA_RetCode TA_T3_Open( TA_T3_Stream **stream, const double inReal[], 
 
 TA_LIB_API TA_RetCode TA_T3_Update( TA_T3_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_T3_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_T3_UpdateMany( TA_T3_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_T3_Peek( const TA_T3_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_T3_Close( TA_T3_Stream *stream );
@@ -20441,6 +22466,15 @@ TA_LIB_API TA_RetCode TA_TAN_Open( TA_TAN_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_TAN_Update( TA_TAN_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TAN_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TAN_UpdateMany( TA_TAN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_TAN_Peek( const TA_TAN_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TAN_Close( TA_TAN_Stream *stream );
@@ -20519,6 +22553,15 @@ typedef struct TA_TANH_Stream TA_TANH_Stream;
 TA_LIB_API TA_RetCode TA_TANH_Open( TA_TANH_Stream **stream, const double inReal[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TANH_Update( TA_TANH_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TANH_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TANH_UpdateMany( TA_TANH_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_TANH_Peek( const TA_TANH_Stream *stream, double inReal, double *outReal );
 
@@ -20607,6 +22650,15 @@ TA_LIB_API TA_RetCode TA_TEMA_Open( TA_TEMA_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_TEMA_Update( TA_TEMA_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TEMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TEMA_UpdateMany( TA_TEMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_TEMA_Peek( const TA_TEMA_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TEMA_Close( TA_TEMA_Stream *stream );
@@ -20689,6 +22741,15 @@ typedef struct TA_TRANGE_Stream TA_TRANGE_Stream;
 TA_LIB_API TA_RetCode TA_TRANGE_Open( TA_TRANGE_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TRANGE_Update( TA_TRANGE_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TRANGE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TRANGE_UpdateMany( TA_TRANGE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_TRANGE_Peek( const TA_TRANGE_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -20777,6 +22838,15 @@ TA_LIB_API TA_RetCode TA_TRIMA_Open( TA_TRIMA_Stream **stream, const double inRe
 
 TA_LIB_API TA_RetCode TA_TRIMA_Update( TA_TRIMA_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TRIMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TRIMA_UpdateMany( TA_TRIMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_TRIMA_Peek( const TA_TRIMA_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TRIMA_Close( TA_TRIMA_Stream *stream );
@@ -20864,6 +22934,15 @@ TA_LIB_API TA_RetCode TA_TRIX_Open( TA_TRIX_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_TRIX_Update( TA_TRIX_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TRIX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TRIX_UpdateMany( TA_TRIX_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_TRIX_Peek( const TA_TRIX_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TRIX_Close( TA_TRIX_Stream *stream );
@@ -20950,6 +23029,15 @@ typedef struct TA_TSF_Stream TA_TSF_Stream;
 TA_LIB_API TA_RetCode TA_TSF_Open( TA_TSF_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TSF_Update( TA_TSF_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TSF_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TSF_UpdateMany( TA_TSF_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_TSF_Peek( const TA_TSF_Stream *stream, double inReal, double *outReal );
 
@@ -21044,6 +23132,15 @@ TA_LIB_API TA_RetCode TA_TSI_Open( TA_TSI_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_TSI_Update( TA_TSI_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TSI_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TSI_UpdateMany( TA_TSI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_TSI_Peek( const TA_TSI_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TSI_Close( TA_TSI_Stream *stream );
@@ -21126,6 +23223,15 @@ typedef struct TA_TYPPRICE_Stream TA_TYPPRICE_Stream;
 TA_LIB_API TA_RetCode TA_TYPPRICE_Open( TA_TYPPRICE_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_TYPPRICE_Update( TA_TYPPRICE_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_TYPPRICE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_TYPPRICE_UpdateMany( TA_TYPPRICE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_TYPPRICE_Peek( const TA_TYPPRICE_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -21214,6 +23320,15 @@ TA_LIB_API TA_RetCode TA_ULCER_Open( TA_ULCER_Stream **stream, const double inRe
 
 TA_LIB_API TA_RetCode TA_ULCER_Update( TA_ULCER_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ULCER_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_UpdateMany( TA_ULCER_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ULCER_Peek( const TA_ULCER_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ULCER_Close( TA_ULCER_Stream *stream );
@@ -21300,6 +23415,15 @@ typedef struct TA_ULCER_ROLL_Stream TA_ULCER_ROLL_Stream;
 TA_LIB_API TA_RetCode TA_ULCER_ROLL_Open( TA_ULCER_ROLL_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ULCER_ROLL_Update( TA_ULCER_ROLL_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ULCER_ROLL_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ULCER_ROLL_UpdateMany( TA_ULCER_ROLL_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ULCER_ROLL_Peek( const TA_ULCER_ROLL_Stream *stream, double inReal, double *outReal );
 
@@ -21404,6 +23528,15 @@ TA_LIB_API TA_RetCode TA_ULTOSC_Open( TA_ULTOSC_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_ULTOSC_Update( TA_ULTOSC_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ULTOSC_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ULTOSC_UpdateMany( TA_ULTOSC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_ULTOSC_Peek( const TA_ULTOSC_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ULTOSC_Close( TA_ULTOSC_Stream *stream );
@@ -21497,6 +23630,15 @@ TA_LIB_API TA_RetCode TA_VAR_Open( TA_VAR_Stream **stream, const double inReal[]
 
 TA_LIB_API TA_RetCode TA_VAR_Update( TA_VAR_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_VAR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_VAR_UpdateMany( TA_VAR_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_VAR_Peek( const TA_VAR_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_VAR_Close( TA_VAR_Stream *stream );
@@ -21583,6 +23725,15 @@ typedef struct TA_VHF_Stream TA_VHF_Stream;
 TA_LIB_API TA_RetCode TA_VHF_Open( TA_VHF_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_VHF_Update( TA_VHF_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_VHF_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_VHF_UpdateMany( TA_VHF_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_VHF_Peek( const TA_VHF_Stream *stream, double inReal, double *outReal );
 
@@ -21677,6 +23828,15 @@ TA_LIB_API TA_RetCode TA_VIDYA_Open( TA_VIDYA_Stream **stream, const double inRe
 
 TA_LIB_API TA_RetCode TA_VIDYA_Update( TA_VIDYA_Stream *stream, double inReal, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_VIDYA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_VIDYA_UpdateMany( TA_VIDYA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_VIDYA_Peek( const TA_VIDYA_Stream *stream, double inReal, double *outReal );
 
 TA_LIB_API TA_RetCode TA_VIDYA_Close( TA_VIDYA_Stream *stream );
@@ -21770,6 +23930,15 @@ TA_LIB_API TA_RetCode TA_VORTEX_Open( TA_VORTEX_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_VORTEX_Update( TA_VORTEX_Stream *stream, double inHigh, double inLow, double inClose, double *outPlusVI, double *outMinusVI );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_VORTEX_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_VORTEX_UpdateMany( TA_VORTEX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outPlusVI[], double outMinusVI[] );
+;
+
 TA_LIB_API TA_RetCode TA_VORTEX_Peek( const TA_VORTEX_Stream *stream, double inHigh, double inLow, double inClose, double *outPlusVI, double *outMinusVI );
 
 TA_LIB_API TA_RetCode TA_VORTEX_Close( TA_VORTEX_Stream *stream );
@@ -21854,6 +24023,15 @@ typedef struct TA_VWAP_Stream TA_VWAP_Stream;
 TA_LIB_API TA_RetCode TA_VWAP_Open( TA_VWAP_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_VWAP_Update( TA_VWAP_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_VWAP_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_VWAP_UpdateMany( TA_VWAP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_VWAP_Peek( const TA_VWAP_Stream *stream, double inHigh, double inLow, double inClose, double inVolume, double *outReal );
 
@@ -21944,6 +24122,15 @@ TA_LIB_API TA_RetCode TA_VWMA_Open( TA_VWMA_Stream **stream, const double inReal
 
 TA_LIB_API TA_RetCode TA_VWMA_Update( TA_VWMA_Stream *stream, double inReal, double inVolume, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_VWMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_VWMA_UpdateMany( TA_VWMA_Stream *stream, const double inReal[], const double inVolume[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_VWMA_Peek( const TA_VWMA_Stream *stream, double inReal, double inVolume, double *outReal );
 
 TA_LIB_API TA_RetCode TA_VWMA_Close( TA_VWMA_Stream *stream );
@@ -22026,6 +24213,15 @@ typedef struct TA_WAD_Stream TA_WAD_Stream;
 TA_LIB_API TA_RetCode TA_WAD_Open( TA_WAD_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_WAD_Update( TA_WAD_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_WAD_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_WAD_UpdateMany( TA_WAD_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_WAD_Peek( const TA_WAD_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -22132,6 +24328,15 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Open( TA_WAVETREND_Stream **stream, const dou
 
 TA_LIB_API TA_RetCode TA_WAVETREND_Update( TA_WAVETREND_Stream *stream, double inHigh, double inLow, double inClose, double *outWT1, double *outWT2 );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_WAVETREND_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_WAVETREND_UpdateMany( TA_WAVETREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outWT1[], double outWT2[] );
+;
+
 TA_LIB_API TA_RetCode TA_WAVETREND_Peek( const TA_WAVETREND_Stream *stream, double inHigh, double inLow, double inClose, double *outWT1, double *outWT2 );
 
 TA_LIB_API TA_RetCode TA_WAVETREND_Close( TA_WAVETREND_Stream *stream );
@@ -22214,6 +24419,15 @@ typedef struct TA_WCLPRICE_Stream TA_WCLPRICE_Stream;
 TA_LIB_API TA_RetCode TA_WCLPRICE_Open( TA_WCLPRICE_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int historyLen, double *outReal );
 
 TA_LIB_API TA_RetCode TA_WCLPRICE_Update( TA_WCLPRICE_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_WCLPRICE_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_WCLPRICE_UpdateMany( TA_WCLPRICE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_WCLPRICE_Peek( const TA_WCLPRICE_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
@@ -22306,6 +24520,15 @@ TA_LIB_API TA_RetCode TA_WILLR_Open( TA_WILLR_Stream **stream, const double inHi
 
 TA_LIB_API TA_RetCode TA_WILLR_Update( TA_WILLR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_WILLR_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_WILLR_UpdateMany( TA_WILLR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
+;
+
 TA_LIB_API TA_RetCode TA_WILLR_Peek( const TA_WILLR_Stream *stream, double inHigh, double inLow, double inClose, double *outReal );
 
 TA_LIB_API TA_RetCode TA_WILLR_Close( TA_WILLR_Stream *stream );
@@ -22392,6 +24615,15 @@ typedef struct TA_WMA_Stream TA_WMA_Stream;
 TA_LIB_API TA_RetCode TA_WMA_Open( TA_WMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_WMA_Update( TA_WMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_WMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_WMA_UpdateMany( TA_WMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_WMA_Peek( const TA_WMA_Stream *stream, double inReal, double *outReal );
 
@@ -22492,6 +24724,15 @@ TA_LIB_API TA_RetCode TA_ZIGZAG_Open( TA_ZIGZAG_Stream **stream, const double in
 
 TA_LIB_API TA_RetCode TA_ZIGZAG_Update( TA_ZIGZAG_Stream *stream, double inHigh, double inLow, double *outZigZag, int *outTrend, int *outPivotIdx );
 
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ZIGZAG_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ZIGZAG_UpdateMany( TA_ZIGZAG_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outZigZag[], int outTrend[], int outPivotIdx[] );
+;
+
 TA_LIB_API TA_RetCode TA_ZIGZAG_Peek( const TA_ZIGZAG_Stream *stream, double inHigh, double inLow, double *outZigZag, int *outTrend, int *outPivotIdx );
 
 TA_LIB_API TA_RetCode TA_ZIGZAG_Close( TA_ZIGZAG_Stream *stream );
@@ -22578,6 +24819,15 @@ typedef struct TA_ZLEMA_Stream TA_ZLEMA_Stream;
 TA_LIB_API TA_RetCode TA_ZLEMA_Open( TA_ZLEMA_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
 
 TA_LIB_API TA_RetCode TA_ZLEMA_Update( TA_ZLEMA_Stream *stream, double inReal, double *outReal );
+
+
+/*
+ * UpdateMany: consume up to nbBars consecutive bars using the same
+ * transition as Update. If a bar is rejected, earlier bars in the chunk remain
+ * committed; query TA_ZLEMA_OutRange to see how far the stream advanced.
+ */
+TA_LIB_API TA_RetCode TA_ZLEMA_UpdateMany( TA_ZLEMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
+;
 
 TA_LIB_API TA_RetCode TA_ZLEMA_Peek( const TA_ZLEMA_Stream *stream, double inReal, double *outReal );
 

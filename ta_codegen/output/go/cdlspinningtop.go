@@ -462,6 +462,22 @@ func (sp *CDLSPINNINGTOPStream) Update(inOpen, inHigh, inLow, inClose float64) (
 	sp.ringPos_BodyTrailingIdx = ringPosL_BodyTrailingIdx
 	return sp.cur_outInteger, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *CDLSPINNINGTOPStream) UpdateMany(inOpen []float64, inHigh []float64, inLow []float64, inClose []float64, outInteger []int32) error {
+	nbBars := len(inOpen)
+	if len(inHigh) != nbBars { return BadParam }
+	if len(inLow) != nbBars { return BadParam }
+	if len(inClose) != nbBars { return BadParam }
+	if len(outInteger) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, err := sp.Update(inOpen[i], inHigh[i], inLow[i], inClose[i])
+	    if err != nil { return err }
+	    outInteger[i] = value0
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inOpen, inHigh, inLow and
 // inClose), changing nothing. It returns [BadParam] for a bar value that is not

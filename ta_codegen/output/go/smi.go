@@ -733,6 +733,23 @@ func (sp *SMIStream) Update(inHigh, inLow, inClose float64) (float64, float64, e
 	sp.today = sp.today + 1
 	return sp.cur_outSMI, sp.cur_outSMISignal, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *SMIStream) UpdateMany(inHigh []float64, inLow []float64, inClose []float64, outSMI []float64, outSMISignal []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(inClose) != nbBars { return BadParam }
+	if len(outSMI) < nbBars { return BadParam }
+	if len(outSMISignal) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inHigh[i], inLow[i], inClose[i])
+	    if err != nil { return err }
+	    outSMI[i] = value0
+	    outSMISignal[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh, inLow and
 // inClose), changing nothing. It returns [BadParam] for a bar value that is not

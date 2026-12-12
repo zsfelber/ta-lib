@@ -795,6 +795,24 @@ export class SqzmomStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outMomentum: Float64Array, outSqueeze: Int32Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('SQZMOM updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('SQZMOM updateMany', RetCode.BAD_PARAM);
+    if (outMomentum.length < nbBars) throw streamFailure('SQZMOM updateMany', RetCode.BAD_PARAM);
+    if (outSqueeze.length < nbBars) throw streamFailure('SQZMOM updateMany', RetCode.BAD_PARAM);
+    const out = new SqzmomOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outMomentum[i] = out.outMomentum;
+      outSqueeze[i] = out.outSqueeze;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

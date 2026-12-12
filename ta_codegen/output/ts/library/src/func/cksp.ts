@@ -1027,6 +1027,24 @@ export class CkspStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outHighStop: Float64Array, outLowStop: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('CKSP updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('CKSP updateMany', RetCode.BAD_PARAM);
+    if (outHighStop.length < nbBars) throw streamFailure('CKSP updateMany', RetCode.BAD_PARAM);
+    if (outLowStop.length < nbBars) throw streamFailure('CKSP updateMany', RetCode.BAD_PARAM);
+    const out = new CkspOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outHighStop[i] = out.outHighStop;
+      outLowStop[i] = out.outLowStop;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

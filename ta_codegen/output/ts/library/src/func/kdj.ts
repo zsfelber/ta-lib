@@ -635,6 +635,26 @@ export class KdjStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outK: Float64Array, outD: Float64Array, outJ: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('KDJ updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('KDJ updateMany', RetCode.BAD_PARAM);
+    if (outK.length < nbBars) throw streamFailure('KDJ updateMany', RetCode.BAD_PARAM);
+    if (outD.length < nbBars) throw streamFailure('KDJ updateMany', RetCode.BAD_PARAM);
+    if (outJ.length < nbBars) throw streamFailure('KDJ updateMany', RetCode.BAD_PARAM);
+    const out = new KdjOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outK[i] = out.outK;
+      outD[i] = out.outD;
+      outJ[i] = out.outJ;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

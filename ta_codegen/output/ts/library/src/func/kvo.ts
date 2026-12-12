@@ -826,6 +826,25 @@ export class KvoStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, inVolume: Float64Array, outKVO: Float64Array, outKVOSignal: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('KVO updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('KVO updateMany', RetCode.BAD_PARAM);
+    if (inVolume.length !== nbBars) throw streamFailure('KVO updateMany', RetCode.BAD_PARAM);
+    if (outKVO.length < nbBars) throw streamFailure('KVO updateMany', RetCode.BAD_PARAM);
+    if (outKVOSignal.length < nbBars) throw streamFailure('KVO updateMany', RetCode.BAD_PARAM);
+    const out = new KvoOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], inVolume[i], out);
+      outKVO[i] = out.outKvo;
+      outKVOSignal[i] = out.outKvoSignal;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

@@ -1080,6 +1080,22 @@ export class MamaStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outMAMA: Float64Array, outFAMA: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outMAMA.length < nbBars) throw streamFailure('MAMA updateMany', RetCode.BAD_PARAM);
+    if (outFAMA.length < nbBars) throw streamFailure('MAMA updateMany', RetCode.BAD_PARAM);
+    const out = new MamaOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outMAMA[i] = out.outMama;
+      outFAMA[i] = out.outFama;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

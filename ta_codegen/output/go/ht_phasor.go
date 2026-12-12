@@ -672,6 +672,21 @@ func (sp *HT_PHASORStream) Update(inReal float64) (float64, float64, error) {
 	sp.streamParity = 1 - sp.streamParity
 	return sp.cur_outInPhase, sp.cur_outQuadrature, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *HT_PHASORStream) UpdateMany(inReal []float64, outInPhase []float64, outQuadrature []float64) error {
+	nbBars := len(inReal)
+	if len(outInPhase) < nbBars { return BadParam }
+	if len(outQuadrature) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outInPhase[i] = value0
+	    outQuadrature[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

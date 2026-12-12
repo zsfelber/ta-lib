@@ -592,6 +592,24 @@ export class EriStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outBullPower: Float64Array, outBearPower: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('ERI updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('ERI updateMany', RetCode.BAD_PARAM);
+    if (outBullPower.length < nbBars) throw streamFailure('ERI updateMany', RetCode.BAD_PARAM);
+    if (outBearPower.length < nbBars) throw streamFailure('ERI updateMany', RetCode.BAD_PARAM);
+    const out = new EriOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outBullPower[i] = out.outBullPower;
+      outBearPower[i] = out.outBearPower;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

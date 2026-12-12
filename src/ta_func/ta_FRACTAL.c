@@ -695,6 +695,26 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Close( TA_FRACTAL_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_FRACTAL_UpdateMany( TA_FRACTAL_Stream *stream, const double inHigh[], const double inLow[], int nbBars, int outSwingHigh[], int outSwingLow[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSwingHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSwingLow ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_FRACTAL_Update( stream, inHigh[i], inLow[i], &outSwingHigh[i], &outSwingLow[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_FRACTAL_Value( const TA_FRACTAL_Stream *stream, int *outSwingHigh, int *outSwingLow )
 {
    if( !stream || !outSwingHigh || !outSwingLow ) return TA_BAD_PARAM;

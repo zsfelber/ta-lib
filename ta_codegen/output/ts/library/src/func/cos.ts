@@ -347,6 +347,18 @@ export class CosStream {
     return this.cur_outReal;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outReal: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outReal.length < nbBars) throw streamFailure('COS updateMany', RetCode.BAD_PARAM);
+    for (let i = 0; i < nbBars; i++) {
+      outReal[i] = this.update(inReal[i]);
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

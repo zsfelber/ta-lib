@@ -896,6 +896,26 @@ TA_LIB_API TA_RetCode TA_MACDFIX_Close( TA_MACDFIX_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_MACDFIX_UpdateMany( TA_MACDFIX_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMACD ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMACDSignal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMACDHist ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_MACDFIX_Update( stream, inReal[i], &outMACD[i], &outMACDSignal[i], &outMACDHist[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_MACDFIX_Value( const TA_MACDFIX_Stream *stream, double *outMACD, double *outMACDSignal, double *outMACDHist )
 {
    if( !stream || !outMACD || !outMACDSignal || !outMACDHist ) return TA_BAD_PARAM;

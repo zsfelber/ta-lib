@@ -431,6 +431,19 @@ export class ImiStream {
     return this.cur_outReal;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inOpen: Float64Array, inClose: Float64Array, outReal: Float64Array): void {
+    const nbBars = inOpen.length;
+    if (inClose.length !== nbBars) throw streamFailure('IMI updateMany', RetCode.BAD_PARAM);
+    if (outReal.length < nbBars) throw streamFailure('IMI updateMany', RetCode.BAD_PARAM);
+    for (let i = 0; i < nbBars; i++) {
+      outReal[i] = this.update(inOpen[i], inClose[i]);
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

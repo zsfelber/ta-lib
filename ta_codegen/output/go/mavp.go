@@ -394,6 +394,20 @@ func (sp *MAVPStream) Update(inReal, inPeriods float64) (float64, error) {
 	sp.outRangeCount++
 	return sp.cur_outReal, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *MAVPStream) UpdateMany(inReal []float64, inPeriods []float64, outReal []float64) error {
+	nbBars := len(inReal)
+	if len(inPeriods) != nbBars { return BadParam }
+	if len(outReal) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, err := sp.Update(inReal[i], inPeriods[i])
+	    if err != nil { return err }
+	    outReal[i] = value0
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inReal and inPeriods),
 // changing nothing. It returns [BadParam] for a bar value that is not finite.

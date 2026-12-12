@@ -49,7 +49,7 @@
 #define DEFAULT_ITERS  500
 #define BENCH_PASSES   9
 #define MAX_POINTS     200000
-#define NB_APIS        4
+#define NB_APIS        6
 #define NB_SAMPLES     BENCH_PASSES
 #define MAX_OUTPUTS    3
 
@@ -57,7 +57,9 @@ enum {
    API_DIRECT_BATCH = 0,
    API_ABSTRACT_BATCH,
    API_FULL_OPEN_FILL,
-   API_PREFIX_UPDATES
+   API_UPDATE_MANY_1,
+   API_UPDATE_MANY_100,
+   API_UPDATE_MANY_1000
 };
 
 typedef struct
@@ -99,6 +101,8 @@ static TA_Real *g_oi;
 static TA_Real *g_periods;
 static BenchState *g_active;
 static int g_noisy;
+static int g_updateChunkBars = 1;
+static const int g_updateChunkSizes[3] = { 1, 100, 1000 };
 
 static long long nanotime(void)
 {
@@ -163,9 +167,16 @@ static TA_RetCode run_sma_prefix_updates(void)
       (int)g_active->opt[0], &beg, &nb, g_active->prefix[0] );
    if( rc == TA_SUCCESS && (beg != g_active->beg || nb != 1) )
       rc = TA_INTERNAL_ERROR;
-   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; i++ )
-      rc = TA_SMA_Update( stream, g_close[i],
-                          &g_active->prefix[0][i - beg] );
+   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; )
+   {
+      int chunk = g_points - i;
+      if( chunk > g_updateChunkBars )
+         chunk = g_updateChunkBars;
+      rc = TA_SMA_UpdateMany( stream, g_close + i, chunk,
+                              g_active->prefix[0] + (i - beg) );
+      if( rc == TA_SUCCESS )
+         i += chunk;
+   }
    if( stream )
    {
       TA_RetCode closeRc = TA_SMA_Close( stream );
@@ -208,9 +219,16 @@ static TA_RetCode run_ma_prefix_updates(void)
       &beg, &nb, g_active->prefix[0] );
    if( rc == TA_SUCCESS && (beg != g_active->beg || nb != 1) )
       rc = TA_INTERNAL_ERROR;
-   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; i++ )
-      rc = TA_MA_Update( stream, g_close[i],
-                         &g_active->prefix[0][i - beg] );
+   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; )
+   {
+      int chunk = g_points - i;
+      if( chunk > g_updateChunkBars )
+         chunk = g_updateChunkBars;
+      rc = TA_MA_UpdateMany( stream, g_close + i, chunk,
+                             g_active->prefix[0] + (i - beg) );
+      if( rc == TA_SUCCESS )
+         i += chunk;
+   }
    if( stream )
    {
       TA_RetCode closeRc = TA_MA_Close( stream );
@@ -256,10 +274,17 @@ static TA_RetCode run_bbands_prefix_updates(void)
       g_active->prefix[0], g_active->prefix[1], g_active->prefix[2] );
    if( rc == TA_SUCCESS && (beg != g_active->beg || nb != 1) )
       rc = TA_INTERNAL_ERROR;
-   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; i++ )
-      rc = TA_BBANDS_Update( stream, g_close[i],
-         &g_active->prefix[0][i - beg], &g_active->prefix[1][i - beg],
-         &g_active->prefix[2][i - beg] );
+   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; )
+   {
+      int chunk = g_points - i;
+      if( chunk > g_updateChunkBars )
+         chunk = g_updateChunkBars;
+      rc = TA_BBANDS_UpdateMany( stream, g_close + i, chunk,
+         g_active->prefix[0] + (i - beg), g_active->prefix[1] + (i - beg),
+         g_active->prefix[2] + (i - beg) );
+      if( rc == TA_SUCCESS )
+         i += chunk;
+   }
    if( stream )
    {
       TA_RetCode closeRc = TA_BBANDS_Close( stream );
@@ -301,9 +326,16 @@ static TA_RetCode run_atr_prefix_updates(void)
       (int)g_active->opt[0], &beg, &nb, g_active->prefix[0] );
    if( rc == TA_SUCCESS && (beg != g_active->beg || nb != 1) )
       rc = TA_INTERNAL_ERROR;
-   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; i++ )
-      rc = TA_ATR_Update( stream, g_high[i], g_low[i], g_close[i],
-                          &g_active->prefix[0][i - beg] );
+   for( i = prefixLen; rc == TA_SUCCESS && i < g_points; )
+   {
+      int chunk = g_points - i;
+      if( chunk > g_updateChunkBars )
+         chunk = g_updateChunkBars;
+      rc = TA_ATR_UpdateMany( stream, g_high + i, g_low + i, g_close + i,
+                              chunk, g_active->prefix[0] + (i - beg) );
+      if( rc == TA_SUCCESS )
+         i += chunk;
+   }
    if( stream )
    {
       TA_RetCode closeRc = TA_ATR_Close( stream );
@@ -488,20 +520,24 @@ static int check_case( const BenchCase *test, BenchState *state )
          return 0;
       }
 
-   rc = test->prefixAndUpdates();
-   if( rc != TA_SUCCESS )
+   for( int chunkIndex = 0; chunkIndex < 3; chunkIndex++ )
    {
-      fprintf( stderr, "%s: prefix OpenAndFill + updates returned %d\n",
-               test->name, rc );
-      return 0;
-   }
-   for( i = 0; i < state->nbOutput; i++ )
-      if( !compare_values( state->batch[i], state->prefix[i], state->nb ) )
+      g_updateChunkBars = g_updateChunkSizes[chunkIndex];
+      rc = test->prefixAndUpdates();
+      if( rc != TA_SUCCESS )
       {
-         fprintf( stderr, "%s: prefix OpenAndFill + updates output %d differs\n",
-                  test->name, i );
+         fprintf( stderr, "%s: prefix OpenAndFill + UpdateMany(%d) returned %d\n",
+                  test->name, g_updateChunkBars, rc );
          return 0;
       }
+      for( i = 0; i < state->nbOutput; i++ )
+         if( !compare_values( state->batch[i], state->prefix[i], state->nb ) )
+         {
+            fprintf( stderr, "%s: prefix OpenAndFill + UpdateMany(%d) output %d differs\n",
+                     test->name, g_updateChunkBars, i );
+            return 0;
+         }
+   }
    return 1;
 }
 
@@ -519,9 +555,14 @@ static int call_api( const BenchCase *test, int api )
    case API_FULL_OPEN_FILL:
       rc = test->fullOpenFill();
       break;
-   default:
+   case API_UPDATE_MANY_1:
+   case API_UPDATE_MANY_100:
+   case API_UPDATE_MANY_1000:
+      g_updateChunkBars = g_updateChunkSizes[api - API_UPDATE_MANY_1];
       rc = test->prefixAndUpdates();
       break;
+   default:
+      return 0;
    }
    if( rc != TA_SUCCESS )
    {
@@ -552,7 +593,9 @@ static double median_spread( double samples[NB_SAMPLES], double *spread )
 static int benchmark_case( const BenchCase *test, BenchState *state )
 {
    static const char *const labels[NB_APIS] = {
-      "direct batch", "abstract batch", "full OpenAndFill", "prefix + updates"
+      "direct batch", "abstract batch", "full OpenAndFill",
+      "prefix + UpdateMany(1)", "prefix + UpdateMany(100)",
+      "prefix + UpdateMany(1000)"
    };
    double samples[NB_APIS][NB_SAMPLES];
    double medians[NB_APIS];

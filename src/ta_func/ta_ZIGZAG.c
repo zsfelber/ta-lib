@@ -711,6 +711,27 @@ TA_LIB_API TA_RetCode TA_ZIGZAG_Close( TA_ZIGZAG_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_ZIGZAG_UpdateMany( TA_ZIGZAG_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outZigZag[], int outTrend[], int outPivotIdx[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outZigZag ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outTrend ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outPivotIdx ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_ZIGZAG_Update( stream, inHigh[i], inLow[i], &outZigZag[i], &outTrend[i], &outPivotIdx[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_ZIGZAG_Value( const TA_ZIGZAG_Stream *stream, double *outZigZag, int *outTrend, int *outPivotIdx )
 {
    if( !stream || !outZigZag || !outTrend || !outPivotIdx ) return TA_BAD_PARAM;

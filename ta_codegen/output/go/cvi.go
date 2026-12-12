@@ -350,6 +350,20 @@ func (sp *CVIStream) Update(inHigh, inLow float64) (float64, error) {
 	}
 	return sp.cur_outReal, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *CVIStream) UpdateMany(inHigh []float64, inLow []float64, outReal []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(outReal) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, err := sp.Update(inHigh[i], inLow[i])
+	    if err != nil { return err }
+	    outReal[i] = value0
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh and inLow),
 // changing nothing. It returns [BadParam] for a bar value that is not finite.

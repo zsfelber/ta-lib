@@ -719,6 +719,39 @@ public partial class Core
          return new IchimokuValue(cur_outTenkanSen, cur_outKijunSen, cur_outSenkouSpanA, cur_outSenkouSpanB);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inHigh">Consecutive values for that input series.</param>
+      /// <param name="inLow">Consecutive values for that input series.</param>
+      /// <param name="outTenkanSen">Receives that output for each accepted bar.</param>
+      /// <param name="outKijunSen">Receives that output for each accepted bar.</param>
+      /// <param name="outSenkouSpanA">Receives that output for each accepted bar.</param>
+      /// <param name="outSenkouSpanB">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inHigh, double[] inLow, double[] outTenkanSen, double[] outKijunSen, double[] outSenkouSpanA, double[] outSenkouSpanB )
+      {
+         if( inHigh is null ) throw new ArgumentNullException( nameof(inHigh) );
+         if( inLow is null ) throw new ArgumentNullException( nameof(inLow) );
+         int nbBars = inHigh.Length;
+         if( inLow.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( outTenkanSen is null || outTenkanSen.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outTenkanSen) );
+         if( outKijunSen is null || outKijunSen.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outKijunSen) );
+         if( outSenkouSpanA is null || outSenkouSpanA.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outSenkouSpanA) );
+         if( outSenkouSpanB is null || outSenkouSpanB.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outSenkouSpanB) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inHigh[i], inLow[i] );
+            outTenkanSen[i] = value.TenkanSen;
+            outKijunSen[i] = value.KijunSen;
+            outSenkouSpanA[i] = value.SenkouSpanA;
+            outSenkouSpanB[i] = value.SenkouSpanB;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

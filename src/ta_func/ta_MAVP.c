@@ -1081,6 +1081,25 @@ TA_LIB_API TA_RetCode TA_MAVP_Close( TA_MAVP_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_MAVP_UpdateMany( TA_MAVP_Stream *stream, const double inReal[], const double inPeriods[], int nbBars, double outReal[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inPeriods ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_MAVP_Update( stream, inReal[i], inPeriods[i], &outReal[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_MAVP_Value( const TA_MAVP_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;

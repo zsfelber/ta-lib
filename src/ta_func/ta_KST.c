@@ -1785,6 +1785,25 @@ TA_LIB_API TA_RetCode TA_KST_Close( TA_KST_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_KST_UpdateMany( TA_KST_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outKST ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outKSTSignal ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_KST_Update( stream, inReal[i], &outKST[i], &outKSTSignal[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_KST_Value( const TA_KST_Stream *stream, double *outKST, double *outKSTSignal )
 {
    if( !stream || !outKST || !outKSTSignal ) return TA_BAD_PARAM;

@@ -588,6 +588,40 @@
       }
 
       /**
+       * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+       * All input arrays must have equal lengths; each output array must be at least
+       * that long. If an update fails, earlier bars remain committed; inspect
+       * {@link #outRange()} to see how far the stream advanced.
+         * @param inOpen consecutive values for that input series
+         * @param inHigh consecutive values for that input series
+         * @param inLow consecutive values for that input series
+         * @param inClose consecutive values for that input series
+         * @param outHAOpen receives that output for each accepted bar
+         * @param outHAHigh receives that output for each accepted bar
+         * @param outHALow receives that output for each accepted bar
+         * @param outHAClose receives that output for each accepted bar
+         */
+      public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outHAOpen, double[] outHAHigh, double[] outHALow, double[] outHAClose ) {
+         if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+         int nbBars = inOpen.length;
+         if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( outHAOpen == null || outHAOpen.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outHAHigh == null || outHAHigh.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outHALow == null || outHALow.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outHAClose == null || outHAClose.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         HaOut out = new HaOut();
+         for( int i = 0; i < nbBars; i++ ) {
+            update( inOpen[i], inHigh[i], inLow[i], inClose[i], out );
+            outHAOpen[i] = out.haOpen;
+            outHAHigh[i] = out.haHigh;
+            outHALow[i] = out.haLow;
+            outHAClose[i] = out.haClose;
+         }
+      }
+
+      /**
        * Evaluate a forming bar without committing — bit-identical to what the
        * next {@code update} with the same bar would write — the same
        * transition, with every store it would make carried in a local instead.

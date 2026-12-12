@@ -1344,6 +1344,27 @@ TA_LIB_API TA_RetCode TA_CE_Close( TA_CE_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_CE_UpdateMany( TA_CE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealLong[], double outRealShort[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outRealLong ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outRealShort ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_CE_Update( stream, inHigh[i], inLow[i], inClose[i], &outRealLong[i], &outRealShort[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_CE_Value( const TA_CE_Stream *stream, double *outRealLong, double *outRealShort )
 {
    if( !stream || !outRealLong || !outRealShort ) return TA_BAD_PARAM;

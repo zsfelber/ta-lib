@@ -80,15 +80,16 @@ cmake --build /home/zsfelber/dev/ta-lib/build/Imported_Kit-Release --target ta_r
 ```
 
 For a same-build speed comparison of direct batch, abstract batch, full
-`OpenAndFill`, and minimal-prefix-plus-`Update` for MA, SMA, BBANDS, and ATR:
+`OpenAndFill`, and minimal-prefix warm-up followed by `UpdateMany` calls of
+1, 100, or 1000 bars for MA, SMA, BBANDS, and ATR:
 ```
 cmake -S . -B build -DBUILD_BENCHMARKS=ON
 cmake --build build --target ta_bench_api
 ./build/bin/ta_bench_api --points=20000 --iters=500
 ```
-The benchmark checks output parity before timing and reports per-bar medians
-and spread for each API path. It exits nonzero if any path exceeds the default
-25% spread threshold; tune it with `--max-spread=PCT`.
+The benchmark checks output parity for all three chunk sizes before timing and
+reports per-bar medians and spread for each API path. It exits nonzero if any
+path exceeds the default 25% spread threshold; tune it with `--max-spread=PCT`.
 
 ## How to run ta_codegen
 

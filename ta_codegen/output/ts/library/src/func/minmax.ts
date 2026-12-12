@@ -587,6 +587,22 @@ export class MinmaxStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outMin: Float64Array, outMax: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outMin.length < nbBars) throw streamFailure('MINMAX updateMany', RetCode.BAD_PARAM);
+    if (outMax.length < nbBars) throw streamFailure('MINMAX updateMany', RetCode.BAD_PARAM);
+    const out = new MinmaxOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outMin[i] = out.outMin;
+      outMax[i] = out.outMax;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

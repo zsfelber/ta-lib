@@ -642,6 +642,25 @@ export class ZigzagStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, outZigZag: Float64Array, outTrend: Int32Array, outPivotIdx: Int32Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('ZIGZAG updateMany', RetCode.BAD_PARAM);
+    if (outZigZag.length < nbBars) throw streamFailure('ZIGZAG updateMany', RetCode.BAD_PARAM);
+    if (outTrend.length < nbBars) throw streamFailure('ZIGZAG updateMany', RetCode.BAD_PARAM);
+    if (outPivotIdx.length < nbBars) throw streamFailure('ZIGZAG updateMany', RetCode.BAD_PARAM);
+    const out = new ZigzagOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], out);
+      outZigZag[i] = out.outZigZag;
+      outTrend[i] = out.outTrend;
+      outPivotIdx[i] = out.outPivotIdx;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

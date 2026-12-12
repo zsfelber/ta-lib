@@ -802,6 +802,24 @@ export class StochStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outSlowK: Float64Array, outSlowD: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('STOCH updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('STOCH updateMany', RetCode.BAD_PARAM);
+    if (outSlowK.length < nbBars) throw streamFailure('STOCH updateMany', RetCode.BAD_PARAM);
+    if (outSlowD.length < nbBars) throw streamFailure('STOCH updateMany', RetCode.BAD_PARAM);
+    const out = new StochOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outSlowK[i] = out.outSlowK;
+      outSlowD[i] = out.outSlowD;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

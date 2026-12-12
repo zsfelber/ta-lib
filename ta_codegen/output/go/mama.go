@@ -773,6 +773,21 @@ func (sp *MAMAStream) Update(inReal float64) (float64, float64, error) {
 	sp.streamParity = 1 - sp.streamParity
 	return sp.cur_outMAMA, sp.cur_outFAMA, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *MAMAStream) UpdateMany(inReal []float64, outMAMA []float64, outFAMA []float64) error {
+	nbBars := len(inReal)
+	if len(outMAMA) < nbBars { return BadParam }
+	if len(outFAMA) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outMAMA[i] = value0
+	    outFAMA[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

@@ -1023,6 +1023,27 @@ TA_LIB_API TA_RetCode TA_SUPERTREND_Close( TA_SUPERTREND_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_SUPERTREND_UpdateMany( TA_SUPERTREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSupertrend[], int outTrend[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSupertrend ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outTrend ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_SUPERTREND_Update( stream, inHigh[i], inLow[i], inClose[i], &outSupertrend[i], &outTrend[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_SUPERTREND_Value( const TA_SUPERTREND_Stream *stream, double *outSupertrend, int *outTrend )
 {
    if( !stream || !outSupertrend || !outTrend ) return TA_BAD_PARAM;

@@ -807,6 +807,36 @@ public partial class Core
          return new AlligatorValue(cur_outJaw, cur_outTeeth, cur_outLips);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inHigh">Consecutive values for that input series.</param>
+      /// <param name="inLow">Consecutive values for that input series.</param>
+      /// <param name="outJaw">Receives that output for each accepted bar.</param>
+      /// <param name="outTeeth">Receives that output for each accepted bar.</param>
+      /// <param name="outLips">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inHigh, double[] inLow, double[] outJaw, double[] outTeeth, double[] outLips )
+      {
+         if( inHigh is null ) throw new ArgumentNullException( nameof(inHigh) );
+         if( inLow is null ) throw new ArgumentNullException( nameof(inLow) );
+         int nbBars = inHigh.Length;
+         if( inLow.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( outJaw is null || outJaw.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outJaw) );
+         if( outTeeth is null || outTeeth.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outTeeth) );
+         if( outLips is null || outLips.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outLips) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inHigh[i], inLow[i] );
+            outJaw[i] = value.Jaw;
+            outTeeth[i] = value.Teeth;
+            outLips[i] = value.Lips;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

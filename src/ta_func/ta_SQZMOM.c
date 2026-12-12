@@ -1569,6 +1569,27 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Close( TA_SQZMOM_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_SQZMOM_UpdateMany( TA_SQZMOM_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMomentum[], int outSqueeze[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMomentum ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSqueeze ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_SQZMOM_Update( stream, inHigh[i], inLow[i], inClose[i], &outMomentum[i], &outSqueeze[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_SQZMOM_Value( const TA_SQZMOM_Stream *stream, double *outMomentum, int *outSqueeze )
 {
    if( !stream || !outMomentum || !outSqueeze ) return TA_BAD_PARAM;

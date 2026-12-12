@@ -831,6 +831,24 @@ export class BbandsStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outRealUpperBand: Float64Array, outRealMiddleBand: Float64Array, outRealLowerBand: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outRealUpperBand.length < nbBars) throw streamFailure('BBANDS updateMany', RetCode.BAD_PARAM);
+    if (outRealMiddleBand.length < nbBars) throw streamFailure('BBANDS updateMany', RetCode.BAD_PARAM);
+    if (outRealLowerBand.length < nbBars) throw streamFailure('BBANDS updateMany', RetCode.BAD_PARAM);
+    const out = new BbandsOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outRealUpperBand[i] = out.outUpperBand;
+      outRealMiddleBand[i] = out.outMiddleBand;
+      outRealLowerBand[i] = out.outLowerBand;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

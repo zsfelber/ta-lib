@@ -846,6 +846,28 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_Close( TA_ICHIMOKU_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outTenkanSen ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outKijunSen ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSenkouSpanA ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSenkouSpanB ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_ICHIMOKU_Update( stream, inHigh[i], inLow[i], &outTenkanSen[i], &outKijunSen[i], &outSenkouSpanA[i], &outSenkouSpanB[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_ICHIMOKU_Value( const TA_ICHIMOKU_Stream *stream, double *outTenkanSen, double *outKijunSen, double *outSenkouSpanA, double *outSenkouSpanB )
 {
    if( !stream || !outTenkanSen || !outKijunSen || !outSenkouSpanA || !outSenkouSpanB ) return TA_BAD_PARAM;

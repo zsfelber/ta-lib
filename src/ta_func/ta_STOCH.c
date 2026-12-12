@@ -1330,6 +1330,27 @@ TA_LIB_API TA_RetCode TA_STOCH_Close( TA_STOCH_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_STOCH_UpdateMany( TA_STOCH_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSlowK[], double outSlowD[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSlowK ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSlowD ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_STOCH_Update( stream, inHigh[i], inLow[i], inClose[i], &outSlowK[i], &outSlowD[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_STOCH_Value( const TA_STOCH_Stream *stream, double *outSlowK, double *outSlowD )
 {
    if( !stream || !outSlowK || !outSlowD ) return TA_BAD_PARAM;

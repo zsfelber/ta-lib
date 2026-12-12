@@ -449,6 +449,21 @@ func (sp *MINMAXStream) Update(inReal float64) (float64, float64, error) {
 	sp.today += 1
 	return sp.cur_outMin, sp.cur_outMax, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *MINMAXStream) UpdateMany(inReal []float64, outMin []float64, outMax []float64) error {
+	nbBars := len(inReal)
+	if len(outMin) < nbBars { return BadParam }
+	if len(outMax) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outMin[i] = value0
+	    outMax[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

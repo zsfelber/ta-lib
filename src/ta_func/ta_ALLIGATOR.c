@@ -831,6 +831,27 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_Close( TA_ALLIGATOR_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_ALLIGATOR_UpdateMany( TA_ALLIGATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outJaw[], double outTeeth[], double outLips[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outJaw ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outTeeth ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outLips ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_ALLIGATOR_Update( stream, inHigh[i], inLow[i], &outJaw[i], &outTeeth[i], &outLips[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_ALLIGATOR_Value( const TA_ALLIGATOR_Stream *stream, double *outJaw, double *outTeeth, double *outLips )
 {
    if( !stream || !outJaw || !outTeeth || !outLips ) return TA_BAD_PARAM;

@@ -789,6 +789,23 @@ func (sp *CKSPStream) Update(inHigh, inLow, inClose float64) (float64, float64, 
 	sp.lag1_inClose = inClose
 	return sp.cur_outHighStop, sp.cur_outLowStop, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *CKSPStream) UpdateMany(inHigh []float64, inLow []float64, inClose []float64, outHighStop []float64, outLowStop []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(inClose) != nbBars { return BadParam }
+	if len(outHighStop) < nbBars { return BadParam }
+	if len(outLowStop) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inHigh[i], inLow[i], inClose[i])
+	    if err != nil { return err }
+	    outHighStop[i] = value0
+	    outLowStop[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh, inLow and
 // inClose), changing nothing. It returns [BadParam] for a bar value that is not

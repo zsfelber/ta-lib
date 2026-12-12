@@ -762,6 +762,7 @@ fn emit_handle(o: &mut String, em: &Em, fields: &[Field], members: &Members, fra
         &format!("func (sp *{st}) Advance() error"), &b.lines);
 
     emit_update_method(o, em, step);
+    emit_update_many_method(o, em);
     emit_peek_method(o, em, frame);
 
     doc_fn(
@@ -875,6 +876,56 @@ fn emit_update_method(o: &mut String, em: &Em, step: Step) {
         &go_doc::stream_method_docs(func, StreamMethod::Update),
         &format!("func (sp *{}) Update({}) {}", em.names.stream, bar_sig(func), results(&value_types(func), true)),
         &b.lines,
+    );
+}
+
+fn emit_update_many_method(o: &mut String, em: &Em) {
+    let func = em.func;
+    let inputs = streaming::input_array_names(func);
+    let output_types = value_types(func);
+    let mut params: Vec<String> = inputs.iter().map(|name| format!("{name} []float64")).collect();
+    params.extend(
+        func.outputs.iter().zip(&output_types).map(|(out, ty)| format!("{} []{ty}", out.name)),
+    );
+    let bar_args = inputs.iter().map(|name| format!("{name}[i]")).collect::<Vec<_>>().join(", ");
+    let call_values = output_types
+        .iter()
+        .enumerate()
+        .map(|(index, _)| format!("value{index}"))
+        .collect::<Vec<_>>();
+    let signature = format!("func (sp *{}) UpdateMany({}) error", em.names.stream, params.join(", "));
+    let mut body = Vec::new();
+    let first = &inputs[0];
+    body.push(format!("nbBars := len({first})"));
+    for input in inputs.iter().skip(1) {
+        body.push(format!("if len({input}) != nbBars {{ return BadParam }}"));
+    }
+    for output in &func.outputs {
+        body.push(format!("if len({0}) < nbBars {{ return BadParam }}", output.name));
+    }
+    body.push("for i := 0; i < nbBars; i++ {".to_string());
+    if call_values.len() == 1 {
+        body.push(format!("    value0, err := sp.Update({bar_args})"));
+    } else {
+        body.push(format!("    {}, err := sp.Update({bar_args})", call_values.join(", ")));
+    }
+    body.push("    if err != nil { return err }".to_string());
+    for (index, output) in func.outputs.iter().enumerate() {
+        body.push(format!("    {}[i] = value{index}", output.name));
+    }
+    body.push("}".to_string());
+    body.push("return nil".to_string());
+    let doc = [
+        "// UpdateMany commits consecutive bars from slices.",
+        "// Input slices must have equal lengths; each output slice must be at least that long.",
+        "// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.",
+    ]
+    .join("\n");
+    doc_fn(
+        o,
+        &doc,
+        &signature,
+        &body,
     );
 }
 

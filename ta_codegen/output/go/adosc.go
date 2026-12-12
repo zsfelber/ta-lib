@@ -356,6 +356,22 @@ func (sp *ADOSCStream) Update(inHigh, inLow, inClose, inVolume float64) (float64
 	sp.cur_outReal = sp.fastEMA - sp.slowEMA
 	return sp.cur_outReal, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *ADOSCStream) UpdateMany(inHigh []float64, inLow []float64, inClose []float64, inVolume []float64, outReal []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(inClose) != nbBars { return BadParam }
+	if len(inVolume) != nbBars { return BadParam }
+	if len(outReal) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, err := sp.Update(inHigh[i], inLow[i], inClose[i], inVolume[i])
+	    if err != nil { return err }
+	    outReal[i] = value0
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh, inLow, inClose and
 // inVolume), changing nothing. It returns [BadParam] for a bar value that is

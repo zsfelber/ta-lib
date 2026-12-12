@@ -377,6 +377,26 @@ func (sp *ICHIMOKUStream) Update(inHigh, inLow float64) (float64, float64, float
 	sp.outRangeCount++
 	return sp.cur_outTenkanSen, sp.cur_outKijunSen, sp.cur_outSenkouSpanA, sp.cur_outSenkouSpanB, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *ICHIMOKUStream) UpdateMany(inHigh []float64, inLow []float64, outTenkanSen []float64, outKijunSen []float64, outSenkouSpanA []float64, outSenkouSpanB []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(outTenkanSen) < nbBars { return BadParam }
+	if len(outKijunSen) < nbBars { return BadParam }
+	if len(outSenkouSpanA) < nbBars { return BadParam }
+	if len(outSenkouSpanB) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, value2, value3, err := sp.Update(inHigh[i], inLow[i])
+	    if err != nil { return err }
+	    outTenkanSen[i] = value0
+	    outKijunSen[i] = value1
+	    outSenkouSpanA[i] = value2
+	    outSenkouSpanB[i] = value3
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh and inLow),
 // changing nothing. It returns [BadParam] for a bar value that is not finite.

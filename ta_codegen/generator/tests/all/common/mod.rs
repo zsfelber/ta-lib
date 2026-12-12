@@ -16,7 +16,10 @@ use ta_codegen_lib::registry::Registry;
 /// The case-insensitive name prefix in `TA_SWEEP_FUNCS`, lowercased. Set, it
 /// narrows every corpus sweep to the functions it names.
 fn sweep_prefix() -> Option<String> {
-    std::env::var("TA_SWEEP_FUNCS").ok().filter(|p| !p.is_empty()).map(|p| p.to_ascii_lowercase())
+    std::env::var("TA_SWEEP_FUNCS")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .map(|p| p.to_ascii_lowercase())
 }
 
 /// Whether `TA_SWEEP_FUNCS` lets the sweeps see `name`: what narrows a table
@@ -87,7 +90,13 @@ pub fn discover_indicators_with_callees() -> Vec<String> {
         };
         let alternates = f.alternates.iter().flat_map(|a| a.body.iter());
         let mut targets = Vec::new();
-        for stmt in f.body.iter().chain(&f.private_body).chain(lookback).chain(alternates) {
+        for stmt in f
+            .body
+            .iter()
+            .chain(&f.private_body)
+            .chain(lookback)
+            .chain(alternates)
+        {
             ta_codegen_lib::streaming::walk_stmt_exprs(stmt, &mut |e| {
                 ta_codegen_lib::streaming::walk_expr(e, &mut |e| {
                     if let ir::Expr::FuncCall(callee, _) = e {
@@ -134,7 +143,8 @@ pub fn load_synth(name: &str) -> (ir::FuncDef, HashMap<String, ir::EnumDef>) {
 /// input keeps that shape, so these copies are what pins the fold.
 pub fn load_rescan_fixture(name: &str) -> (ir::FuncDef, HashMap<String, ir::EnumDef>) {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut func = parser::yaml::parse_yaml(&root.join(format!("../../ta_codegen/input/{name}/{name}.yaml")));
+    let mut func =
+        parser::yaml::parse_yaml(&root.join(format!("../../ta_codegen/input/{name}/{name}.yaml")));
     let src = root.join(format!("tests/all/fixtures/rescan_window/{name}.c"));
     parser::c_source::wire_parsed_source(&mut func, &parser::c_source::parse_c_source(&src));
     (func, load_enums())
@@ -176,7 +186,8 @@ pub fn first_line_a_ref_serve_build_compiles<'a>(src: &'a str, words: &[&str]) -
     for line in src.lines() {
         let t = line.trim_start();
         if t.starts_with("#if") {
-            let tests = t.starts_with("#ifndef TA_REF_SERVE") || t.starts_with("#ifdef TA_REF_SERVE");
+            let tests =
+                t.starts_with("#ifndef TA_REF_SERVE") || t.starts_with("#ifdef TA_REF_SERVE");
             conds.push((t.starts_with("#ifndef TA_REF_SERVE"), tests));
         } else if t.starts_with("#else") {
             let (excluded, tests) = conds.last_mut().expect("#else inside a conditional");
@@ -217,7 +228,9 @@ pub struct AllOutputs {
 
 pub fn make_registry() -> &'static Registry {
     static REGISTRY: OnceLock<Registry> = OnceLock::new();
-    REGISTRY.get_or_init(|| Registry::from_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input")))
+    REGISTRY.get_or_init(|| {
+        Registry::from_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input"))
+    })
 }
 
 /// A registry over the `input_synth/` gate fixtures. `scripts/synth_gate.py`
@@ -232,7 +245,11 @@ pub fn make_synth_registry() -> Registry {
 /// Build a `HelperRegistry` over the shipped `.helper.c` files (issue #146+).
 pub fn make_helpers() -> &'static HelperRegistry {
     static HELPERS: OnceLock<HelperRegistry> = OnceLock::new();
-    HELPERS.get_or_init(|| HelperRegistry::from_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input")))
+    HELPERS.get_or_init(|| {
+        HelperRegistry::from_dir(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ta_codegen/input"),
+        )
+    })
 }
 
 pub fn generate_all(func: &ir::FuncDef, enums: &HashMap<String, ir::EnumDef>) -> AllOutputs {
@@ -328,8 +345,7 @@ pub fn check_java_variants(j: &str, name: &str) {
     // #236 step 5 deleted the C-shaped tier. The body is what is left below
     // the public wrapper, and it is what must exist.
     assert!(
-        j.contains(&format!("RetCode {fold}Impl("))
-            || j.contains(&format!("RetCode {fold}Impl (")),
+        j.contains(&format!("RetCode {fold}Impl(")) || j.contains(&format!("RetCode {fold}Impl (")),
         "{name}: Java missing {name} body"
     );
     // Spelled through the same fold the emitter uses: `sma_Internal` mixes the
@@ -372,8 +388,8 @@ pub fn check_rust_cast_parens(r: &str, name: &str) {
         let t = rest.trim_start();
         let mut it = t.chars();
         match (it.next(), it.next(), it.next()) {
-            (Some('<'), Some('='), _) => None,             // <=   parses
-            (Some('<'), Some('<'), Some('=')) => None,     // <<=  parses
+            (Some('<'), Some('='), _) => None,         // <=   parses
+            (Some('<'), Some('<'), Some('=')) => None, // <<=  parses
             (Some('<'), Some('<'), _) => Some("<<"),
             (Some('<'), _, _) => Some("<"),
             _ => None,
@@ -384,7 +400,9 @@ pub fn check_rust_cast_parens(r: &str, name: &str) {
         if line.trim_start().starts_with("//") {
             continue;
         }
-        for ty in ["usize", "isize", "i32", "u32", "i64", "u64", "i16", "u16", "i8", "u8", "f32", "f64"] {
+        for ty in [
+            "usize", "isize", "i32", "u32", "i64", "u64", "i16", "u16", "i8", "u8", "f32", "f64",
+        ] {
             let needle = format!("as {ty}");
             let mut from = 0;
             while let Some(hit) = line[from..].find(&needle) {
@@ -451,7 +469,11 @@ pub fn contains_call(hay: &str, name: &str) -> bool {
 pub fn fma_factors(src: &str, needle: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     for (at, _) in src.match_indices(needle) {
-        if src[..at].chars().next_back().is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.') {
+        if src[..at]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        {
             continue;
         }
         let mut args = vec![String::new()];
@@ -477,7 +499,9 @@ pub fn fma_factors(src: &str, needle: &str) -> Vec<(String, String)> {
 
 /// A rendered literal `±2^k`, `k >= 1`: a factor whose product is exact.
 pub fn exact_literal(a: &str) -> bool {
-    a.trim_start_matches('-').parse::<f64>().is_ok_and(|v| v >= 2.0 && v.to_bits() & ((1u64 << 52) - 1) == 0)
+    a.trim_start_matches('-')
+        .parse::<f64>()
+        .is_ok_and(|v| v >= 2.0 && v.to_bits() & ((1u64 << 52) - 1) == 0)
 }
 
 pub fn extract_section(output: &str, start_marker: &str, end_marker: &str) -> String {
@@ -503,8 +527,16 @@ pub fn render_java_stmt(stmt: &ir::Statement) -> String {
     let double_address_of_vars = std::collections::HashSet::new();
     let float_input_params = std::collections::HashSet::new();
     backends::java::render_statement(
-        stmt, 3, false, &enums, registry, &helpers, &inline_counter,
-        &address_of_vars, &double_address_of_vars, &float_input_params,
+        stmt,
+        3,
+        false,
+        &enums,
+        registry,
+        &helpers,
+        &inline_counter,
+        &address_of_vars,
+        &double_address_of_vars,
+        &float_input_params,
     )
 }
 
@@ -514,9 +546,7 @@ pub fn render_c_stmt(stmt: &ir::Statement) -> String {
     let registry = make_registry();
     let helpers = HelperRegistry::empty();
     let inline_counter = std::cell::Cell::new(0);
-    backends::c::render_statement(
-        stmt, 3, false, &enums, registry, &helpers, &inline_counter,
-    )
+    backends::c::render_statement(stmt, 3, false, &enums, registry, &helpers, &inline_counter)
 }
 
 // ---------------------------------------------------------------------------
@@ -609,7 +639,9 @@ fn statements(lines: &[String]) -> Vec<Vec<String>> {
         cur.push(l.clone());
         braces += brace_net(l);
         parens += l.matches('(').count().cast_signed() - l.matches(')').count().cast_signed();
-        let continues = lines.get(k + 1).is_some_and(|n| n.starts_with("else") || n.starts_with('{'));
+        let continues = lines
+            .get(k + 1)
+            .is_some_and(|n| n.starts_with("else") || n.starts_with('{'));
         if braces == 0 && parens == 0 && (l.ends_with(';') || l.ends_with('}')) && !continues {
             out.push(std::mem::take(&mut cur));
         }
@@ -644,7 +676,10 @@ fn carried(lines: &[String], out: &str) -> Vec<String> {
     let store = format!("{out}[");
     statements(lines)
         .into_iter()
-        .filter(|st| !st.iter().any(|l| l.contains(&store) || l.contains("outIdx")))
+        .filter(|st| {
+            !st.iter()
+                .any(|l| l.contains(&store) || l.contains("outIdx"))
+        })
         .flatten()
         .collect()
 }
@@ -653,20 +688,42 @@ fn carried(lines: &[String], out: &str) -> Vec<String> {
 /// carried `pass`: it runs those lines in order, decides the last bar once
 /// into slot 0 and counts it.
 pub fn assert_last_pass(name: &str, after: &[String], pass: &[String], out: &str) {
-    assert_eq!(stores_in_a_loop(after, out), 0, "{name}: the last bar is decided in a loop:\n{after:#?}");
-    let stores = after.iter().map(|l| l.matches(&format!("{out}[")).count()).sum::<usize>();
+    assert_eq!(
+        stores_in_a_loop(after, out),
+        0,
+        "{name}: the last bar is decided in a loop:\n{after:#?}"
+    );
+    let stores = after
+        .iter()
+        .map(|l| l.matches(&format!("{out}[")).count())
+        .sum::<usize>();
     assert!(
-        stores > 0 && stores == after.iter().map(|l| l.matches(&format!("{out}[0]=")).count()).sum::<usize>(),
+        stores > 0
+            && stores
+                == after
+                    .iter()
+                    .map(|l| l.matches(&format!("{out}[0]=")).count())
+                    .sum::<usize>(),
         "{name}: the last bar must be decided once, into slot 0:\n{after:#?}"
     );
-    assert!(carried(after, out) == pass, "{name}: the last pass is not the opener's carried lines:\n{after:#?}");
-    assert!(after.iter().any(|l| l == "outIdx+=1;"), "{name}: the last pass drops the output count:\n{after:#?}");
+    assert!(
+        carried(after, out) == pass,
+        "{name}: the last pass is not the opener's carried lines:\n{after:#?}"
+    );
+    assert!(
+        after.iter().any(|l| l == "outIdx+=1;"),
+        "{name}: the last pass drops the output count:\n{after:#?}"
+    );
 }
 
 /// `body` calls an opener of the function whose openers are named `<base>Open*`.
 pub fn calls_an_opener(body: &str, base: &str) -> bool {
-    body.match_indices(&format!("{base}Open"))
-        .any(|(i, _)| !body[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_'))
+    body.match_indices(&format!("{base}Open")).any(|(i, _)| {
+        !body[..i]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_')
+    })
 }
 
 /// `body` reads its stride only to scale an output index.
@@ -677,7 +734,9 @@ pub fn stride_only_scales(body: &str) -> bool {
 /// A history loop's lines without its `outIdx += <n>;` cursor steps.
 pub fn without_cursor_steps(history: &[String]) -> Vec<String> {
     let is_step = |l: &str| {
-        l.strip_prefix("outIdx+=").and_then(|n| n.strip_suffix(';')).is_some_and(|n| n.parse::<usize>().is_ok())
+        l.strip_prefix("outIdx+=")
+            .and_then(|n| n.strip_suffix(';'))
+            .is_some_and(|n| n.parse::<usize>().is_ok())
     };
     history.iter().filter(|l| !is_step(l)).cloned().collect()
 }

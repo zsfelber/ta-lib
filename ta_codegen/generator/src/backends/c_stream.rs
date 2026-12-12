@@ -733,6 +733,25 @@ pub fn update_signature(func: &FuncDef) -> String {
     )
 }
 
+/// Public `UpdateMany` prototype (no trailing `;`).
+pub fn update_many_signature(func: &FuncDef) -> String {
+    let n = uname(func);
+    let inputs = streaming::input_array_names(func)
+        .iter()
+        .map(|name| format!("const double {name}[]"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let outputs = func
+        .outputs
+        .iter()
+        .map(|out| format!("{} {}[]", out_c_type(func, &out.name), out.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!(
+        "TA_LIB_API TA_RetCode TA_{n}_UpdateMany( TA_{n}_Stream *stream, {inputs}, int nbBars, {outputs} )"
+    )
+}
+
 /// Public `Peek` prototype (no trailing `;`) — logically const handle.
 pub fn peek_signature(func: &FuncDef) -> String {
     let n = uname(func);
@@ -1113,10 +1132,15 @@ pub fn header_decls(func: &FuncDef, lookup: &dyn streaming::CalleeLookup) -> Str
         "\n/*\n * Advance: count one bar this stream was not fed (one an Update rejected and\n * that will not be re-fed, or a session with no print). The range moves by one\n * and nothing else does, so TA_{n}_Value keeps answering the previous output,\n * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has\n * reached TA_INDEX_MAX.\n */\n{};\n",
         advance_signature(func)
     );
+    let update_many = format!(
+        "\n/*\n * UpdateMany: consume up to nbBars consecutive bars using the same\n * transition as Update. If a bar is rejected, earlier bars in the chunk remain\n * committed; query TA_{n}_OutRange to see how far the stream advanced.\n */\n{};\n",
+        update_many_signature(func)
+    );
     format!(
-        "\n/*\n * Streaming API for TA_{n}: incremental per-bar evaluation.\n{note} */\ntypedef struct TA_{n}_Stream TA_{n}_Stream;\n\n{};\n\n{};\n\n{};\n\n{};\n{}{}{}{}{}",
+        "\n/*\n * Streaming API for TA_{n}: incremental per-bar evaluation.\n{note} */\ntypedef struct TA_{n}_Stream TA_{n}_Stream;\n\n{};\n\n{};\n\n{};\n\n{};\n\n{};\n{}{}{}{}{}",
         open_signature(func),
         update_signature(func),
+        update_many,
         peek_signature(func),
         close_signature(func),
         open_and_fill,
@@ -1242,6 +1266,7 @@ pub fn generate(
     // Tier-independent: every tier retains into the same `cur_` fields and
     // leads its struct with the same range head, so one call here covers all
     // five and a new tier gets them without being asked.
+    emit_update_many(&mut o, func);
     emit_value(&mut o, func);
     emit_out_range(&mut o, func);
     emit_advance(&mut o, func);
@@ -1254,6 +1279,36 @@ pub fn generate(
     split_open_body(&mut o, func);
 
     o
+}
+
+fn emit_update_many(o: &mut String, func: &FuncDef) {
+    let n = uname(func);
+    let inputs = streaming::input_array_names(func);
+    let outputs: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
+    let _ = writeln!(
+        o,
+        "\n{}\n{{\n   TA_RetCode retCode;\n   int i;\n",
+        update_many_signature(func)
+    );
+    let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
+    let _ = writeln!(o, "   if( nbBars < 0 ) return TA_BAD_PARAM;");
+    for input in &inputs {
+        let _ = writeln!(o, "   if( nbBars > 0 && !{input} ) return TA_BAD_PARAM;");
+    }
+    for output in &outputs {
+        let _ = writeln!(o, "   if( nbBars > 0 && !{output} ) return TA_BAD_PARAM;");
+    }
+    let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ )\n   {{");
+    let args = inputs
+        .iter()
+        .map(|input| format!("{input}[i]"))
+        .chain(outputs.iter().map(|output| format!("&{output}[i]")))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let _ = writeln!(o, "      retCode = TA_{n}_Update( stream, {args} );");
+    let _ = writeln!(o, "      if( retCode != TA_SUCCESS ) return retCode;");
+    let _ = writeln!(o, "   }}");
+    let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
 }
 
 /// Every strided `_OpenImpl` not already behind FMA frames keeps only its

@@ -355,6 +355,25 @@ func (sp *KDJStream) Update(inHigh, inLow, inClose float64) (float64, float64, f
 	sp.outRangeCount++
 	return sp.cur_outK, sp.cur_outD, sp.cur_outJ, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *KDJStream) UpdateMany(inHigh []float64, inLow []float64, inClose []float64, outK []float64, outD []float64, outJ []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(inClose) != nbBars { return BadParam }
+	if len(outK) < nbBars { return BadParam }
+	if len(outD) < nbBars { return BadParam }
+	if len(outJ) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, value2, err := sp.Update(inHigh[i], inLow[i], inClose[i])
+	    if err != nil { return err }
+	    outK[i] = value0
+	    outD[i] = value1
+	    outJ[i] = value2
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh, inLow and
 // inClose), changing nothing. It returns [BadParam] for a bar value that is not

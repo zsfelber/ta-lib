@@ -3477,6 +3477,7 @@ fn emit_update_and_peek(
     o.push_str(&advance_out_count("        "));
     let _ = writeln!(o, "        Ok({ret})");
     let _ = writeln!(o, "    }}\n");
+    emit_update_many_method(o, func);
     let _ = writeln!(
         o,
         "    /// Evaluate a forming bar without committing — bit-identical to what the\n\
@@ -3585,6 +3586,68 @@ fn emit_update_and_peek(
         advance_out_count("        ")
     );
     let _ = writeln!(o, "}}\n");
+}
+
+fn emit_update_many_method(o: &mut String, func: &FuncDef) {
+    let inputs = streaming::input_array_names(func);
+    let outputs = &func.outputs;
+    let mut params: Vec<String> = inputs.iter().map(|name| format!("{name}: &[f64]")).collect();
+    params.extend(
+        outputs
+            .iter()
+            .map(|out| format!("{}: &mut [{}]", out.name, out_rust_type(func, &out.name))),
+    );
+    let bars = inputs
+        .iter()
+        .map(|name| format!("{name}[i]"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let values = outputs
+        .iter()
+        .map(|out| format!("{}[i] = value_{};", out.name, out.name))
+        .collect::<Vec<_>>();
+    let value_bindings = if outputs.len() == 1 {
+        format!("let value_{} = self.update({bars})?;", outputs[0].name)
+    } else {
+        let names = outputs
+            .iter()
+            .map(|out| format!("value_{}", out.name))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("let ({names}) = self.update({bars})?;")
+    };
+
+    let _ = writeln!(
+        o,
+        "    /// Commit consecutive bars from slices, writing each output into its caller-owned slice.\n\
+         \x20   /// Every input slice must have the same length and every output slice must be at\n\
+         \x20   /// least that long. If an update fails, earlier bars remain committed; inspect\n\
+         \x20   /// [`Self::out_range`] to see how far the stream advanced.\n\
+         \x20   pub fn update_many(&mut self, {}) -> Result<(), RetCode> {{",
+        params.join(", ")
+    );
+    let first = &inputs[0];
+    let _ = writeln!(o, "        let nb_bars = {first}.len();");
+    for input in inputs.iter().skip(1) {
+        let _ = writeln!(
+            o,
+            "        if {input}.len() != nb_bars {{ return Err(RetCode::BadParam); }}"
+        );
+    }
+    for output in outputs {
+        let _ = writeln!(
+            o,
+            "        if {}.len() < nb_bars {{ return Err(RetCode::BadParam); }}",
+            output.name
+        );
+    }
+    let _ = writeln!(o, "        for i in 0..nb_bars {{");
+    let _ = writeln!(o, "            {value_bindings}");
+    for line in values {
+        let _ = writeln!(o, "            {line}");
+    }
+    let _ = writeln!(o, "        }}");
+    let _ = writeln!(o, "        Ok(())\n    }}\n");
 }
 
 /// `outReal` / `(outA, outB, ...)` — the update return expression.

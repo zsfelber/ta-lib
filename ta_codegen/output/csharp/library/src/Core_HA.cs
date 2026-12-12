@@ -668,6 +668,45 @@ public partial class Core
          return new HaValue(cur_outHAOpen, cur_outHAHigh, cur_outHALow, cur_outHAClose);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inOpen">Consecutive values for that input series.</param>
+      /// <param name="inHigh">Consecutive values for that input series.</param>
+      /// <param name="inLow">Consecutive values for that input series.</param>
+      /// <param name="inClose">Consecutive values for that input series.</param>
+      /// <param name="outHAOpen">Receives that output for each accepted bar.</param>
+      /// <param name="outHAHigh">Receives that output for each accepted bar.</param>
+      /// <param name="outHALow">Receives that output for each accepted bar.</param>
+      /// <param name="outHAClose">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outHAOpen, double[] outHAHigh, double[] outHALow, double[] outHAClose )
+      {
+         if( inOpen is null ) throw new ArgumentNullException( nameof(inOpen) );
+         if( inHigh is null ) throw new ArgumentNullException( nameof(inHigh) );
+         if( inLow is null ) throw new ArgumentNullException( nameof(inLow) );
+         if( inClose is null ) throw new ArgumentNullException( nameof(inClose) );
+         int nbBars = inOpen.Length;
+         if( inHigh.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( inLow.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( inClose.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( outHAOpen is null || outHAOpen.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outHAOpen) );
+         if( outHAHigh is null || outHAHigh.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outHAHigh) );
+         if( outHALow is null || outHALow.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outHALow) );
+         if( outHAClose is null || outHAClose.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outHAClose) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+            outHAOpen[i] = value.HAOpen;
+            outHAHigh[i] = value.HAHigh;
+            outHALow[i] = value.HALow;
+            outHAClose[i] = value.HAClose;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

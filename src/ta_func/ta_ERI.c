@@ -734,6 +734,27 @@ TA_LIB_API TA_RetCode TA_ERI_Close( TA_ERI_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_ERI_UpdateMany( TA_ERI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outBullPower[], double outBearPower[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outBullPower ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outBearPower ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_ERI_Update( stream, inHigh[i], inLow[i], inClose[i], &outBullPower[i], &outBearPower[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_ERI_Value( const TA_ERI_Stream *stream, double *outBullPower, double *outBearPower )
 {
    if( !stream || !outBullPower || !outBearPower ) return TA_BAD_PARAM;

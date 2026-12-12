@@ -2289,6 +2289,25 @@ int TA_MAMA_TapeDetach( struct TA_MAMA_Stream *sp )
    return reach;
 }
 
+
+TA_LIB_API TA_RetCode TA_MAMA_UpdateMany( TA_MAMA_Stream *stream, const double inReal[], int nbBars, double outMAMA[], double outFAMA[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMAMA ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outFAMA ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_MAMA_Update( stream, inReal[i], &outMAMA[i], &outFAMA[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_MAMA_Value( const TA_MAMA_Stream *stream, double *outMAMA, double *outFAMA )
 {
    if( !stream || !outMAMA || !outFAMA ) return TA_BAD_PARAM;

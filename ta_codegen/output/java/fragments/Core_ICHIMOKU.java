@@ -595,6 +595,36 @@
       }
 
       /**
+       * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+       * All input arrays must have equal lengths; each output array must be at least
+       * that long. If an update fails, earlier bars remain committed; inspect
+       * {@link #outRange()} to see how far the stream advanced.
+         * @param inHigh consecutive values for that input series
+         * @param inLow consecutive values for that input series
+         * @param outTenkanSen receives that output for each accepted bar
+         * @param outKijunSen receives that output for each accepted bar
+         * @param outSenkouSpanA receives that output for each accepted bar
+         * @param outSenkouSpanB receives that output for each accepted bar
+         */
+      public void updateMany( double[] inHigh, double[] inLow, double[] outTenkanSen, double[] outKijunSen, double[] outSenkouSpanA, double[] outSenkouSpanB ) {
+         if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+         int nbBars = inHigh.length;
+         if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( outTenkanSen == null || outTenkanSen.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outKijunSen == null || outKijunSen.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outSenkouSpanA == null || outSenkouSpanA.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outSenkouSpanB == null || outSenkouSpanB.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         IchimokuOut out = new IchimokuOut();
+         for( int i = 0; i < nbBars; i++ ) {
+            update( inHigh[i], inLow[i], out );
+            outTenkanSen[i] = out.tenkanSen;
+            outKijunSen[i] = out.kijunSen;
+            outSenkouSpanA[i] = out.senkouSpanA;
+            outSenkouSpanB[i] = out.senkouSpanB;
+         }
+      }
+
+      /**
        * Evaluate a forming bar without committing — bit-identical to what the
        * next {@code update} with the same bar would write — the same
        * transition, with every store it would make carried in a local instead.

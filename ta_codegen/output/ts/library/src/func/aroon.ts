@@ -543,6 +543,23 @@ export class AroonStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, outAroonDown: Float64Array, outAroonUp: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('AROON updateMany', RetCode.BAD_PARAM);
+    if (outAroonDown.length < nbBars) throw streamFailure('AROON updateMany', RetCode.BAD_PARAM);
+    if (outAroonUp.length < nbBars) throw streamFailure('AROON updateMany', RetCode.BAD_PARAM);
+    const out = new AroonOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], out);
+      outAroonDown[i] = out.outAroonDown;
+      outAroonUp[i] = out.outAroonUp;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

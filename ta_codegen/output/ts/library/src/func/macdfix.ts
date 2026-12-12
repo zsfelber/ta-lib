@@ -818,6 +818,24 @@ export class MacdfixStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outMACD: Float64Array, outMACDSignal: Float64Array, outMACDHist: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outMACD.length < nbBars) throw streamFailure('MACDFIX updateMany', RetCode.BAD_PARAM);
+    if (outMACDSignal.length < nbBars) throw streamFailure('MACDFIX updateMany', RetCode.BAD_PARAM);
+    if (outMACDHist.length < nbBars) throw streamFailure('MACDFIX updateMany', RetCode.BAD_PARAM);
+    const out = new MacdfixOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outMACD[i] = out.outMacd;
+      outMACDSignal[i] = out.outMacdSignal;
+      outMACDHist[i] = out.outMacdHist;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

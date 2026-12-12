@@ -559,6 +559,28 @@ TA_LIB_API TA_RetCode TA_KDJ_Close( TA_KDJ_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outK[], double outD[], double outJ[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outK ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outD ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outJ ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_KDJ_Update( stream, inHigh[i], inLow[i], inClose[i], &outK[i], &outD[i], &outJ[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_KDJ_Value( const TA_KDJ_Stream *stream, double *outK, double *outD, double *outJ )
 {
    if( !stream || !outK || !outD || !outJ ) return TA_BAD_PARAM;

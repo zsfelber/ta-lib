@@ -1608,6 +1608,28 @@ TA_LIB_API TA_RetCode TA_MACDV_Close( TA_MACDV_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_MACDV_UpdateMany( TA_MACDV_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMACDV ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMACDVSignal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMACDVHist ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_MACDV_Update( stream, inHigh[i], inLow[i], inClose[i], &outMACDV[i], &outMACDVSignal[i], &outMACDVHist[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_MACDV_Value( const TA_MACDV_Stream *stream, double *outMACDV, double *outMACDVSignal, double *outMACDVHist )
 {
    if( !stream || !outMACDV || !outMACDVSignal || !outMACDVHist ) return TA_BAD_PARAM;

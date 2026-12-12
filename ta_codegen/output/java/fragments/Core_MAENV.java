@@ -513,6 +513,31 @@
       }
 
       /**
+       * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+       * All input arrays must have equal lengths; each output array must be at least
+       * that long. If an update fails, earlier bars remain committed; inspect
+       * {@link #outRange()} to see how far the stream advanced.
+         * @param inReal consecutive values for that input series
+         * @param outRealUpperBand receives that output for each accepted bar
+         * @param outRealMiddleBand receives that output for each accepted bar
+         * @param outRealLowerBand receives that output for each accepted bar
+         */
+      public void updateMany( double[] inReal, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+         if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+         int nbBars = inReal.length;
+         if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         MaenvOut out = new MaenvOut();
+         for( int i = 0; i < nbBars; i++ ) {
+            update( inReal[i], out );
+            outRealUpperBand[i] = out.realUpperBand;
+            outRealMiddleBand[i] = out.realMiddleBand;
+            outRealLowerBand[i] = out.realLowerBand;
+         }
+      }
+
+      /**
        * Evaluate a forming bar without committing — bit-identical to what the
        * next {@code update} with the same bar would write — the same
        * transition, with every store it would make carried in a local instead.

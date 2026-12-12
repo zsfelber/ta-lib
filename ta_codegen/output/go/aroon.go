@@ -397,6 +397,22 @@ func (sp *AROONStream) Update(inHigh, inLow float64) (float64, float64, error) {
 	sp.today += 1
 	return sp.cur_outAroonDown, sp.cur_outAroonUp, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *AROONStream) UpdateMany(inHigh []float64, inLow []float64, outAroonDown []float64, outAroonUp []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(outAroonDown) < nbBars { return BadParam }
+	if len(outAroonUp) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inHigh[i], inLow[i])
+	    if err != nil { return err }
+	    outAroonDown[i] = value0
+	    outAroonUp[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh and inLow),
 // changing nothing. It returns [BadParam] for a bar value that is not finite.

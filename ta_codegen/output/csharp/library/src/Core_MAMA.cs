@@ -1259,6 +1259,30 @@ public partial class Core
          return new MamaValue(cur_outMAMA, cur_outFAMA);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inReal">Consecutive values for that input series.</param>
+      /// <param name="outMAMA">Receives that output for each accepted bar.</param>
+      /// <param name="outFAMA">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inReal, double[] outMAMA, double[] outFAMA )
+      {
+         if( inReal is null ) throw new ArgumentNullException( nameof(inReal) );
+         int nbBars = inReal.Length;
+         if( outMAMA is null || outMAMA.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outMAMA) );
+         if( outFAMA is null || outFAMA.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outFAMA) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inReal[i] );
+            outMAMA[i] = value.MAMA;
+            outFAMA[i] = value.FAMA;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

@@ -570,6 +570,19 @@ export class MidpriceStream {
     return this.cur_outReal;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, outReal: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('MIDPRICE updateMany', RetCode.BAD_PARAM);
+    if (outReal.length < nbBars) throw streamFailure('MIDPRICE updateMany', RetCode.BAD_PARAM);
+    for (let i = 0; i < nbBars; i++) {
+      outReal[i] = this.update(inHigh[i], inLow[i]);
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

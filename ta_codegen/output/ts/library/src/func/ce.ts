@@ -755,6 +755,24 @@ export class CeStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outRealLong: Float64Array, outRealShort: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('CE updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('CE updateMany', RetCode.BAD_PARAM);
+    if (outRealLong.length < nbBars) throw streamFailure('CE updateMany', RetCode.BAD_PARAM);
+    if (outRealShort.length < nbBars) throw streamFailure('CE updateMany', RetCode.BAD_PARAM);
+    const out = new CeOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outRealLong[i] = out.outLong;
+      outRealShort[i] = out.outShort;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

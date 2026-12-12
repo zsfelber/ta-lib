@@ -325,6 +325,19 @@ func (sp *EMAStream) Update(inReal float64) (float64, error) {
 	sp.cur_outReal = sp.prevMA
 	return sp.cur_outReal, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *EMAStream) UpdateMany(inReal []float64, outReal []float64) error {
+	nbBars := len(inReal)
+	if len(outReal) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outReal[i] = value0
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

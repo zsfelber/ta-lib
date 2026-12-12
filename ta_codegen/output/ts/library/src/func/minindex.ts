@@ -449,6 +449,18 @@ export class MinindexStream {
     return this.cur_outInteger;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outInteger: Int32Array): void {
+    const nbBars = inReal.length;
+    if (outInteger.length < nbBars) throw streamFailure('MININDEX updateMany', RetCode.BAD_PARAM);
+    for (let i = 0; i < nbBars; i++) {
+      outInteger[i] = this.update(inReal[i]);
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

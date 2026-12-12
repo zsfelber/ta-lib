@@ -705,6 +705,23 @@ impl Cdlxsidegap3methodsStream {
         Ok(outInteger)
     }
 
+    /// Commit consecutive bars from slices, writing each output into its caller-owned slice.
+    /// Every input slice must have the same length and every output slice must be at
+    /// least that long. If an update fails, earlier bars remain committed; inspect
+    /// [`Self::out_range`] to see how far the stream advanced.
+    pub fn update_many(&mut self, inOpen: &[f64], inHigh: &[f64], inLow: &[f64], inClose: &[f64], outInteger: &mut [i32]) -> Result<(), RetCode> {
+        let nb_bars = inOpen.len();
+        if inHigh.len() != nb_bars { return Err(RetCode::BadParam); }
+        if inLow.len() != nb_bars { return Err(RetCode::BadParam); }
+        if inClose.len() != nb_bars { return Err(RetCode::BadParam); }
+        if outInteger.len() < nb_bars { return Err(RetCode::BadParam); }
+        for i in 0..nb_bars {
+            let value_outInteger = self.update(inOpen[i], inHigh[i], inLow[i], inClose[i])?;
+            outInteger[i] = value_outInteger;
+        }
+        Ok(())
+    }
+
     /// Evaluate a forming bar without committing — bit-identical to what the
     /// next `update` with the same bar would return: the same transition,
     /// rewritten so every store it would make lives in a local instead. It

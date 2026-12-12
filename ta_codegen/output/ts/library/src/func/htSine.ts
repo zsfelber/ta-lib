@@ -1038,6 +1038,22 @@ export class HtSineStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outSine: Float64Array, outLeadSine: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outSine.length < nbBars) throw streamFailure('HT_SINE updateMany', RetCode.BAD_PARAM);
+    if (outLeadSine.length < nbBars) throw streamFailure('HT_SINE updateMany', RetCode.BAD_PARAM);
+    const out = new HtSineOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outSine[i] = out.outSine;
+      outLeadSine[i] = out.outLeadSine;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

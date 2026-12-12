@@ -723,6 +723,33 @@
       }
 
       /**
+       * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+       * All input arrays must have equal lengths; each output array must be at least
+       * that long. If an update fails, earlier bars remain committed; inspect
+       * {@link #outRange()} to see how far the stream advanced.
+         * @param inHigh consecutive values for that input series
+         * @param inLow consecutive values for that input series
+         * @param outJaw receives that output for each accepted bar
+         * @param outTeeth receives that output for each accepted bar
+         * @param outLips receives that output for each accepted bar
+         */
+      public void updateMany( double[] inHigh, double[] inLow, double[] outJaw, double[] outTeeth, double[] outLips ) {
+         if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+         int nbBars = inHigh.length;
+         if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( outJaw == null || outJaw.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outTeeth == null || outTeeth.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outLips == null || outLips.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         AlligatorOut out = new AlligatorOut();
+         for( int i = 0; i < nbBars; i++ ) {
+            update( inHigh[i], inLow[i], out );
+            outJaw[i] = out.jaw;
+            outTeeth[i] = out.teeth;
+            outLips[i] = out.lips;
+         }
+      }
+
+      /**
        * Evaluate a forming bar without committing — bit-identical to what the
        * next {@code update} with the same bar would write — the same
        * transition, with every store it would make carried in a local instead.

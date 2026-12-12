@@ -659,6 +659,27 @@ export class IchimokuStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, outTenkanSen: Float64Array, outKijunSen: Float64Array, outSenkouSpanA: Float64Array, outSenkouSpanB: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('ICHIMOKU updateMany', RetCode.BAD_PARAM);
+    if (outTenkanSen.length < nbBars) throw streamFailure('ICHIMOKU updateMany', RetCode.BAD_PARAM);
+    if (outKijunSen.length < nbBars) throw streamFailure('ICHIMOKU updateMany', RetCode.BAD_PARAM);
+    if (outSenkouSpanA.length < nbBars) throw streamFailure('ICHIMOKU updateMany', RetCode.BAD_PARAM);
+    if (outSenkouSpanB.length < nbBars) throw streamFailure('ICHIMOKU updateMany', RetCode.BAD_PARAM);
+    const out = new IchimokuOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], out);
+      outTenkanSen[i] = out.outTenkanSen;
+      outKijunSen[i] = out.outKijunSen;
+      outSenkouSpanA[i] = out.outSenkouSpanA;
+      outSenkouSpanB[i] = out.outSenkouSpanB;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

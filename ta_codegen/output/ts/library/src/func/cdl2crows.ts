@@ -488,6 +488,21 @@ export class Cdl2crowsStream {
     return this.cur_outInteger;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inOpen: Float64Array, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outInteger: Int32Array): void {
+    const nbBars = inOpen.length;
+    if (inHigh.length !== nbBars) throw streamFailure('CDL2CROWS updateMany', RetCode.BAD_PARAM);
+    if (inLow.length !== nbBars) throw streamFailure('CDL2CROWS updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('CDL2CROWS updateMany', RetCode.BAD_PARAM);
+    if (outInteger.length < nbBars) throw streamFailure('CDL2CROWS updateMany', RetCode.BAD_PARAM);
+    for (let i = 0; i < nbBars; i++) {
+      outInteger[i] = this.update(inOpen[i], inHigh[i], inLow[i], inClose[i]);
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

@@ -764,6 +764,32 @@
       }
 
       /**
+       * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+       * All input arrays must have equal lengths; each output array must be at least
+       * that long. If an update fails, earlier bars remain committed; inspect
+       * {@link #outRange()} to see how far the stream advanced.
+         * @param inHigh consecutive values for that input series
+         * @param inLow consecutive values for that input series
+         * @param inClose consecutive values for that input series
+         * @param outPlusVI receives that output for each accepted bar
+         * @param outMinusVI receives that output for each accepted bar
+         */
+      public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outPlusVI, double[] outMinusVI ) {
+         if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+         int nbBars = inHigh.length;
+         if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( outPlusVI == null || outPlusVI.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outMinusVI == null || outMinusVI.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         VortexOut out = new VortexOut();
+         for( int i = 0; i < nbBars; i++ ) {
+            update( inHigh[i], inLow[i], inClose[i], out );
+            outPlusVI[i] = out.plusVI;
+            outMinusVI[i] = out.minusVI;
+         }
+      }
+
+      /**
        * Evaluate a forming bar without committing — bit-identical to what the
        * next {@code update} with the same bar would write — the same
        * transition, with every store it would make carried in a local instead.

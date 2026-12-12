@@ -968,6 +968,24 @@ export class WavetrendStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, outWT1: Float64Array, outWT2: Float64Array): void {
+    const nbBars = inHigh.length;
+    if (inLow.length !== nbBars) throw streamFailure('WAVETREND updateMany', RetCode.BAD_PARAM);
+    if (inClose.length !== nbBars) throw streamFailure('WAVETREND updateMany', RetCode.BAD_PARAM);
+    if (outWT1.length < nbBars) throw streamFailure('WAVETREND updateMany', RetCode.BAD_PARAM);
+    if (outWT2.length < nbBars) throw streamFailure('WAVETREND updateMany', RetCode.BAD_PARAM);
+    const out = new WavetrendOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inHigh[i], inLow[i], inClose[i], out);
+      outWT1[i] = out.outWt1;
+      outWT2[i] = out.outWt2;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

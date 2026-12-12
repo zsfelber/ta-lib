@@ -2146,6 +2146,25 @@ TA_LIB_API TA_RetCode TA_HT_SINE_Close( TA_HT_SINE_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_HT_SINE_UpdateMany( TA_HT_SINE_Stream *stream, const double inReal[], int nbBars, double outSine[], double outLeadSine[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSine ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outLeadSine ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_HT_SINE_Update( stream, inReal[i], &outSine[i], &outLeadSine[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_HT_SINE_Value( const TA_HT_SINE_Stream *stream, double *outSine, double *outLeadSine )
 {
    if( !stream || !outSine || !outLeadSine ) return TA_BAD_PARAM;

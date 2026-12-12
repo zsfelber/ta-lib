@@ -302,6 +302,19 @@ func (sp *MININDEXStream) Update(inReal float64) (int32, error) {
 	sp.today += 1
 	return sp.cur_outInteger, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *MININDEXStream) UpdateMany(inReal []float64, outInteger []int32) error {
+	nbBars := len(inReal)
+	if len(outInteger) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outInteger[i] = value0
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

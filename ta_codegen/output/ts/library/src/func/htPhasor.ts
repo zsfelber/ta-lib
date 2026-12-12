@@ -931,6 +931,22 @@ export class HtPhasorStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outInPhase: Float64Array, outQuadrature: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outInPhase.length < nbBars) throw streamFailure('HT_PHASOR updateMany', RetCode.BAD_PARAM);
+    if (outQuadrature.length < nbBars) throw streamFailure('HT_PHASOR updateMany', RetCode.BAD_PARAM);
+    const out = new HtPhasorOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outInPhase[i] = out.outInPhase;
+      outQuadrature[i] = out.outQuadrature;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

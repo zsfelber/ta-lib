@@ -1799,6 +1799,27 @@ TA_LIB_API TA_RetCode TA_SMI_Close( TA_SMI_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_SMI_UpdateMany( TA_SMI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSMI[], double outSMISignal[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSMI ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outSMISignal ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_SMI_Update( stream, inHigh[i], inLow[i], inClose[i], &outSMI[i], &outSMISignal[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_SMI_Value( const TA_SMI_Stream *stream, double *outSMI, double *outSMISignal )
 {
    if( !stream || !outSMI || !outSMISignal ) return TA_BAD_PARAM;

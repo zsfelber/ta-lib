@@ -753,6 +753,26 @@ TA_LIB_API TA_RetCode TA_AROON_Close( TA_AROON_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_AROON_UpdateMany( TA_AROON_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outAroonDown[], double outAroonUp[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outAroonDown ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outAroonUp ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_AROON_Update( stream, inHigh[i], inLow[i], &outAroonDown[i], &outAroonUp[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_AROON_Value( const TA_AROON_Stream *stream, double *outAroonDown, double *outAroonUp )
 {
    if( !stream || !outAroonDown || !outAroonUp ) return TA_BAD_PARAM;

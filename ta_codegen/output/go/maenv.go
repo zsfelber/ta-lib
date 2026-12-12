@@ -328,6 +328,23 @@ func (sp *MAENVStream) Update(inReal float64) (float64, float64, float64, error)
 	sp.outRangeCount++
 	return sp.cur_outRealUpperBand, sp.cur_outRealMiddleBand, sp.cur_outRealLowerBand, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *MAENVStream) UpdateMany(inReal []float64, outRealUpperBand []float64, outRealMiddleBand []float64, outRealLowerBand []float64) error {
+	nbBars := len(inReal)
+	if len(outRealUpperBand) < nbBars { return BadParam }
+	if len(outRealMiddleBand) < nbBars { return BadParam }
+	if len(outRealLowerBand) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, value2, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outRealUpperBand[i] = value0
+	    outRealMiddleBand[i] = value1
+	    outRealLowerBand[i] = value2
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

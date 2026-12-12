@@ -1166,6 +1166,7 @@ fn finite_bar_check(func: &FuncDef, indent: &str, what: &str) -> String {
 
 fn emit_update_peek_value_clone(o: &mut String, func: &FuncDef, frame: Option<&str>) {
     emit_update_method(o, func);
+    emit_update_many_method(o, func);
     emit_peek_method(o, func, frame);
     emit_value_property(o, func);
     emit_clone_method(o, func);
@@ -1213,6 +1214,74 @@ fn emit_update_method(o: &mut String, func: &FuncDef) {
     o.push_str(&advance_out_range("         "));
     let _ = writeln!(o, "         return {};", fresh_value_expr(func, ""));
     let _ = writeln!(o, "      }}");
+}
+
+fn emit_update_many_method(o: &mut String, func: &FuncDef) {
+    let inputs = streaming::input_array_names(func);
+    let mut params: Vec<String> = inputs.iter().map(|name| format!("double[] {name}")).collect();
+    params.extend(
+        func.outputs
+            .iter()
+            .map(|out| format!("{}[] {}", out_cs_type(func, &out.name), out.name)),
+    );
+    let mut d = XmlDoc::new();
+    d.summary("Commit consecutive bars from arrays, writing outputs into caller-owned arrays.");
+    d.open("remarks");
+    d.para(
+        "All input arrays must have equal lengths; each output array must be at least that \
+         long. If an update fails, earlier bars remain committed; inspect <see cref=\"OutRange\"/> \
+         to see how far the stream advanced.",
+    );
+    d.close("remarks");
+    for input in &inputs {
+        d.param(input, "Consecutive values for that input series.");
+    }
+    for output in &func.outputs {
+        d.param(&output.name, "Receives that output for each accepted bar.");
+    }
+    o.push('\n');
+    o.push_str(&d.render(6));
+    let _ = writeln!(o, "      public void UpdateMany( {} )", params.join(", "));
+    let _ = writeln!(o, "      {{");
+    for input in &inputs {
+        let _ = writeln!(
+            o,
+            "         if( {input} is null ) throw new ArgumentNullException( nameof({input}) );"
+        );
+    }
+    let first = &inputs[0];
+    let _ = writeln!(o, "         int nbBars = {first}.Length;");
+    for input in inputs.iter().skip(1) {
+        let _ = writeln!(
+            o,
+            "         if( {input}.Length != nbBars ) throw new ArgumentException( \"Input arrays must have equal lengths.\" );"
+        );
+    }
+    for output in &func.outputs {
+        let _ = writeln!(
+            o,
+            "         if( {0} is null || {0}.Length < nbBars ) throw new ArgumentException( \"Output array is too short.\", nameof({0}) );",
+            output.name
+        );
+    }
+    let _ = writeln!(o, "         for( int i = 0; i < nbBars; i++ )");
+    let _ = writeln!(o, "         {{");
+    let bar_args = inputs.iter().map(|name| format!("{name}[i]")).collect::<Vec<_>>().join(", ");
+    if has_value_type(func) {
+        let _ = writeln!(o, "            var value = Update( {bar_args} );");
+        for output in &func.outputs {
+            let _ = writeln!(
+                o,
+                "            {}[i] = value.{};",
+                output.name,
+                value_member_name(&output.name)
+            );
+        }
+    } else {
+        let output = &func.outputs[0];
+        let _ = writeln!(o, "            {}[i] = Update( {bar_args} );", output.name);
+    }
+    let _ = writeln!(o, "         }}\n      }}");
 }
 
 // --- Peek ----------------------------------------------------------------------

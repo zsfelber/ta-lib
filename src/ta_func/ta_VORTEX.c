@@ -1282,6 +1282,27 @@ TA_LIB_API TA_RetCode TA_VORTEX_Close( TA_VORTEX_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_VORTEX_UpdateMany( TA_VORTEX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outPlusVI[], double outMinusVI[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outPlusVI ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outMinusVI ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_VORTEX_Update( stream, inHigh[i], inLow[i], inClose[i], &outPlusVI[i], &outMinusVI[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_VORTEX_Value( const TA_VORTEX_Stream *stream, double *outPlusVI, double *outMinusVI )
 {
    if( !stream || !outPlusVI || !outMinusVI ) return TA_BAD_PARAM;

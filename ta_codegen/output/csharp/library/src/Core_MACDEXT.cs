@@ -920,6 +920,33 @@ public partial class Core
          return new MacdextValue(cur_outMACD, cur_outMACDSignal, cur_outMACDHist);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inReal">Consecutive values for that input series.</param>
+      /// <param name="outMACD">Receives that output for each accepted bar.</param>
+      /// <param name="outMACDSignal">Receives that output for each accepted bar.</param>
+      /// <param name="outMACDHist">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inReal, double[] outMACD, double[] outMACDSignal, double[] outMACDHist )
+      {
+         if( inReal is null ) throw new ArgumentNullException( nameof(inReal) );
+         int nbBars = inReal.Length;
+         if( outMACD is null || outMACD.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outMACD) );
+         if( outMACDSignal is null || outMACDSignal.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outMACDSignal) );
+         if( outMACDHist is null || outMACDHist.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outMACDHist) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inReal[i] );
+            outMACD[i] = value.MACD;
+            outMACDSignal[i] = value.MACDSignal;
+            outMACDHist[i] = value.MACDHist;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

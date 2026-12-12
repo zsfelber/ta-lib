@@ -409,6 +409,23 @@ func (sp *MACDEXTStream) Update(inReal float64) (float64, float64, float64, erro
 	sp.outRangeCount++
 	return sp.cur_outMACD, sp.cur_outMACDSignal, sp.cur_outMACDHist, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *MACDEXTStream) UpdateMany(inReal []float64, outMACD []float64, outMACDSignal []float64, outMACDHist []float64) error {
+	nbBars := len(inReal)
+	if len(outMACD) < nbBars { return BadParam }
+	if len(outMACDSignal) < nbBars { return BadParam }
+	if len(outMACDHist) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, value2, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outMACD[i] = value0
+	    outMACDSignal[i] = value1
+	    outMACDHist[i] = value2
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

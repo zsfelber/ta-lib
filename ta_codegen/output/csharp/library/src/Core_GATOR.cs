@@ -942,6 +942,33 @@ public partial class Core
          return new GatorValue(cur_outUpper, cur_outLower);
       }
 
+      /// <summary>Commit consecutive bars from arrays, writing outputs into caller-owned
+      /// arrays.</summary>
+      /// <remarks>
+      /// <para>All input arrays must have equal lengths; each output array must be at
+      /// least that long. If an update fails, earlier bars remain committed;
+      /// inspect <see cref="OutRange"/> to see how far the stream advanced.</para>
+      /// </remarks>
+      /// <param name="inHigh">Consecutive values for that input series.</param>
+      /// <param name="inLow">Consecutive values for that input series.</param>
+      /// <param name="outUpper">Receives that output for each accepted bar.</param>
+      /// <param name="outLower">Receives that output for each accepted bar.</param>
+      public void UpdateMany( double[] inHigh, double[] inLow, double[] outUpper, double[] outLower )
+      {
+         if( inHigh is null ) throw new ArgumentNullException( nameof(inHigh) );
+         if( inLow is null ) throw new ArgumentNullException( nameof(inLow) );
+         int nbBars = inHigh.Length;
+         if( inLow.Length != nbBars ) throw new ArgumentException( "Input arrays must have equal lengths." );
+         if( outUpper is null || outUpper.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outUpper) );
+         if( outLower is null || outLower.Length < nbBars ) throw new ArgumentException( "Output array is too short.", nameof(outLower) );
+         for( int i = 0; i < nbBars; i++ )
+         {
+            var value = Update( inHigh[i], inLow[i] );
+            outUpper[i] = value.Upper;
+            outLower[i] = value.Lower;
+         }
+      }
+
       /// <summary>Evaluate a forming bar without committing it.</summary>
       /// <remarks>
       /// <para>Bit-identical to what the next <see cref="Update"/> with the same bar

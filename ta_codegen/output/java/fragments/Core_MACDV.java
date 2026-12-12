@@ -1119,6 +1119,35 @@
       }
 
       /**
+       * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+       * All input arrays must have equal lengths; each output array must be at least
+       * that long. If an update fails, earlier bars remain committed; inspect
+       * {@link #outRange()} to see how far the stream advanced.
+         * @param inHigh consecutive values for that input series
+         * @param inLow consecutive values for that input series
+         * @param inClose consecutive values for that input series
+         * @param outMACDV receives that output for each accepted bar
+         * @param outMACDVSignal receives that output for each accepted bar
+         * @param outMACDVHist receives that output for each accepted bar
+         */
+      public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outMACDV, double[] outMACDVSignal, double[] outMACDVHist ) {
+         if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+         int nbBars = inHigh.length;
+         if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+         if( outMACDV == null || outMACDV.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outMACDVSignal == null || outMACDVSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         if( outMACDVHist == null || outMACDVHist.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+         MacdvOut out = new MacdvOut();
+         for( int i = 0; i < nbBars; i++ ) {
+            update( inHigh[i], inLow[i], inClose[i], out );
+            outMACDV[i] = out.macdv;
+            outMACDVSignal[i] = out.macdvSignal;
+            outMACDVHist[i] = out.macdvHist;
+         }
+      }
+
+      /**
        * Evaluate a forming bar without committing — bit-identical to what the
        * next {@code update} with the same bar would write — the same
        * transition, with every store it would make carried in a local instead.

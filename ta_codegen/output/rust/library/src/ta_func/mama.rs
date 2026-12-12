@@ -1756,6 +1756,22 @@ impl MamaStream {
         Ok((outMAMA, outFAMA))
     }
 
+    /// Commit consecutive bars from slices, writing each output into its caller-owned slice.
+    /// Every input slice must have the same length and every output slice must be at
+    /// least that long. If an update fails, earlier bars remain committed; inspect
+    /// [`Self::out_range`] to see how far the stream advanced.
+    pub fn update_many(&mut self, inReal: &[f64], outMAMA: &mut [f64], outFAMA: &mut [f64]) -> Result<(), RetCode> {
+        let nb_bars = inReal.len();
+        if outMAMA.len() < nb_bars { return Err(RetCode::BadParam); }
+        if outFAMA.len() < nb_bars { return Err(RetCode::BadParam); }
+        for i in 0..nb_bars {
+            let (value_outMAMA, value_outFAMA) = self.update(inReal[i])?;
+            outMAMA[i] = value_outMAMA;
+            outFAMA[i] = value_outFAMA;
+        }
+        Ok(())
+    }
+
     /// Evaluate a forming bar without committing — bit-identical to what the
     /// next `update` with the same bar would return: the same transition,
     /// rewritten so every store it would make lives in a local instead. It

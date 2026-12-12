@@ -468,6 +468,18 @@ export class RvolStream {
     return this.cur_outReal;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inVolume: Float64Array, outReal: Float64Array): void {
+    const nbBars = inVolume.length;
+    if (outReal.length < nbBars) throw streamFailure('RVOL updateMany', RetCode.BAD_PARAM);
+    for (let i = 0; i < nbBars; i++) {
+      outReal[i] = this.update(inVolume[i]);
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *

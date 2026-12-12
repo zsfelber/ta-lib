@@ -780,6 +780,21 @@ func (sp *HT_SINEStream) Update(inReal float64) (float64, float64, error) {
 	sp.streamParity = 1 - sp.streamParity
 	return sp.cur_outSine, sp.cur_outLeadSine, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *HT_SINEStream) UpdateMany(inReal []float64, outSine []float64, outLeadSine []float64) error {
+	nbBars := len(inReal)
+	if len(outSine) < nbBars { return BadParam }
+	if len(outLeadSine) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inReal[i])
+	    if err != nil { return err }
+	    outSine[i] = value0
+	    outLeadSine[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar inReal, changing nothing.
 // It returns [BadParam] for a bar value that is not finite.

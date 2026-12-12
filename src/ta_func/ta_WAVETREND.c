@@ -1384,6 +1384,27 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Close( TA_WAVETREND_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_WAVETREND_UpdateMany( TA_WAVETREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outWT1[], double outWT2[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outWT1 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outWT2 ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_WAVETREND_Update( stream, inHigh[i], inLow[i], inClose[i], &outWT1[i], &outWT2[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_WAVETREND_Value( const TA_WAVETREND_Stream *stream, double *outWT1, double *outWT2 )
 {
    if( !stream || !outWT1 || !outWT2 ) return TA_BAD_PARAM;

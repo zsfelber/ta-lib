@@ -497,6 +497,24 @@ func (sp *KVOStream) Update(inHigh, inLow, inClose, inVolume float64) (float64, 
 	sp.prevTrend = trend
 	return sp.cur_outKVO, sp.cur_outKVOSignal, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *KVOStream) UpdateMany(inHigh []float64, inLow []float64, inClose []float64, inVolume []float64, outKVO []float64, outKVOSignal []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(inClose) != nbBars { return BadParam }
+	if len(inVolume) != nbBars { return BadParam }
+	if len(outKVO) < nbBars { return BadParam }
+	if len(outKVOSignal) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, err := sp.Update(inHigh[i], inLow[i], inClose[i], inVolume[i])
+	    if err != nil { return err }
+	    outKVO[i] = value0
+	    outKVOSignal[i] = value1
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh, inLow, inClose and
 // inVolume), changing nothing. It returns [BadParam] for a bar value that is

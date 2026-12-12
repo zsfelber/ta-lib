@@ -1390,6 +1390,22 @@ impl HtPhasorStream {
         Ok((outInPhase, outQuadrature))
     }
 
+    /// Commit consecutive bars from slices, writing each output into its caller-owned slice.
+    /// Every input slice must have the same length and every output slice must be at
+    /// least that long. If an update fails, earlier bars remain committed; inspect
+    /// [`Self::out_range`] to see how far the stream advanced.
+    pub fn update_many(&mut self, inReal: &[f64], outInPhase: &mut [f64], outQuadrature: &mut [f64]) -> Result<(), RetCode> {
+        let nb_bars = inReal.len();
+        if outInPhase.len() < nb_bars { return Err(RetCode::BadParam); }
+        if outQuadrature.len() < nb_bars { return Err(RetCode::BadParam); }
+        for i in 0..nb_bars {
+            let (value_outInPhase, value_outQuadrature) = self.update(inReal[i])?;
+            outInPhase[i] = value_outInPhase;
+            outQuadrature[i] = value_outQuadrature;
+        }
+        Ok(())
+    }
+
     /// Evaluate a forming bar without committing — bit-identical to what the
     /// next `update` with the same bar would return: the same transition,
     /// rewritten so every store it would make lives in a local instead. It

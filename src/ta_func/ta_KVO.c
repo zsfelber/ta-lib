@@ -1045,6 +1045,28 @@ TA_LIB_API TA_RetCode TA_KVO_Close( TA_KVO_Stream *stream )
    return TA_SUCCESS;
 }
 
+
+TA_LIB_API TA_RetCode TA_KVO_UpdateMany( TA_KVO_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outKVO[], double outKVOSignal[] )
+{
+   TA_RetCode retCode;
+   int i;
+
+   if( !stream ) return TA_BAD_PARAM;
+   if( nbBars < 0 ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outKVO ) return TA_BAD_PARAM;
+   if( nbBars > 0 && !outKVOSignal ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ )
+   {
+      retCode = TA_KVO_Update( stream, inHigh[i], inLow[i], inClose[i], inVolume[i], &outKVO[i], &outKVOSignal[i] );
+      if( retCode != TA_SUCCESS ) return retCode;
+   }
+   return TA_SUCCESS;
+}
+
 TA_LIB_API TA_RetCode TA_KVO_Value( const TA_KVO_Stream *stream, double *outKVO, double *outKVOSignal )
 {
    if( !stream || !outKVO || !outKVOSignal ) return TA_BAD_PARAM;

@@ -463,6 +463,24 @@ func (sp *ALLIGATORStream) Update(inHigh, inLow float64) (float64, float64, floa
 	sp.outRangeCount++
 	return sp.cur_outJaw, sp.cur_outTeeth, sp.cur_outLips, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *ALLIGATORStream) UpdateMany(inHigh []float64, inLow []float64, outJaw []float64, outTeeth []float64, outLips []float64) error {
+	nbBars := len(inHigh)
+	if len(inLow) != nbBars { return BadParam }
+	if len(outJaw) < nbBars { return BadParam }
+	if len(outTeeth) < nbBars { return BadParam }
+	if len(outLips) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, value1, value2, err := sp.Update(inHigh[i], inLow[i])
+	    if err != nil { return err }
+	    outJaw[i] = value0
+	    outTeeth[i] = value1
+	    outLips[i] = value2
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inHigh and inLow),
 // changing nothing. It returns [BadParam] for a bar value that is not finite.

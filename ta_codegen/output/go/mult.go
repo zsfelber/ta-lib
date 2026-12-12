@@ -212,6 +212,20 @@ func (sp *MULTStream) Update(inReal0, inReal1 float64) (float64, error) {
 	sp.cur_outReal = float64(inReal0 * inReal1)
 	return sp.cur_outReal, nil
 }
+// UpdateMany commits consecutive bars from slices.
+// Input slices must have equal lengths; each output slice must be at least that long.
+// If an update fails, earlier bars remain committed; inspect OutRange to see how far the stream advanced.
+func (sp *MULTStream) UpdateMany(inReal0 []float64, inReal1 []float64, outReal []float64) error {
+	nbBars := len(inReal0)
+	if len(inReal1) != nbBars { return BadParam }
+	if len(outReal) < nbBars { return BadParam }
+	for i := 0; i < nbBars; i++ {
+	    value0, err := sp.Update(inReal0[i], inReal1[i])
+	    if err != nil { return err }
+	    outReal[i] = value0
+	}
+	return nil
+}
 
 // Peek returns what Update would return for the bar (inReal0 and inReal1),
 // changing nothing. It returns [BadParam] for a bar value that is not finite.

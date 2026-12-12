@@ -928,6 +928,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -1948,6 +1967,35 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outRealUpperBand receives that output for each accepted bar
+             * @param outRealMiddleBand receives that output for each accepted bar
+             * @param outRealLowerBand receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             AccbandsOut out = new AccbandsOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outRealUpperBand[i] = out.realUpperBand;
+                outRealMiddleBand[i] = out.realMiddleBand;
+                outRealLowerBand[i] = out.realLowerBand;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -2645,6 +2693,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -3162,6 +3227,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -3670,6 +3758,25 @@ class Core {
              core.addStepImpl(this, inReal0, inReal1);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal0 consecutive values for that input series
+             * @param inReal1 consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal0, double[] inReal1, double[] outReal ) {
+             if( inReal0 == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal0.length;
+             if( inReal1 == null || inReal1.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal0[i], inReal1[i] );
+             }
           }
 
           /**
@@ -4395,6 +4502,29 @@ class Core {
              core.adoscStepImpl(this, inHigh, inLow, inClose, inVolume);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i], inVolume[i] );
+             }
           }
 
           /**
@@ -5184,6 +5314,25 @@ class Core {
              core.adrStepImpl(this, inHigh, inLow);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
           }
 
           /**
@@ -6380,6 +6529,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -7448,6 +7618,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -8427,6 +8618,33 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outJaw receives that output for each accepted bar
+             * @param outTeeth receives that output for each accepted bar
+             * @param outLips receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outJaw, double[] outTeeth, double[] outLips ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outJaw == null || outJaw.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outTeeth == null || outTeeth.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outLips == null || outLips.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             AlligatorOut out = new AlligatorOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outJaw[i] = out.jaw;
+                outTeeth[i] = out.teeth;
+                outLips[i] = out.lips;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -9360,6 +9578,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -10247,6 +10482,25 @@ class Core {
              core.aoStepImpl(this, inHigh, inLow);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
           }
 
           /**
@@ -11396,6 +11650,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -12154,6 +12425,30 @@ class Core {
              this.outRangeCount++;
              out.aroonDown = this.cur_outAroonDown;
              out.aroonUp = this.cur_outAroonUp;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outAroonDown receives that output for each accepted bar
+             * @param outAroonUp receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outAroonDown, double[] outAroonUp ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outAroonDown == null || outAroonDown.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outAroonUp == null || outAroonUp.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             AroonOut out = new AroonOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outAroonDown[i] = out.aroonDown;
+                outAroonUp[i] = out.aroonUp;
+             }
           }
 
           /**
@@ -13062,6 +13357,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -13919,6 +14233,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -14502,6 +14839,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -14930,6 +15284,23 @@ class Core {
              core.atanStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -15653,6 +16024,27 @@ class Core {
              core.atrStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -16389,6 +16781,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -16936,6 +17345,29 @@ class Core {
              core.avgpriceStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -18033,6 +18465,31 @@ class Core {
              out.realUpperBand = this.cur_outRealUpperBand;
              out.realMiddleBand = this.cur_outRealMiddleBand;
              out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outRealUpperBand receives that output for each accepted bar
+             * @param outRealMiddleBand receives that output for each accepted bar
+             * @param outRealLowerBand receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             BbandsOut out = new BbandsOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outRealUpperBand[i] = out.realUpperBand;
+                outRealMiddleBand[i] = out.realMiddleBand;
+                outRealLowerBand[i] = out.realLowerBand;
+             }
           }
 
           /**
@@ -19213,6 +19670,23 @@ class Core {
              core.bbwStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -20413,6 +20887,25 @@ class Core {
              core.betaStepImpl(this, inReal0, inReal1);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal0 consecutive values for that input series
+             * @param inReal1 consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal0, double[] inReal1, double[] outReal ) {
+             if( inReal0 == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal0.length;
+             if( inReal1 == null || inReal1.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal0[i], inReal1[i] );
+             }
           }
 
           /**
@@ -21624,6 +22117,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -22452,6 +22968,27 @@ class Core {
              core.cciStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -23410,6 +23947,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -24344,6 +24904,29 @@ class Core {
              core.cdl3blackcrowsStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -25371,6 +25954,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -26378,6 +26984,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -27278,6 +27907,29 @@ class Core {
              core.cdl3outsideStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -28231,6 +28883,29 @@ class Core {
              core.cdl3starsinsouthStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -29673,6 +30348,29 @@ class Core {
              core.cdl3whitesoldiersStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -31128,6 +31826,29 @@ class Core {
              core.cdlabandonedbabyStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -32597,6 +33318,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -34052,6 +34796,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -34987,6 +35754,29 @@ class Core {
              core.cdlbreakawayStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -35948,6 +36738,29 @@ class Core {
              core.cdlclosingmarubozuStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -36917,6 +37730,29 @@ class Core {
              core.cdlconcealbabyswallStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -37956,6 +38792,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -38946,6 +39805,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -39764,6 +40646,29 @@ class Core {
              core.cdldojiStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -40609,6 +41514,29 @@ class Core {
              core.cdldojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -41558,6 +42486,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -42396,6 +43347,29 @@ class Core {
              core.cdlengulfingStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -43311,6 +44285,29 @@ class Core {
              core.cdleveningdojistarStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -44451,6 +45448,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -45475,6 +46495,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -46450,6 +47493,29 @@ class Core {
              core.cdlgravestonedojiStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -47457,6 +48523,29 @@ class Core {
              core.cdlhammerStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -48657,6 +49746,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -49786,6 +50898,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -50811,6 +51946,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -51795,6 +52953,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -52716,6 +53897,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -53591,6 +54795,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -54462,6 +55689,29 @@ class Core {
              core.cdlhomingpigeonStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -55520,6 +56770,29 @@ class Core {
              core.cdlidentical3crowsStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -56640,6 +57913,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -57630,6 +58926,29 @@ class Core {
              core.cdlinvertedhammerStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -58715,6 +60034,29 @@ class Core {
              core.cdlkickingStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -59845,6 +61187,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -60885,6 +62250,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -61793,6 +63181,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -62683,6 +64094,29 @@ class Core {
              core.cdllonglineStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -63581,6 +65015,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -64444,6 +65901,29 @@ class Core {
              core.cdlmatchinglowStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -65450,6 +66930,29 @@ class Core {
              core.cdlmatholdStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -66687,6 +68190,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -67824,6 +69350,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -68833,6 +70382,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -69753,6 +71325,29 @@ class Core {
              core.cdlpiercingStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -70687,6 +72282,29 @@ class Core {
              core.cdlrickshawmanStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -71814,6 +73432,29 @@ class Core {
              core.cdlrisefall3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -72990,6 +74631,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -74072,6 +75736,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -75065,6 +76752,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -75906,6 +77616,29 @@ class Core {
              core.cdlspinningtopStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -76923,6 +78656,29 @@ class Core {
              core.cdlstalledpatternStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -78133,6 +79889,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -79054,6 +80833,29 @@ class Core {
              core.cdltakuriStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -80049,6 +81851,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -81032,6 +82857,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -81970,6 +83818,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -82900,6 +84771,29 @@ class Core {
              core.cdlunique3riverStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -83902,6 +85796,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -84803,6 +86720,29 @@ class Core {
              core.cdlxsidegap3methodsStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outInteger ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -85988,6 +87928,32 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outRealLong receives that output for each accepted bar
+             * @param outRealShort receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outRealLong, double[] outRealShort ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outRealLong == null || outRealLong.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealShort == null || outRealShort.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             CeOut out = new CeOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outRealLong[i] = out.realLong;
+                outRealShort[i] = out.realShort;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -86855,6 +88821,23 @@ class Core {
              core.ceilStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -88165,6 +90148,23 @@ class Core {
              core.cgStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -89903,6 +91903,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -90759,6 +92780,27 @@ class Core {
              core.choptrStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -92388,6 +94430,32 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outHighStop receives that output for each accepted bar
+             * @param outLowStop receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outHighStop, double[] outLowStop ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outHighStop == null || outHighStop.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outLowStop == null || outLowStop.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             CkspOut out = new CkspOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outHighStop[i] = out.highStop;
+                outLowStop[i] = out.lowStop;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -93861,6 +95929,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -94743,6 +96834,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -95605,6 +97713,23 @@ class Core {
              core.cmouStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -96684,6 +98809,23 @@ class Core {
              core.coppockStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -97979,6 +100121,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal0 consecutive values for that input series
+             * @param inReal1 consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal0, double[] inReal1, double[] outReal ) {
+             if( inReal0 == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal0.length;
+             if( inReal1 == null || inReal1.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal0[i], inReal1[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -99066,6 +101227,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -99501,6 +101679,23 @@ class Core {
              core.coshStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -100062,6 +102257,35 @@ class Core {
              out.realUpperBand = this.cur_outRealUpperBand;
              out.realMiddleBand = this.cur_outRealMiddleBand;
              out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outRealUpperBand receives that output for each accepted bar
+             * @param outRealMiddleBand receives that output for each accepted bar
+             * @param outRealLowerBand receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             CprOut out = new CprOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outRealUpperBand[i] = out.realUpperBand;
+                outRealMiddleBand[i] = out.realMiddleBand;
+                outRealLowerBand[i] = out.realLowerBand;
+             }
           }
 
           /**
@@ -100880,6 +103104,23 @@ class Core {
              core.crsiStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -101839,6 +104080,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -102745,6 +105003,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -103478,6 +105753,25 @@ class Core {
              core.cviStepImpl(this, inHigh, inLow);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
           }
 
           /**
@@ -104329,6 +106623,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -104954,6 +107265,25 @@ class Core {
              core.divStepImpl(this, inReal0, inReal1);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal0 consecutive values for that input series
+             * @param inReal1 consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal0, double[] inReal1, double[] outReal ) {
+             if( inReal0 == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal0.length;
+             if( inReal1 == null || inReal1.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal0[i], inReal1[i] );
+             }
           }
 
           /**
@@ -105665,6 +107995,33 @@ class Core {
              out.realUpperBand = this.cur_outRealUpperBand;
              out.realMiddleBand = this.cur_outRealMiddleBand;
              out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outRealUpperBand receives that output for each accepted bar
+             * @param outRealMiddleBand receives that output for each accepted bar
+             * @param outRealLowerBand receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             DonchianOut out = new DonchianOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outRealUpperBand[i] = out.realUpperBand;
+                outRealMiddleBand[i] = out.realMiddleBand;
+                outRealLowerBand[i] = out.realLowerBand;
+             }
           }
 
           /**
@@ -107034,6 +109391,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -107992,6 +110366,23 @@ class Core {
              core.dpoStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -109083,6 +111474,27 @@ class Core {
              core.dxStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -110204,6 +112616,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inClose == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inClose.length;
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inClose[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -111051,6 +113482,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -111868,6 +114316,27 @@ class Core {
              core.emvStepImpl(this, inHigh, inLow, inVolume);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inVolume, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inVolume[i] );
+             }
           }
 
           /**
@@ -112732,6 +115201,23 @@ class Core {
              core.erStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -113637,6 +116123,32 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outBullPower receives that output for each accepted bar
+             * @param outBearPower receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outBullPower, double[] outBearPower ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outBullPower == null || outBullPower.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outBearPower == null || outBearPower.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             EriOut out = new EriOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outBullPower[i] = out.bullPower;
+                outBearPower[i] = out.bearPower;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -114296,6 +116808,23 @@ class Core {
              core.expStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -115093,6 +117622,30 @@ class Core {
              this.outRangeCount++;
              out.fisher = this.cur_outFisher;
              out.trigger = this.cur_outTrigger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outFisher receives that output for each accepted bar
+             * @param outTrigger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outFisher, double[] outTrigger ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outFisher == null || outFisher.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outTrigger == null || outTrigger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             FisherOut out = new FisherOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outFisher[i] = out.fisher;
+                outTrigger[i] = out.trigger;
+             }
           }
 
           /**
@@ -115914,6 +118467,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -116612,6 +119182,23 @@ class Core {
              core.foscStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -117535,6 +120122,30 @@ class Core {
              this.outRangeCount++;
              out.swingHigh = this.cur_outSwingHigh;
              out.swingLow = this.cur_outSwingLow;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outSwingHigh receives that output for each accepted bar
+             * @param outSwingLow receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, int[] outSwingHigh, int[] outSwingLow ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outSwingHigh == null || outSwingHigh.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outSwingLow == null || outSwingLow.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             FractalOut out = new FractalOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outSwingHigh[i] = out.swingHigh;
+                outSwingLow[i] = out.swingLow;
+             }
           }
 
           /**
@@ -118635,6 +121246,25 @@ class Core {
              core.framaStepImpl(this, inHigh, inLow);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
           }
 
           /**
@@ -119948,6 +122578,30 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outUpper receives that output for each accepted bar
+             * @param outLower receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outUpper, double[] outLower ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outUpper == null || outUpper.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outLower == null || outLower.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             GatorOut out = new GatorOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outUpper[i] = out.upper;
+                outLower[i] = out.lower;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -121026,6 +123680,40 @@ class Core {
              out.haHigh = this.cur_outHAHigh;
              out.haLow = this.cur_outHALow;
              out.haClose = this.cur_outHAClose;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outHAOpen receives that output for each accepted bar
+             * @param outHAHigh receives that output for each accepted bar
+             * @param outHALow receives that output for each accepted bar
+             * @param outHAClose receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outHAOpen, double[] outHAHigh, double[] outHALow, double[] outHAClose ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outHAOpen == null || outHAOpen.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outHAHigh == null || outHAHigh.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outHALow == null || outHALow.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outHAClose == null || outHAClose.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             HaOut out = new HaOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inOpen[i], inHigh[i], inLow[i], inClose[i], out );
+                outHAOpen[i] = out.haOpen;
+                outHAHigh[i] = out.haHigh;
+                outHALow[i] = out.haLow;
+                outHAClose[i] = out.haClose;
+             }
           }
 
           /**
@@ -122429,6 +125117,23 @@ class Core {
              core.hmaStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -124713,6 +127418,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -126652,6 +129374,23 @@ class Core {
              core.htDcphaseStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -128674,6 +131413,28 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outInPhase receives that output for each accepted bar
+             * @param outQuadrature receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outInPhase, double[] outQuadrature ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outInPhase == null || outInPhase.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outQuadrature == null || outQuadrature.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             HtPhasorOut out = new HtPhasorOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outInPhase[i] = out.inPhase;
+                outQuadrature[i] = out.quadrature;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -130602,6 +133363,28 @@ class Core {
              this.outRangeCount++;
              out.sine = this.cur_outSine;
              out.leadSine = this.cur_outLeadSine;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outSine receives that output for each accepted bar
+             * @param outLeadSine receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outSine, double[] outLeadSine ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outSine == null || outSine.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outLeadSine == null || outLeadSine.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             HtSineOut out = new HtSineOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outSine[i] = out.sine;
+                outLeadSine[i] = out.leadSine;
+             }
           }
 
           /**
@@ -132731,6 +135514,23 @@ class Core {
              core.htTrendlineStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -134994,6 +137794,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, int[] outInteger ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -136584,6 +139401,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -137374,6 +140212,36 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outTenkanSen receives that output for each accepted bar
+             * @param outKijunSen receives that output for each accepted bar
+             * @param outSenkouSpanA receives that output for each accepted bar
+             * @param outSenkouSpanB receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outTenkanSen, double[] outKijunSen, double[] outSenkouSpanA, double[] outSenkouSpanB ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outTenkanSen == null || outTenkanSen.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outKijunSen == null || outKijunSen.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outSenkouSpanA == null || outSenkouSpanA.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outSenkouSpanB == null || outSenkouSpanB.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             IchimokuOut out = new IchimokuOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outTenkanSen[i] = out.tenkanSen;
+                outKijunSen[i] = out.kijunSen;
+                outSenkouSpanA[i] = out.senkouSpanA;
+                outSenkouSpanB[i] = out.senkouSpanB;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -138093,6 +140961,25 @@ class Core {
              core.imiStepImpl(this, inOpen, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inClose, double[] outReal ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inOpen[i], inClose[i] );
+             }
           }
 
           /**
@@ -139062,6 +141949,23 @@ class Core {
              core.kamaStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -140255,6 +143159,35 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outRealUpperBand receives that output for each accepted bar
+             * @param outRealMiddleBand receives that output for each accepted bar
+             * @param outRealLowerBand receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             KcOut out = new KcOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outRealUpperBand[i] = out.realUpperBand;
+                outRealMiddleBand[i] = out.realMiddleBand;
+                outRealLowerBand[i] = out.realLowerBand;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -141163,6 +144096,35 @@ class Core {
              out.k = this.cur_outK;
              out.d = this.cur_outD;
              out.j = this.cur_outJ;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outK receives that output for each accepted bar
+             * @param outD receives that output for each accepted bar
+             * @param outJ receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outK, double[] outD, double[] outJ ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outK == null || outK.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outD == null || outD.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outJ == null || outJ.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             KdjOut out = new KdjOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outK[i] = out.k;
+                outD[i] = out.d;
+                outJ[i] = out.j;
+             }
           }
 
           /**
@@ -142575,6 +145537,28 @@ class Core {
              this.outRangeCount++;
              out.kst = this.cur_outKST;
              out.kstSignal = this.cur_outKSTSignal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outKST receives that output for each accepted bar
+             * @param outKSTSignal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outKST, double[] outKSTSignal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outKST == null || outKST.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outKSTSignal == null || outKSTSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             KstOut out = new KstOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outKST[i] = out.kst;
+                outKSTSignal[i] = out.kstSignal;
+             }
           }
 
           /**
@@ -144268,6 +147252,28 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outKST receives that output for each accepted bar
+             * @param outKSTSignal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outKST, double[] outKSTSignal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outKST == null || outKST.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outKSTSignal == null || outKSTSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             KstextOut out = new KstextOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outKST[i] = out.kst;
+                outKSTSignal[i] = out.kstSignal;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -145431,6 +148437,23 @@ class Core {
              core.kurtosisStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -146808,6 +149831,34 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outKVO receives that output for each accepted bar
+             * @param outKVOSignal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outKVO, double[] outKVOSignal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outKVO == null || outKVO.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outKVOSignal == null || outKVOSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             KvoOut out = new KvoOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], inVolume[i], out );
+                outKVO[i] = out.kvo;
+                outKVOSignal[i] = out.kvoSignal;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -147851,6 +150902,23 @@ class Core {
              core.linearregStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -148980,6 +152048,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -150092,6 +153177,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -151200,6 +154302,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -152009,6 +155128,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -152442,6 +155578,23 @@ class Core {
              core.log10StepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -153359,6 +156512,23 @@ class Core {
              core.maStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -155086,6 +158256,31 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outMACD receives that output for each accepted bar
+             * @param outMACDSignal receives that output for each accepted bar
+             * @param outMACDHist receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outMACD, double[] outMACDSignal, double[] outMACDHist ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outMACD == null || outMACD.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDSignal == null || outMACDSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDHist == null || outMACDHist.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MacdOut out = new MacdOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outMACD[i] = out.macd;
+                outMACDSignal[i] = out.macdSignal;
+                outMACDHist[i] = out.macdHist;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -156254,6 +159449,31 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outMACD receives that output for each accepted bar
+             * @param outMACDSignal receives that output for each accepted bar
+             * @param outMACDHist receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outMACD, double[] outMACDSignal, double[] outMACDHist ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outMACD == null || outMACD.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDSignal == null || outMACDSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDHist == null || outMACDHist.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MacdextOut out = new MacdextOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outMACD[i] = out.macd;
+                outMACDSignal[i] = out.macdSignal;
+                outMACDHist[i] = out.macdHist;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -157298,6 +160518,31 @@ class Core {
              out.macd = this.cur_outMACD;
              out.macdSignal = this.cur_outMACDSignal;
              out.macdHist = this.cur_outMACDHist;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outMACD receives that output for each accepted bar
+             * @param outMACDSignal receives that output for each accepted bar
+             * @param outMACDHist receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outMACD, double[] outMACDSignal, double[] outMACDHist ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outMACD == null || outMACD.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDSignal == null || outMACDSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDHist == null || outMACDHist.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MacdfixOut out = new MacdfixOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outMACD[i] = out.macd;
+                outMACDSignal[i] = out.macdSignal;
+                outMACDHist[i] = out.macdHist;
+             }
           }
 
           /**
@@ -158816,6 +162061,35 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outMACDV receives that output for each accepted bar
+             * @param outMACDVSignal receives that output for each accepted bar
+             * @param outMACDVHist receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outMACDV, double[] outMACDVSignal, double[] outMACDVHist ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outMACDV == null || outMACDV.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDVSignal == null || outMACDVSignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMACDVHist == null || outMACDVHist.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MacdvOut out = new MacdvOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outMACDV[i] = out.macdv;
+                outMACDVSignal[i] = out.macdvSignal;
+                outMACDVHist[i] = out.macdvHist;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -159980,6 +163254,31 @@ class Core {
              out.realUpperBand = this.cur_outRealUpperBand;
              out.realMiddleBand = this.cur_outRealMiddleBand;
              out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outRealUpperBand receives that output for each accepted bar
+             * @param outRealMiddleBand receives that output for each accepted bar
+             * @param outRealLowerBand receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outRealUpperBand, double[] outRealMiddleBand, double[] outRealLowerBand ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outRealUpperBand == null || outRealUpperBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealMiddleBand == null || outRealMiddleBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outRealLowerBand == null || outRealLowerBand.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MaenvOut out = new MaenvOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outRealUpperBand[i] = out.realUpperBand;
+                outRealMiddleBand[i] = out.realMiddleBand;
+                outRealLowerBand[i] = out.realLowerBand;
+             }
           }
 
           /**
@@ -161397,6 +164696,28 @@ class Core {
              this.outRangeCount++;
              out.mama = this.cur_outMAMA;
              out.fama = this.cur_outFAMA;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outMAMA receives that output for each accepted bar
+             * @param outFAMA receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outMAMA, double[] outFAMA ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outMAMA == null || outMAMA.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outFAMA == null || outFAMA.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MamaOut out = new MamaOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outMAMA[i] = out.mama;
+                outFAMA[i] = out.fama;
+             }
           }
 
           /**
@@ -162959,6 +166280,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inVolume, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -163905,6 +167247,25 @@ class Core {
              core.massiStepImpl(this, inHigh, inLow);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
           }
 
           /**
@@ -165085,6 +168446,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param inPeriods consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] inPeriods, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( inPeriods == null || inPeriods.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i], inPeriods[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -166209,6 +169589,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -166932,6 +170329,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, int[] outInteger ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -167640,6 +171054,23 @@ class Core {
              core.mcgdStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -168564,6 +171995,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -169375,6 +172823,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -170163,6 +173630,29 @@ class Core {
              core.mfiStepImpl(this, inHigh, inLow, inClose, inVolume);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i], inVolume[i] );
+             }
           }
 
           /**
@@ -171428,6 +174918,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -172665,6 +176172,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -173752,6 +177278,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -174470,6 +178013,23 @@ class Core {
              core.minindexStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outInteger;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outInteger receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, int[] outInteger ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outInteger == null || outInteger.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outInteger[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -175630,6 +179190,28 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outMin receives that output for each accepted bar
+             * @param outMax receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outMin, double[] outMax ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outMin == null || outMin.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMax == null || outMax.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MinmaxOut out = new MinmaxOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outMin[i] = out.min;
+                outMax[i] = out.max;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -176515,6 +180097,28 @@ class Core {
              this.outRangeCount++;
              out.minIdx = this.cur_outMinIdx;
              out.maxIdx = this.cur_outMaxIdx;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outMinIdx receives that output for each accepted bar
+             * @param outMaxIdx receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, int[] outMinIdx, int[] outMaxIdx ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outMinIdx == null || outMinIdx.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMaxIdx == null || outMaxIdx.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             MinmaxindexOut out = new MinmaxindexOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outMinIdx[i] = out.minIdx;
+                outMaxIdx[i] = out.maxIdx;
+             }
           }
 
           /**
@@ -177728,6 +181332,27 @@ class Core {
              core.minusDiStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -179108,6 +182733,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -180014,6 +183658,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -180535,6 +184196,25 @@ class Core {
              core.multStepImpl(this, inReal0, inReal1);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal0 consecutive values for that input series
+             * @param inReal1 consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal0, double[] inReal1, double[] outReal ) {
+             if( inReal0 == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal0.length;
+             if( inReal1 == null || inReal1.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal0[i], inReal1[i] );
+             }
           }
 
           /**
@@ -181351,6 +185031,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -182134,6 +185835,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inClose == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inClose.length;
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inClose[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -182698,6 +186418,25 @@ class Core {
              core.obvStepImpl(this, inReal, inVolume);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] inVolume, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i], inVolume[i] );
+             }
           }
 
           /**
@@ -183745,6 +187484,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -184767,6 +188523,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -185634,6 +189407,23 @@ class Core {
              core.percentrankStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -186714,6 +190504,27 @@ class Core {
              core.plusDiStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -188093,6 +191904,25 @@ class Core {
              core.plusDmStepImpl(this, inHigh, inLow);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
           }
 
           /**
@@ -189615,6 +193445,23 @@ class Core {
              core.ppoStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -191292,6 +195139,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -192313,6 +196181,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -192920,6 +196805,25 @@ class Core {
              core.pviStepImpl(this, inClose, inVolume);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inClose == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inClose.length;
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inClose[i], inVolume[i] );
+             }
           }
 
           /**
@@ -194181,6 +198085,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inVolume, double[] outReal ) {
+             if( inVolume == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inVolume.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -194860,6 +198781,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inClose == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inClose.length;
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inClose[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -195487,6 +199427,25 @@ class Core {
              core.qstickStepImpl(this, inOpen, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inClose, double[] outReal ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inOpen[i], inClose[i] );
+             }
           }
 
           /**
@@ -196232,6 +200191,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -196878,6 +200854,23 @@ class Core {
              core.rocStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -197533,6 +201526,23 @@ class Core {
              core.rocpStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -198193,6 +202203,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -198849,6 +202876,23 @@ class Core {
              core.rocr100StepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -199739,6 +203783,29 @@ class Core {
              core.rogerssatchellStepImpl(this, inOpen, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -200771,6 +204838,23 @@ class Core {
              core.rsiStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -202056,6 +206140,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -203153,6 +207254,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -203854,6 +207974,23 @@ class Core {
              core.rvolStepImpl(this, inVolume);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inVolume, double[] outReal ) {
+             if( inVolume == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inVolume.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inVolume[i] );
+             }
           }
 
           /**
@@ -204860,6 +208997,25 @@ class Core {
              core.sarStepImpl(this, inHigh, inLow);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
           }
 
           /**
@@ -206459,6 +210615,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -207930,6 +212105,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -209033,6 +213225,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inOpen consecutive values for that input series
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inOpen == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inOpen.length;
+             if( inHigh == null || inHigh.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inOpen[i], inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -209619,6 +213834,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -210052,6 +214284,23 @@ class Core {
              core.sinhStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -210838,6 +215087,23 @@ class Core {
              core.skewStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -211778,6 +216044,23 @@ class Core {
              core.smaStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -213205,6 +217488,32 @@ class Core {
              this.outRangeCount++;
              out.smi = this.cur_outSMI;
              out.smiSignal = this.cur_outSMISignal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outSMI receives that output for each accepted bar
+             * @param outSMISignal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outSMI, double[] outSMISignal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outSMI == null || outSMI.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outSMISignal == null || outSMISignal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             SmiOut out = new SmiOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outSMI[i] = out.smi;
+                outSMISignal[i] = out.smiSignal;
+             }
           }
 
           /**
@@ -214711,6 +219020,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -215600,6 +219926,23 @@ class Core {
              core.sqrtStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -216591,6 +220934,32 @@ class Core {
              this.outRangeCount++;
              out.momentum = this.cur_outMomentum;
              out.squeeze = this.cur_outSqueeze;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outMomentum receives that output for each accepted bar
+             * @param outSqueeze receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outMomentum, int[] outSqueeze ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outMomentum == null || outMomentum.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outSqueeze == null || outSqueeze.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             SqzmomOut out = new SqzmomOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outMomentum[i] = out.momentum;
+                outSqueeze[i] = out.squeeze;
+             }
           }
 
           /**
@@ -217621,6 +221990,23 @@ class Core {
              core.ssfStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -219163,6 +223549,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -220435,6 +224838,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -221509,6 +225929,32 @@ class Core {
              this.outRangeCount++;
              out.slowK = this.cur_outSlowK;
              out.slowD = this.cur_outSlowD;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outSlowK receives that output for each accepted bar
+             * @param outSlowD receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outSlowK, double[] outSlowD ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outSlowK == null || outSlowK.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outSlowD == null || outSlowD.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             StochOut out = new StochOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outSlowK[i] = out.slowK;
+                outSlowD[i] = out.slowD;
+             }
           }
 
           /**
@@ -222860,6 +227306,32 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outFastK receives that output for each accepted bar
+             * @param outFastD receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outFastK, double[] outFastD ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outFastK == null || outFastK.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outFastD == null || outFastD.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             StochfOut out = new StochfOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outFastK[i] = out.fastK;
+                outFastD[i] = out.fastD;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -223974,6 +228446,28 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outFastK receives that output for each accepted bar
+             * @param outFastD receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outFastK, double[] outFastD ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outFastK == null || outFastK.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outFastD == null || outFastD.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             StochrsiOut out = new StochrsiOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inReal[i], out );
+                outFastK[i] = out.fastK;
+                outFastD[i] = out.fastD;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -224559,6 +229053,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal0 consecutive values for that input series
+             * @param inReal1 consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal0, double[] inReal1, double[] outReal ) {
+             if( inReal0 == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal0.length;
+             if( inReal1 == null || inReal1.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal0[i], inReal1[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -225097,6 +229610,23 @@ class Core {
              core.sumStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -226034,6 +230564,32 @@ class Core {
              this.outRangeCount++;
              out.supertrend = this.cur_outSupertrend;
              out.trend = this.cur_outTrend;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outSupertrend receives that output for each accepted bar
+             * @param outTrend receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outSupertrend, int[] outTrend ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outSupertrend == null || outSupertrend.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outTrend == null || outTrend.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             SupertrendOut out = new SupertrendOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outSupertrend[i] = out.supertrend;
+                outTrend[i] = out.trend;
+             }
           }
 
           /**
@@ -227039,6 +231595,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -227852,6 +232425,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -228635,6 +233225,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -229383,6 +233990,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -230102,6 +234726,23 @@ class Core {
              core.swakHpStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -231012,6 +235653,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -231666,6 +236324,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -232093,6 +236768,23 @@ class Core {
              core.tanhStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -232838,6 +237530,23 @@ class Core {
              core.temaStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -233592,6 +238301,27 @@ class Core {
              core.trangeStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -234548,6 +239278,23 @@ class Core {
              core.trimaStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -235894,6 +240641,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -236788,6 +241552,23 @@ class Core {
              core.tsfStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -238055,6 +242836,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -238744,6 +243542,27 @@ class Core {
              core.typpriceStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -239510,6 +244329,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -240268,6 +245104,23 @@ class Core {
              core.ulcerRollStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -241608,6 +246461,27 @@ class Core {
              core.ultoscStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -242972,6 +247846,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -243906,6 +248797,23 @@ class Core {
              core.vhfStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -244902,6 +249810,23 @@ class Core {
              core.vidyaStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -246172,6 +251097,32 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outPlusVI receives that output for each accepted bar
+             * @param outMinusVI receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outPlusVI, double[] outMinusVI ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outPlusVI == null || outPlusVI.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outMinusVI == null || outMinusVI.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             VortexOut out = new VortexOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outPlusVI[i] = out.plusVI;
+                outMinusVI[i] = out.minusVI;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -247340,6 +252291,29 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -248334,6 +253308,25 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param inVolume consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] inVolume, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( inVolume == null || inVolume.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i], inVolume[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -249144,6 +254137,27 @@ class Core {
              core.wadStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -250353,6 +255367,32 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outWT1 receives that output for each accepted bar
+             * @param outWT2 receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outWT1, double[] outWT2 ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outWT1 == null || outWT1.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outWT2 == null || outWT2.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             WavetrendOut out = new WavetrendOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], inClose[i], out );
+                outWT1[i] = out.wT1;
+                outWT2[i] = out.wT2;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -251208,6 +256248,27 @@ class Core {
              core.wclpriceStepImpl(this, inHigh, inLow, inClose);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
           }
 
           /**
@@ -252367,6 +257428,27 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param inClose consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] inClose, double[] outReal ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( inClose == null || inClose.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inHigh[i], inLow[i], inClose[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -253365,6 +258447,23 @@ class Core {
              core.wmaStepImpl(this, inReal);
              this.outRangeCount++;
              return this.cur_outReal;
+          }
+
+          /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
           }
 
           /**
@@ -254702,6 +259801,33 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inHigh consecutive values for that input series
+             * @param inLow consecutive values for that input series
+             * @param outZigZag receives that output for each accepted bar
+             * @param outTrend receives that output for each accepted bar
+             * @param outPivotIdx receives that output for each accepted bar
+             */
+          public void updateMany( double[] inHigh, double[] inLow, double[] outZigZag, int[] outTrend, int[] outPivotIdx ) {
+             if( inHigh == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inHigh.length;
+             if( inLow == null || inLow.length != nbBars ) throw new IllegalArgumentException("input arrays must have equal lengths");
+             if( outZigZag == null || outZigZag.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outTrend == null || outTrend.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             if( outPivotIdx == null || outPivotIdx.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             ZigzagOut out = new ZigzagOut();
+             for( int i = 0; i < nbBars; i++ ) {
+                update( inHigh[i], inLow[i], out );
+                outZigZag[i] = out.zigZag;
+                outTrend[i] = out.trend;
+                outPivotIdx[i] = out.pivotIdx;
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would write — the same
            * transition, with every store it would make carried in a local instead.
@@ -255605,6 +260731,23 @@ class Core {
           }
 
           /**
+           * Commit consecutive bars from arrays, writing outputs into caller-owned arrays.
+           * All input arrays must have equal lengths; each output array must be at least
+           * that long. If an update fails, earlier bars remain committed; inspect
+           * {@link #outRange()} to see how far the stream advanced.
+             * @param inReal consecutive values for that input series
+             * @param outReal receives that output for each accepted bar
+             */
+          public void updateMany( double[] inReal, double[] outReal ) {
+             if( inReal == null ) throw new IllegalArgumentException("input arrays must not be null");
+             int nbBars = inReal.length;
+             if( outReal == null || outReal.length < nbBars ) throw new IllegalArgumentException("output array is too short");
+             for( int i = 0; i < nbBars; i++ ) {
+                outReal[i] = update( inReal[i] );
+             }
+          }
+
+          /**
            * Evaluate a forming bar without committing — bit-identical to what the
            * next {@code update} with the same bar would return — the same
            * transition, with every store it would make carried in a local instead.
@@ -255917,7 +261060,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "1b3761b4914e24dd";
+    static final String SPLICED_GENCODE_DIGEST = "9c165ed1adfe3ea1";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

@@ -780,6 +780,27 @@ impl IchimokuStream {
         Ok((outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB))
     }
 
+    /// Commit consecutive bars from slices, writing each output into its caller-owned slice.
+    /// Every input slice must have the same length and every output slice must be at
+    /// least that long. If an update fails, earlier bars remain committed; inspect
+    /// [`Self::out_range`] to see how far the stream advanced.
+    pub fn update_many(&mut self, inHigh: &[f64], inLow: &[f64], outTenkanSen: &mut [f64], outKijunSen: &mut [f64], outSenkouSpanA: &mut [f64], outSenkouSpanB: &mut [f64]) -> Result<(), RetCode> {
+        let nb_bars = inHigh.len();
+        if inLow.len() != nb_bars { return Err(RetCode::BadParam); }
+        if outTenkanSen.len() < nb_bars { return Err(RetCode::BadParam); }
+        if outKijunSen.len() < nb_bars { return Err(RetCode::BadParam); }
+        if outSenkouSpanA.len() < nb_bars { return Err(RetCode::BadParam); }
+        if outSenkouSpanB.len() < nb_bars { return Err(RetCode::BadParam); }
+        for i in 0..nb_bars {
+            let (value_outTenkanSen, value_outKijunSen, value_outSenkouSpanA, value_outSenkouSpanB) = self.update(inHigh[i], inLow[i])?;
+            outTenkanSen[i] = value_outTenkanSen;
+            outKijunSen[i] = value_outKijunSen;
+            outSenkouSpanA[i] = value_outSenkouSpanA;
+            outSenkouSpanB[i] = value_outSenkouSpanB;
+        }
+        Ok(())
+    }
+
     /// Evaluate a forming bar without committing — bit-identical to what the
     /// next `update` with the same bar would return: the same transition,
     /// rewritten so every store it would make lives in a local instead. It

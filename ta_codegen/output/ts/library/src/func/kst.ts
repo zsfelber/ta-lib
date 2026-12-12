@@ -1010,6 +1010,22 @@ export class KstStream {
     return out;
   }
 
+  /** Commit consecutive bars from typed arrays. Input arrays must have equal lengths;
+   * output arrays must be at least that long. If an update fails, earlier bars
+   * remain committed; inspect {@link outRange} to see how far the stream advanced.
+   */
+  updateMany(inReal: Float64Array, outKST: Float64Array, outKSTSignal: Float64Array): void {
+    const nbBars = inReal.length;
+    if (outKST.length < nbBars) throw streamFailure('KST updateMany', RetCode.BAD_PARAM);
+    if (outKSTSignal.length < nbBars) throw streamFailure('KST updateMany', RetCode.BAD_PARAM);
+    const out = new KstOut();
+    for (let i = 0; i < nbBars; i++) {
+      this.update(inReal[i], out);
+      outKST[i] = out.outKst;
+      outKSTSignal[i] = out.outKstSignal;
+    }
+  }
+
   /**
    * What the next `update` with the same bar would return, committing nothing.
    *
