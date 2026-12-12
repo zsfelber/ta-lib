@@ -743,6 +743,81 @@ mismatch:
    return TA_DIRECT_API_MISMATCH;
 }
 
+static ErrorNumber das_gator_staged_bulk( void )
+{
+   enum { N = 96, PREFIX = 100 };
+   const int shifts[][3] = { { 0, 0, 0 }, { 8, 5, 3 }, { 3, 8, 1 }, { 17, 0, 12 } };
+   const int chunks[] = { 1, 15, 16, 17, N };
+   TA_GATOR_Stream *bulk = NULL, *single = NULL;
+   double many[2][N], one[2][N], value[2];
+   int s, k, i, n, c;
+   for( s = 0; s < (int)(sizeof(shifts) / sizeof(shifts[0])); s++ )
+   for( k = 0; k < (int)(sizeof(chunks) / sizeof(chunks[0])); k++ )
+   {
+      if( TA_GATOR_Open( &bulk, g_das.high, g_das.low, PREFIX,
+                         13, shifts[s][0], 8, shifts[s][1], 5, shifts[s][2],
+                         &value[0], &value[1] ) != TA_SUCCESS ||
+          TA_GATOR_Clone( bulk, &single ) != TA_SUCCESS )
+         goto mismatch;
+      for( i = 0; i < N; i += n )
+      {
+         n = N - i < chunks[k] ? N - i : chunks[k];
+         if( TA_GATOR_UpdateMany( bulk, g_das.high + PREFIX + i,
+                                  g_das.low + PREFIX + i, n,
+                                  many[0] + i, many[1] + i ) != TA_SUCCESS )
+            goto mismatch;
+      }
+      for( i = 0; i < N; i++ )
+         if( TA_GATOR_Update( single, g_das.high[PREFIX+i], g_das.low[PREFIX+i],
+                              &one[0][i], &one[1][i] ) != TA_SUCCESS )
+            goto mismatch;
+      for( c = 0; c < 2; c++ )
+         if( memcmp( many[c], one[c], sizeof(many[c]) ) != 0 )
+            goto mismatch;
+      TA_GATOR_Close( bulk );
+      TA_GATOR_Close( single );
+      bulk = single = NULL;
+   }
+   return TA_TEST_PASS;
+mismatch:
+   printf( "Fail: GATOR staged bulk parity (shifts=%d chunk=%d)\n", s, chunks[k] );
+   TA_GATOR_Close( bulk );
+   TA_GATOR_Close( single );
+   return TA_DIRECT_API_MISMATCH;
+}
+
+static ErrorNumber das_macdext_staged_bulk( void )
+{
+   enum { N = 64, PREFIX = 100 };
+   TA_MACDEXT_Stream *bulk = NULL, *single = NULL;
+   double many[3][N], one[3][N], value[3];
+   int i, c;
+   if( TA_MACDEXT_Open( &bulk, g_das.close, PREFIX, 7, TA_MAType_EMA,
+                        20, TA_MAType_SMA, 9, TA_MAType_WMA,
+                        &value[0], &value[1], &value[2] ) != TA_SUCCESS ||
+       TA_MACDEXT_Clone( bulk, &single ) != TA_SUCCESS ||
+       TA_MACDEXT_UpdateMany( bulk, g_das.close + PREFIX, 17,
+                              many[0], many[1], many[2] ) != TA_SUCCESS ||
+       TA_MACDEXT_UpdateMany( bulk, g_das.close + PREFIX + 17, N - 17,
+                              many[0] + 17, many[1] + 17, many[2] + 17 ) != TA_SUCCESS )
+      goto mismatch;
+   for( i = 0; i < N; i++ )
+      if( TA_MACDEXT_Update( single, g_das.close[PREFIX+i],
+                             &one[0][i], &one[1][i], &one[2][i] ) != TA_SUCCESS )
+         goto mismatch;
+   for( c = 0; c < 3; c++ )
+      if( memcmp( many[c], one[c], sizeof(many[c]) ) != 0 )
+         goto mismatch;
+   TA_MACDEXT_Close( bulk );
+   TA_MACDEXT_Close( single );
+   return TA_TEST_PASS;
+mismatch:
+   printf( "Fail: MACDEXT staged bulk parity\n" );
+   TA_MACDEXT_Close( bulk );
+   TA_MACDEXT_Close( single );
+   return TA_DIRECT_API_MISMATCH;
+}
+
 static const TA_StreamEntry *das_find_stream( const char *name )
 {
    unsigned int i;
@@ -1230,6 +1305,12 @@ ErrorNumber test_func_direct_stream( TA_History *history )
    if( rc != TA_TEST_PASS )
       return rc;
    rc = das_adxr_lagged_bulk();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_gator_staged_bulk();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_macdext_staged_bulk();
    if( rc != TA_TEST_PASS )
       return rc;
 

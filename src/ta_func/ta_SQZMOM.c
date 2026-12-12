@@ -1603,70 +1603,56 @@ TA_LIB_API TA_RetCode TA_SQZMOM_UpdateMany( TA_SQZMOM_Stream *stream, const doub
 TA_RetCode TA_SQZMOM_UpdateManyInternal( struct TA_SQZMOM_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMomentum[], int outSqueeze[] )
 {
    struct TA_SQZMOM_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 8];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outMomentum;
-   int bulk_state_cur_outSqueeze;
    const double *bulk_input_inHigh = inHigh;
    const double *bulk_input_inLow = inLow;
    const double *bulk_input_inClose = inClose;
-   double *bulk_output_outMomentum = outMomentum;
-   int *bulk_output_outSqueeze = outSqueeze;
+   (void)bulk_input_inHigh;
+   (void)bulk_input_inLow;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outMomentum = sp->cur_outMomentum;
-   bulk_state_cur_outSqueeze = sp->cur_outSqueeze;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 8 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 8 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 8 );
+   retCode = TA_MIDPRICE_UpdateMany( stream->sub0, inHigh, inLow, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_SMA_UpdateMany( stream->sub1, inClose, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
    for( i = 0; i < nbBars; i++ )
    {
-      double inHigh = bulk_input_inHigh[i];
-      double inLow = bulk_input_inLow[i];
       double inClose = bulk_input_inClose[i];
-      double *outMomentum = &bulk_output_outMomentum[i];
-      int *outSqueeze = &bulk_output_outSqueeze[i];
+      double cur_tempDev = scratch[(size_t)0 * nbBars + i];
+      double cur_tempKCM = scratch[(size_t)1 * nbBars + i];
+      cur_tempDev = inClose - (cur_tempDev + cur_tempKCM) / 2.0;
+      scratch[(size_t)0 * nbBars + i] = cur_tempDev;
+      scratch[(size_t)1 * nbBars + i] = cur_tempKCM;
+   }
+   retCode = TA_TRANGE_UpdateMany( stream->sub2, inHigh, inLow, inClose, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_SMA_UpdateMany( stream->sub3, scratch + (size_t)2 * nbBars, nbBars, scratch + (size_t)7 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( scratch + (size_t)2 * nbBars, scratch + (size_t)7 * nbBars, (size_t)nbBars * sizeof(double) );
+   retCode = TA_SMA_UpdateMany( stream->sub4, inClose, nbBars, scratch + (size_t)3 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_STDDEV_UpdateMany( stream->sub5, inClose, nbBars, scratch + (size_t)4 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_LINEARREG_UpdateMany( stream->sub6, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)5 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double cur_tempKCM = scratch[(size_t)1 * nbBars + i];
+      double cur_tempWork = scratch[(size_t)2 * nbBars + i];
+      double cur_tempMid = scratch[(size_t)3 * nbBars + i];
+      double cur_tempSD = scratch[(size_t)4 * nbBars + i];
+      int cur_outSqueeze = (int)scratch[(size_t)6 * nbBars + i];
       double band;
       double centre;
       double dev;
       double lo;
       double up;
-      double cur_tempDev = 0.0;
-      double cur_tempKCM = 0.0;
-      double cur_tempWork = 0.0;
-      double cur_tempMid = 0.0;
-      double cur_tempSD = 0.0;
-      double cur_outMomentum = 0.0;
-      int cur_outSqueeze = 0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempDev );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_SMA_Update( sp->sub1, inClose, &cur_tempKCM );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
-      cur_tempDev = inClose - (cur_tempDev + cur_tempKCM) / 2.0;
-      {
-         TA_RetCode subRc = TA_TRANGE_Update( sp->sub2, inHigh, inLow, inClose, &cur_tempWork );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_SMA_Update( sp->sub3, cur_tempWork, &cur_tempWork );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_SMA_Update( sp->sub4, inClose, &cur_tempMid );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_STDDEV_Update( sp->sub5, inClose, &cur_tempSD );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_LINEARREG_Update( sp->sub6, cur_tempDev, &cur_outMomentum );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
       dev = cur_tempSD * sp->optInNbDev;
       up = cur_tempMid + dev;
       lo = cur_tempMid - dev;
@@ -1688,17 +1674,20 @@ TA_RetCode TA_SQZMOM_UpdateManyInternal( struct TA_SQZMOM_Stream *stream, const 
       {
          cur_outSqueeze = 0;
       }
-      *outMomentum = cur_outMomentum;
-      *outSqueeze = cur_outSqueeze;
-      bulk_state_cur_outMomentum = *outMomentum;
-      bulk_state_cur_outSqueeze = *outSqueeze;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      scratch[(size_t)1 * nbBars + i] = cur_tempKCM;
+      scratch[(size_t)2 * nbBars + i] = cur_tempWork;
+      scratch[(size_t)3 * nbBars + i] = cur_tempMid;
+      scratch[(size_t)4 * nbBars + i] = cur_tempSD;
+      scratch[(size_t)6 * nbBars + i] = cur_outSqueeze;
    }
-   sp->cur_outMomentum = bulk_state_cur_outMomentum;
-   sp->cur_outSqueeze = bulk_state_cur_outSqueeze;
+   memcpy( outMomentum, scratch + (size_t)5 * nbBars, (size_t)nbBars * sizeof(*outMomentum) );
+   stream->cur_outMomentum = outMomentum[nbBars - 1];
+   for( i = 0; i < nbBars; i++ ) outSqueeze[i] = (int)(scratch + (size_t)6 * nbBars)[i];
+   stream->cur_outSqueeze = outSqueeze[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_SQZMOM_Value( const TA_SQZMOM_Stream *stream, double *outMomentum, int *outSqueeze )

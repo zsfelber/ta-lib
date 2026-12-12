@@ -1444,8 +1444,9 @@ fn emit_update_many(
         if emit_staged_update_many(o, func, cp, fast_paths, &inputs, &outputs, enums, registry, helpers, counter) {
             return;
         }
+        panic!("{}: composed UpdateMany pipeline cannot yet be batched", func.name);
     }
-    if matches!(plan, StreamPlan::Loop(_) | StreamPlan::DualMode(_) | StreamPlan::Composed(_)) {
+    if matches!(plan, StreamPlan::Loop(_) | StreamPlan::DualMode(_)) {
         emit_local_update_many(o, func, plan, fast_paths, &inputs, &outputs, enums, registry, helpers, counter);
         return;
     }
@@ -1477,12 +1478,24 @@ fn emit_staged_update_many(
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
 ) -> bool {
-    if cp.producer.is_some() || !cp.lines.is_empty() || !cp.map_state.is_empty()
-        || cp.subs.is_empty() || outputs.iter().any(|out| out_c_type(func, out) != "double")
-        || cp.steps.iter().any(|step| matches!(step, streaming::UpdateStep::Align { .. }))
-        || cp.defs.iter().any(|def| def.ordinal > 1)
+    if !cp.map_state.is_empty()
+        || cp.subs.is_empty()
+        || cp.steps.iter().any(|step| matches!(step, streaming::UpdateStep::Align { copy: true, .. }))
     {
         return false;
+    }
+    for (k, line) in cp.lines.iter().enumerate() {
+        if line.taps.len() != 1 || cp.tap_under_arm(k, 0) {
+            return false;
+        }
+        let streaming::DefSite::Sub { sub_idx, .. } = cp.defs[line.def].site else { return false; };
+        let Some(def_step) = cp.steps.iter().position(|step| matches!(step, streaming::UpdateStep::Sub { sub_idx: s } if *s == sub_idx)) else { return false; };
+        let (streaming::Consumer::MapRead { step: consumer_step, .. }
+            | streaming::Consumer::MapPrior { step: consumer_step, .. }) =
+            cp.edges[line.taps[0].edge].consumer else { return false; };
+        if consumer_step <= def_step {
+            return false;
+        }
     }
     let scalars = cp.cur_scalars();
     if scalars.is_empty() {
@@ -1499,6 +1512,37 @@ fn emit_staged_update_many(
         }
     };
     let mut stages = String::new();
+    let mut auxiliary_count = 0;
+    let tap_base = scalars.len();
+    let aux_base = tap_base + cp.lines.len();
+    if let Some(model) = &cp.producer {
+        let Some(series) = &cp.series else { return false; };
+        let Some(destination) = array(&format!("cur_{series}")) else { return false; };
+        let Ok(transition) = streaming::build_transition(model, &names) else { return false; };
+        let mut body = String::new();
+        for st in &transition {
+            body.push_str(&render_statement_stream(st, 6, enums, registry, helpers, counter));
+        }
+        if body.contains("return ") || body.contains("return;") {
+            return false;
+        }
+        let _ = writeln!(stages, "   for( i = 0; i < nbBars; i++ )\n   {{");
+        for input in inputs {
+            let _ = writeln!(stages, "      double {input} = bulk_input_{input}[i];");
+        }
+        let _ = writeln!(stages, "      double cur_{series} = 0.0;");
+        for (name, ty) in &model.temps {
+            let _ = writeln!(stages, "      {};", c_decl(ty, name));
+        }
+        let settings = crate::candle_settings::detect_candle_settings(&model.steady_stmts);
+        if !settings.is_empty() {
+            stages.push_str(&emit_used_candle_unpacking(&settings, &body, 6));
+        }
+        for line in body.lines() {
+            let _ = writeln!(stages, "{}", line.trim_end());
+        }
+        let _ = writeln!(stages, "      ({destination})[i] = cur_{series};\n   }}");
+    }
     for (si, step) in cp.steps.iter().enumerate() {
         match step {
             streaming::UpdateStep::Sub { sub_idx } => {
@@ -1516,17 +1560,31 @@ fn emit_staged_update_many(
                 let Some(destinations) = sub.dsts.iter().map(|dst| array(&format!("cur_{dst}"))).collect::<Option<Vec<_>>>() else {
                     return false;
                 };
-                if sources.iter().any(|src| destinations.contains(src)) {
+                if destinations.iter().enumerate().any(|(i, dst)| destinations[..i].contains(dst)) {
                     return false;
                 }
+                let mut copies = Vec::new();
+                let actual_destinations: Vec<_> = destinations.iter().map(|dst| {
+                    if sources.contains(dst) {
+                        let aux = format!("scratch + (size_t){} * nbBars", aux_base + copies.len());
+                        copies.push((dst.clone(), aux.clone()));
+                        aux
+                    } else {
+                        dst.clone()
+                    }
+                }).collect();
+                auxiliary_count = auxiliary_count.max(copies.len());
                 let args = sources.into_iter().chain(["nbBars".to_string()])
-                    .chain(destinations).collect::<Vec<_>>().join(", ");
+                    .chain(actual_destinations).collect::<Vec<_>>().join(", ");
                 let _ = writeln!(stages, "   retCode = {}_UpdateMany( stream->sub{sub_idx}, {args} );", callee_prefix(&sub.callee));
                 let _ = writeln!(stages, "   if( retCode != TA_SUCCESS ) goto done;");
+                for (dst, aux) in copies {
+                    let _ = writeln!(stages, "   memcpy( {dst}, {aux}, (size_t)nbBars * sizeof(double) );");
+                }
             }
             streaming::UpdateStep::Map { .. } => {
                 let mut body = String::new();
-                for st in streaming::lower_map_step(cp, si, &names) {
+                for st in streaming::lower_map_step_from_taps(cp, si, &names) {
                     body.push_str(&render_statement_stream(&st, 6, enums, registry, helpers, counter));
                 }
                 if body.contains("return ") || body.contains("break;") || body.contains("continue;") {
@@ -1542,13 +1600,23 @@ fn emit_staged_update_many(
                 }
                 for (idx, scalar) in scalars.iter().enumerate() {
                     if word_used(&format!("cur_{scalar}")) {
-                        let _ = writeln!(stages, "      double cur_{scalar} = scratch[(size_t){idx} * nbBars + i];");
+                        let ty = out_c_type(func, scalar);
+                        let cast = if ty == "int" { "(int)" } else { "" };
+                        let _ = writeln!(stages, "      {ty} cur_{scalar} = {cast}scratch[(size_t){idx} * nbBars + i];");
+                    }
+                }
+                for k in 0..cp.lines.len() {
+                    let tap = streaming::lag_tap_local(k, 0);
+                    if word_used(&tap) {
+                        let _ = writeln!(stages, "      double {tap} = scratch[(size_t){} * nbBars + i];", tap_base + k);
                     }
                 }
                 for (name, ty) in cp.map_temps.iter().filter(|(name, _)| word_used(name)) {
                     let _ = writeln!(stages, "      {};", c_decl(ty, name));
                 }
-                stages.push_str(&body);
+                for line in body.lines() {
+                    let _ = writeln!(stages, "{}", line.trim_end());
+                }
                 for (idx, scalar) in scalars.iter().enumerate() {
                     if word_used(&format!("cur_{scalar}")) {
                         let _ = writeln!(stages, "      scratch[(size_t){idx} * nbBars + i] = cur_{scalar};");
@@ -1556,13 +1624,30 @@ fn emit_staged_update_many(
                 }
                 let _ = writeln!(stages, "   }}");
             }
-            streaming::UpdateStep::Align { .. } => unreachable!(),
+            streaming::UpdateStep::Align { copy: false, .. } => {}
+            streaming::UpdateStep::Align { copy: true, .. } => unreachable!(),
+        }
+        for k in cp.lines_defined_by_step(si) {
+            let Some(source) = array(&cp.def_storage(cp.lines[k].def)) else { return false; };
+            let input = streaming::lag_in_local(k);
+            let tap = streaming::lag_tap_local(k, 0);
+            let cap = streaming::lag_cap_local(k);
+            let pos = streaming::lag_pos_local(k);
+            let _ = writeln!(stages, "   for( i = 0; i < nbBars; i++ )\n   {{");
+            let _ = writeln!(stages, "      double {input} = ({source})[i], {tap} = 0.0;");
+            let _ = writeln!(stages, "      int {cap} = 0, {pos} = 0;");
+            for st in streaming::lag_tap_load(cp, k, 0, &names).iter()
+                .chain(streaming::lag_push(k, &names).iter())
+            {
+                stages.push_str(&render_statement_stream(st, 6, enums, registry, helpers, counter));
+            }
+            let _ = writeln!(stages, "      scratch[(size_t){} * nbBars + i] = {tap};\n   }}", tap_base + k);
         }
     }
     let Some(result_arrays) = outputs.iter().map(|out| array(&cp.output_storage(out))).collect::<Option<Vec<_>>>() else {
         return false;
     };
-    let count = scalars.len();
+    let count = aux_base + auxiliary_count;
     let _ = writeln!(o, "{}\n{{", update_many_internal_signature(func));
     let _ = writeln!(o, "   struct TA_{}_Stream *sp = stream;", uname(func));
     let _ = writeln!(o, "   double *scratch, smallScratch[16 * {count}];\n   TA_RetCode retCode = TA_SUCCESS;\n   int i;");
@@ -1583,7 +1668,11 @@ fn emit_staged_update_many(
     let _ = writeln!(o, "   memset( scratch, 0, (size_t)nbBars * sizeof(double) * {count} );");
     o.push_str(&stages);
     for (out, source) in outputs.iter().zip(result_arrays) {
-        let _ = writeln!(o, "   memcpy( {out}, {source}, (size_t)nbBars * sizeof(*{out}) );");
+        if out_c_type(func, out) == "int" {
+            let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ ) {out}[i] = (int)({source})[i];");
+        } else {
+            let _ = writeln!(o, "   memcpy( {out}, {source}, (size_t)nbBars * sizeof(*{out}) );");
+        }
         let _ = writeln!(o, "   stream->cur_{out} = {out}[nbBars - 1];");
     }
     let _ = writeln!(o, "   stream->outRangeCount += nbBars;\ndone:\n   if( scratch != smallScratch ) TA_Free( scratch );\n   return retCode;\n}}\n");
@@ -1644,14 +1733,12 @@ fn emit_local_update_many(
     let models: Vec<&StreamModel> = match plan {
         StreamPlan::Loop(model) => vec![model],
         StreamPlan::DualMode(dmp) => vec![&dmp.mode_a, &dmp.mode_b],
-        StreamPlan::Composed(cp) => cp.producer.iter().collect(),
         _ => unreachable!(),
     };
     let (mut decls, mut body) = (String::new(), String::new());
     match plan {
         StreamPlan::Loop(model) => emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 6, StepFrame::Commit, None),
         StreamPlan::DualMode(dmp) => emit_dual_frame_body(&mut body, func, dmp, enums, registry, helpers, counter, StepFrame::Commit, None),
-        StreamPlan::Composed(cp) => emit_composed_frame_body(&mut decls, &mut body, func, cp, outputs, enums, registry, helpers, counter, StepFrame::Commit, false),
         _ => unreachable!(),
     }
     let mut fields = std::collections::BTreeMap::new();
@@ -1661,26 +1748,6 @@ fn emit_local_update_many(
                 fields.insert(name, ty);
             }
         }
-    }
-    if let StreamPlan::Composed(cp) = plan {
-        for st in &cp.map_state {
-            if matches!(st.ty, VarType::Real | VarType::Integer) {
-                fields.insert(st.name.clone(), st.ty.clone());
-            }
-        }
-        for (k, line) in cp.lines.iter().enumerate() {
-            use streaming::{lag_line_field, LineField};
-            fields.insert(lag_line_field(k, LineField::Pos), VarType::Integer);
-            fields.insert(lag_line_field(k, LineField::Cap), VarType::Integer);
-            for (j, tap) in line.taps.iter().enumerate() {
-                if tap.back == streaming::TapBack::Field {
-                    fields.insert(lag_line_field(k, LineField::Back(j)), VarType::Integer);
-                }
-            }
-        }
-        let retain = outputs.iter().map(|name| format!("sp->cur_{name} = *{name};\n   "))
-            .collect::<String>();
-        body = body.replace("return TA_SUCCESS;", &format!("{retain}goto bulk_step_done;"));
     }
     for output in outputs {
         let ty = if out_c_type(func, output) == "int" { VarType::Integer } else { VarType::Real };
@@ -7030,6 +7097,26 @@ mod tests {
         let combine = emitted.split("static TA_RetCode TA_ADXR_BulkCombineImpl(").nth(1)
             .expect("bulk combine").split("\n}\n").next().expect("combine body");
         assert!(combine.contains("lagIn0 = cur_adx;"));
+    }
+
+    #[test]
+    fn complex_compositions_batch_children() {
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../input");
+        let registry = Registry::from_dir(&base);
+        let helpers = HelperRegistry::from_dir(&base);
+        let enums = crate::parser::enums::load_enums(&base.join("enums.yaml"));
+        let scalar_call = regex::Regex::new(r"\bTA_[A-Z0-9_]+_Update\(").unwrap();
+        for name in ["stochf", "stoch", "crsi", "percentb", "macdext", "kstext", "sqzmom", "gator"] {
+            let mut func = crate::parser::yaml::parse_yaml(&base.join(name).join(format!("{name}.yaml")));
+            let parsed = crate::parser::c_source::parse_c_source(&base.join(name).join(format!("{name}.c")));
+            crate::parser::c_source::wire_parsed_source(&mut func, &parsed);
+            let emitted = generate(&func, &enums, &registry, &helpers);
+            let signature = format!("TA_RetCode TA_{}_UpdateManyInternal(", name.to_uppercase());
+            let body = emitted.split(&signature).nth(1)
+                .expect("bulk entry").split("\n}\n").next().expect("bulk body");
+            assert!(body.contains("_UpdateMany("), "{name} did not batch any child");
+            assert!(!scalar_call.is_match(body), "{name} has a scalar child update");
+        }
     }
 
     fn var(n: &str) -> Expr {

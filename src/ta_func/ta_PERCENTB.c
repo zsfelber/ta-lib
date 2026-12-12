@@ -1210,38 +1210,38 @@ TA_FMA_MULTIVERSION
 TA_RetCode TA_PERCENTB_UpdateManyInternal( struct TA_PERCENTB_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
    struct TA_PERCENTB_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 3];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outReal;
    const double *bulk_input_inReal = inReal;
-   double *bulk_output_outReal = outReal;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outReal = sp->cur_outReal;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 3 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 3 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 3 );
    for( i = 0; i < nbBars; i++ )
    {
       double inReal = bulk_input_inReal[i];
-      double *outReal = &bulk_output_outReal[i];
+      double cur_tempX = 0.0;
+      cur_tempX = inReal;
+      (scratch + (size_t)0 * nbBars)[i] = cur_tempX;
+   }
+   retCode = TA_MA_UpdateMany( stream->sub0, inReal, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_VAR_UpdateMany( stream->sub1, inReal, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double cur_tempX = scratch[(size_t)0 * nbBars + i];
+      double cur_tempMA = scratch[(size_t)1 * nbBars + i];
+      double cur_outReal = scratch[(size_t)2 * nbBars + i];
       double den;
       double deviation;
       double lower;
       double middle;
       double tempReal;
       double upper;
-      double cur_tempX = 0.0;
-      double cur_tempMA = 0.0;
-      double cur_outReal = 0.0;
-      cur_tempX = inReal;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub0, inReal, &cur_tempMA );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_VAR_Update( sp->sub1, inReal, &cur_outReal );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
       if( sp->optInNbDevUp == sp->optInNbDevDn )
       {
          middle = cur_tempMA;
@@ -1267,14 +1267,16 @@ TA_RetCode TA_PERCENTB_UpdateManyInternal( struct TA_PERCENTB_Stream *stream, co
             cur_outReal = 0.5;
          }
       }
-      *outReal = cur_outReal;
-      bulk_state_cur_outReal = *outReal;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      scratch[(size_t)0 * nbBars + i] = cur_tempX;
+      scratch[(size_t)1 * nbBars + i] = cur_tempMA;
+      scratch[(size_t)2 * nbBars + i] = cur_outReal;
    }
-   sp->cur_outReal = bulk_state_cur_outReal;
+   memcpy( outReal, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outReal) );
+   stream->cur_outReal = outReal[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_PERCENTB_Value( const TA_PERCENTB_Stream *stream, double *outReal )

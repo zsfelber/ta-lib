@@ -66,6 +66,9 @@ For more control, run `ta_regtest` directly from `bin/`:
 ./ta_regtest --codegen                                     # C tests + all-language codegen
 ./ta_regtest --codegen --language=c,rust                   # Filter to specific languages
 ./ta_regtest --codegen --function=RSI,SMA                  # Filter to specific functions
+
+complex test example:
+/home/zsfelber/dev/ta-lib && scripts/quiet.py noisy bulk-full-build --defer=60 -- cmake --build build --target ta_regtest -j 4 && cd bin && ../build/bin/ta_regtest
 ```
 
 The direct API parity test checks every indicator's standard batch function

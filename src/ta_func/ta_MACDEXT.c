@@ -1099,14 +1099,12 @@ TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const do
 TA_RetCode TA_MACDEXT_UpdateManyInternal( struct TA_MACDEXT_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] )
 {
    struct TA_MACDEXT_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 4];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outMACD;
-   double bulk_state_cur_outMACDHist;
-   double bulk_state_cur_outMACDSignal;
    const double *bulk_input_inReal = inReal;
-   double *bulk_output_outMACD = outMACD;
-   double *bulk_output_outMACDSignal = outMACDSignal;
-   double *bulk_output_outMACDHist = outMACDHist;
+   (void)sp;
+   (void)bulk_input_inReal;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( TA_FastPathMode() != stream->fastPathMode ) return TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
@@ -1124,51 +1122,44 @@ TA_RetCode TA_MACDEXT_UpdateManyInternal( struct TA_MACDEXT_Stream *stream, cons
    }
    default: break;
    }
-   bulk_state_cur_outMACD = sp->cur_outMACD;
-   bulk_state_cur_outMACDHist = sp->cur_outMACDHist;
-   bulk_state_cur_outMACDSignal = sp->cur_outMACDSignal;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 4 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 4 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 4 );
+   retCode = TA_MA_UpdateMany( stream->sub0, inReal, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MA_UpdateMany( stream->sub1, inReal, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
    for( i = 0; i < nbBars; i++ )
    {
-      double inReal = bulk_input_inReal[i];
-      double *outMACD = &bulk_output_outMACD[i];
-      double *outMACDSignal = &bulk_output_outMACDSignal[i];
-      double *outMACDHist = &bulk_output_outMACDHist[i];
-      double cur_slowMABuffer = 0.0;
-      double cur_fastMABuffer = 0.0;
-      double cur_outMACDSignal = 0.0;
-      double cur_outMACDHist = 0.0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub0, inReal, &cur_slowMABuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub1, inReal, &cur_fastMABuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
+      double cur_slowMABuffer = scratch[(size_t)0 * nbBars + i];
+      double cur_fastMABuffer = scratch[(size_t)1 * nbBars + i];
       cur_fastMABuffer = cur_fastMABuffer - cur_slowMABuffer;
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub2, cur_fastMABuffer, &cur_outMACDSignal );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
-      cur_outMACDHist = cur_fastMABuffer - cur_outMACDSignal;
-      *outMACD = cur_fastMABuffer;
-      *outMACDSignal = cur_outMACDSignal;
-      *outMACDHist = cur_outMACDHist;
-      bulk_state_cur_outMACD = *outMACD;
-      bulk_state_cur_outMACDSignal = *outMACDSignal;
-      bulk_state_cur_outMACDHist = *outMACDHist;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      scratch[(size_t)0 * nbBars + i] = cur_slowMABuffer;
+      scratch[(size_t)1 * nbBars + i] = cur_fastMABuffer;
    }
-   sp->cur_outMACD = bulk_state_cur_outMACD;
-   sp->cur_outMACDHist = bulk_state_cur_outMACDHist;
-   sp->cur_outMACDSignal = bulk_state_cur_outMACDSignal;
+   retCode = TA_MA_UpdateMany( stream->sub2, scratch + (size_t)1 * nbBars, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double cur_fastMABuffer = scratch[(size_t)1 * nbBars + i];
+      double cur_outMACDSignal = scratch[(size_t)2 * nbBars + i];
+      double cur_outMACDHist = scratch[(size_t)3 * nbBars + i];
+      cur_outMACDHist = cur_fastMABuffer - cur_outMACDSignal;
+      scratch[(size_t)1 * nbBars + i] = cur_fastMABuffer;
+      scratch[(size_t)2 * nbBars + i] = cur_outMACDSignal;
+      scratch[(size_t)3 * nbBars + i] = cur_outMACDHist;
+   }
+   memcpy( outMACD, scratch + (size_t)1 * nbBars, (size_t)nbBars * sizeof(*outMACD) );
+   stream->cur_outMACD = outMACD[nbBars - 1];
+   memcpy( outMACDSignal, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outMACDSignal) );
+   stream->cur_outMACDSignal = outMACDSignal[nbBars - 1];
+   memcpy( outMACDHist, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(*outMACDHist) );
+   stream->cur_outMACDHist = outMACDHist[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_MACDEXT_Value( const TA_MACDEXT_Stream *stream, double *outMACD, double *outMACDSignal, double *outMACDHist )

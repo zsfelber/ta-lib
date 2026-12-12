@@ -1406,153 +1406,121 @@ TA_LIB_API TA_RetCode TA_GATOR_UpdateMany( TA_GATOR_Stream *stream, const double
 TA_RetCode TA_GATOR_UpdateManyInternal( struct TA_GATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outUpper[], double outLower[] )
 {
    struct TA_GATOR_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 9];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outLower;
-   double bulk_state_cur_outUpper;
-   int bulk_state_lagCap0;
-   int bulk_state_lagCap1;
-   int bulk_state_lagCap2;
-   int bulk_state_lagCap3;
-   int bulk_state_lagPos0;
-   int bulk_state_lagPos1;
-   int bulk_state_lagPos2;
-   int bulk_state_lagPos3;
    const double *bulk_input_inHigh = inHigh;
    const double *bulk_input_inLow = inLow;
-   double *bulk_output_outUpper = outUpper;
-   double *bulk_output_outLower = outLower;
+   (void)bulk_input_inHigh;
+   (void)bulk_input_inLow;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outLower = sp->cur_outLower;
-   bulk_state_cur_outUpper = sp->cur_outUpper;
-   bulk_state_lagCap0 = sp->lagCap0;
-   bulk_state_lagCap1 = sp->lagCap1;
-   bulk_state_lagCap2 = sp->lagCap2;
-   bulk_state_lagCap3 = sp->lagCap3;
-   bulk_state_lagPos0 = sp->lagPos0;
-   bulk_state_lagPos1 = sp->lagPos1;
-   bulk_state_lagPos2 = sp->lagPos2;
-   bulk_state_lagPos3 = sp->lagPos3;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 9 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 9 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 9 );
+   retCode = TA_MEDPRICE_UpdateMany( stream->sub0, inHigh, inLow, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_RMA_UpdateMany( stream->sub1, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
    for( i = 0; i < nbBars; i++ )
    {
-      double inHigh = bulk_input_inHigh[i];
-      double inLow = bulk_input_inLow[i];
-      double *outUpper = &bulk_output_outUpper[i];
-      double *outLower = &bulk_output_outLower[i];
-      double cur_tempMP = 0.0;
-      double cur_tempA = 0.0;
-      double cur_tempB = 0.0;
-      double cur_outUpper = 0.0;
-      double cur_outLower = 0.0;
-      double lagIn0 = 0.0;
-      double lagTap0_0 = 0.0;
-      double lagIn1 = 0.0;
-      double lagTap1_0 = 0.0;
-      double lagIn2 = 0.0;
-      double lagTap2_0 = 0.0;
-      double lagIn3 = 0.0;
-      double lagTap3_0 = 0.0;
-      int lagCapL0 = 0;
-      int lagPosL0 = 0;
-      int lagCapL1 = 0;
-      int lagPosL1 = 0;
-      int lagCapL2 = 0;
-      int lagPosL2 = 0;
-      int lagCapL3 = 0;
-      int lagPosL3 = 0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_MEDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempMP );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_RMA_Update( sp->sub1, cur_tempMP, &cur_tempA );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      lagIn0 = cur_tempA;
-      {
-         TA_RetCode subRc = TA_RMA_Update( sp->sub2, cur_tempMP, &cur_tempB );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      lagIn1 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap0_0 = sp->lagBuf0[bulk_state_lagPos0];
-      lagTap0_0 = (bulk_state_lagCap0 == 0) ? lagIn0 : lagTap0_0;
-      lagTap1_0 = sp->lagBuf1[bulk_state_lagPos1];
-      lagTap1_0 = (bulk_state_lagCap1 == 0) ? lagIn1 : lagTap1_0;
-      cur_outUpper = fabs(lagTap0_0 - lagTap1_0);
-      {
-         TA_RetCode subRc = TA_RMA_Update( sp->sub3, cur_tempMP, &cur_tempA );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      lagIn2 = cur_tempA;
-      {
-         TA_RetCode subRc = TA_RMA_Update( sp->sub4, cur_tempMP, &cur_tempB );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      lagIn3 = cur_tempB;
-      /* Combine map (batch tail, per bar). */
-      lagTap2_0 = sp->lagBuf2[bulk_state_lagPos2];
-      lagTap2_0 = (bulk_state_lagCap2 == 0) ? lagIn2 : lagTap2_0;
-      lagTap3_0 = sp->lagBuf3[bulk_state_lagPos3];
-      lagTap3_0 = (bulk_state_lagCap3 == 0) ? lagIn3 : lagTap3_0;
-      cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
-      lagCapL0 = bulk_state_lagCap0;
-      lagPosL0 = bulk_state_lagPos0;
+      double lagIn0 = (scratch + (size_t)1 * nbBars)[i], lagTap0_0 = 0.0;
+      int lagCapL0 = 0, lagPosL0 = 0;
+      lagTap0_0 = sp->lagBuf0[sp->lagPos0];
+      lagTap0_0 = (sp->lagCap0 == 0) ? lagIn0 : lagTap0_0;
+      lagCapL0 = sp->lagCap0;
+      lagPosL0 = sp->lagPos0;
       sp->lagBuf0[lagPosL0] = lagIn0;
       lagPosL0 = lagPosL0 + 1;
       if( lagPosL0 >= lagCapL0 )
       {
          lagPosL0 = 0;
       }
-      bulk_state_lagPos0 = lagPosL0;
-      lagCapL1 = bulk_state_lagCap1;
-      lagPosL1 = bulk_state_lagPos1;
+      sp->lagPos0 = lagPosL0;
+      scratch[(size_t)5 * nbBars + i] = lagTap0_0;
+   }
+   retCode = TA_RMA_UpdateMany( stream->sub2, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double lagIn1 = (scratch + (size_t)2 * nbBars)[i], lagTap1_0 = 0.0;
+      int lagCapL1 = 0, lagPosL1 = 0;
+      lagTap1_0 = sp->lagBuf1[sp->lagPos1];
+      lagTap1_0 = (sp->lagCap1 == 0) ? lagIn1 : lagTap1_0;
+      lagCapL1 = sp->lagCap1;
+      lagPosL1 = sp->lagPos1;
       sp->lagBuf1[lagPosL1] = lagIn1;
       lagPosL1 = lagPosL1 + 1;
       if( lagPosL1 >= lagCapL1 )
       {
          lagPosL1 = 0;
       }
-      bulk_state_lagPos1 = lagPosL1;
-      lagCapL2 = bulk_state_lagCap2;
-      lagPosL2 = bulk_state_lagPos2;
+      sp->lagPos1 = lagPosL1;
+      scratch[(size_t)6 * nbBars + i] = lagTap1_0;
+   }
+   for( i = 0; i < nbBars; i++ )
+   {
+      double cur_outUpper = scratch[(size_t)3 * nbBars + i];
+      double lagTap0_0 = scratch[(size_t)5 * nbBars + i];
+      double lagTap1_0 = scratch[(size_t)6 * nbBars + i];
+      cur_outUpper = fabs(lagTap0_0 - lagTap1_0);
+      scratch[(size_t)3 * nbBars + i] = cur_outUpper;
+   }
+   retCode = TA_RMA_UpdateMany( stream->sub3, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double lagIn2 = (scratch + (size_t)1 * nbBars)[i], lagTap2_0 = 0.0;
+      int lagCapL2 = 0, lagPosL2 = 0;
+      lagTap2_0 = sp->lagBuf2[sp->lagPos2];
+      lagTap2_0 = (sp->lagCap2 == 0) ? lagIn2 : lagTap2_0;
+      lagCapL2 = sp->lagCap2;
+      lagPosL2 = sp->lagPos2;
       sp->lagBuf2[lagPosL2] = lagIn2;
       lagPosL2 = lagPosL2 + 1;
       if( lagPosL2 >= lagCapL2 )
       {
          lagPosL2 = 0;
       }
-      bulk_state_lagPos2 = lagPosL2;
-      lagCapL3 = bulk_state_lagCap3;
-      lagPosL3 = bulk_state_lagPos3;
+      sp->lagPos2 = lagPosL2;
+      scratch[(size_t)7 * nbBars + i] = lagTap2_0;
+   }
+   retCode = TA_RMA_UpdateMany( stream->sub4, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double lagIn3 = (scratch + (size_t)2 * nbBars)[i], lagTap3_0 = 0.0;
+      int lagCapL3 = 0, lagPosL3 = 0;
+      lagTap3_0 = sp->lagBuf3[sp->lagPos3];
+      lagTap3_0 = (sp->lagCap3 == 0) ? lagIn3 : lagTap3_0;
+      lagCapL3 = sp->lagCap3;
+      lagPosL3 = sp->lagPos3;
       sp->lagBuf3[lagPosL3] = lagIn3;
       lagPosL3 = lagPosL3 + 1;
       if( lagPosL3 >= lagCapL3 )
       {
          lagPosL3 = 0;
       }
-      bulk_state_lagPos3 = lagPosL3;
-      *outUpper = cur_outUpper;
-      *outLower = cur_outLower;
-      bulk_state_cur_outUpper = *outUpper;
-      bulk_state_cur_outLower = *outLower;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      sp->lagPos3 = lagPosL3;
+      scratch[(size_t)8 * nbBars + i] = lagTap3_0;
    }
-   sp->cur_outLower = bulk_state_cur_outLower;
-   sp->cur_outUpper = bulk_state_cur_outUpper;
-   sp->lagCap0 = bulk_state_lagCap0;
-   sp->lagCap1 = bulk_state_lagCap1;
-   sp->lagCap2 = bulk_state_lagCap2;
-   sp->lagCap3 = bulk_state_lagCap3;
-   sp->lagPos0 = bulk_state_lagPos0;
-   sp->lagPos1 = bulk_state_lagPos1;
-   sp->lagPos2 = bulk_state_lagPos2;
-   sp->lagPos3 = bulk_state_lagPos3;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double cur_outLower = scratch[(size_t)4 * nbBars + i];
+      double lagTap2_0 = scratch[(size_t)7 * nbBars + i];
+      double lagTap3_0 = scratch[(size_t)8 * nbBars + i];
+      cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
+      scratch[(size_t)4 * nbBars + i] = cur_outLower;
+   }
+   memcpy( outUpper, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(*outUpper) );
+   stream->cur_outUpper = outUpper[nbBars - 1];
+   memcpy( outLower, scratch + (size_t)4 * nbBars, (size_t)nbBars * sizeof(*outLower) );
+   stream->cur_outLower = outLower[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_GATOR_Value( const TA_GATOR_Stream *stream, double *outUpper, double *outLower )

@@ -1458,79 +1458,72 @@ TA_FMA_MULTIVERSION
 TA_RetCode TA_KSTEXT_UpdateManyInternal( struct TA_KSTEXT_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] )
 {
    struct TA_KSTEXT_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 4];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outKST;
-   double bulk_state_cur_outKSTSignal;
    const double *bulk_input_inReal = inReal;
-   double *bulk_output_outKST = outKST;
-   double *bulk_output_outKSTSignal = outKSTSignal;
+   (void)sp;
+   (void)bulk_input_inReal;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outKST = sp->cur_outKST;
-   bulk_state_cur_outKSTSignal = sp->cur_outKSTSignal;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 4 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 4 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 4 );
+   retCode = TA_ROC_UpdateMany( stream->sub0, inReal, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MA_UpdateMany( stream->sub1, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)3 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( scratch + (size_t)0 * nbBars, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(double) );
+   retCode = TA_ROC_UpdateMany( stream->sub2, inReal, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MA_UpdateMany( stream->sub3, scratch + (size_t)1 * nbBars, nbBars, scratch + (size_t)3 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( scratch + (size_t)1 * nbBars, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(double) );
    for( i = 0; i < nbBars; i++ )
    {
-      double inReal = bulk_input_inReal[i];
-      double *outKST = &bulk_output_outKST[i];
-      double *outKSTSignal = &bulk_output_outKSTSignal[i];
-      double cur_kstBuffer = 0.0;
-      double cur_tempBuffer = 0.0;
-      double cur_outKSTSignal = 0.0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_ROC_Update( sp->sub0, inReal, &cur_kstBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub1, cur_kstBuffer, &cur_kstBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_ROC_Update( sp->sub2, inReal, &cur_tempBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub3, cur_tempBuffer, &cur_tempBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
+      double cur_kstBuffer = scratch[(size_t)0 * nbBars + i];
+      double cur_tempBuffer = scratch[(size_t)1 * nbBars + i];
       cur_kstBuffer = fma(2.0, cur_tempBuffer, cur_kstBuffer);
-      {
-         TA_RetCode subRc = TA_ROC_Update( sp->sub4, inReal, &cur_tempBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub5, cur_tempBuffer, &cur_tempBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
-      cur_kstBuffer = fma(3.0, cur_tempBuffer, cur_kstBuffer);
-      {
-         TA_RetCode subRc = TA_ROC_Update( sp->sub6, inReal, &cur_tempBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub7, cur_tempBuffer, &cur_tempBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
-      cur_kstBuffer = fma(4.0, cur_tempBuffer, cur_kstBuffer);
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub8, cur_kstBuffer, &cur_outKSTSignal );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      *outKST = cur_kstBuffer;
-      *outKSTSignal = cur_outKSTSignal;
-      bulk_state_cur_outKST = *outKST;
-      bulk_state_cur_outKSTSignal = *outKSTSignal;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      scratch[(size_t)0 * nbBars + i] = cur_kstBuffer;
+      scratch[(size_t)1 * nbBars + i] = cur_tempBuffer;
    }
-   sp->cur_outKST = bulk_state_cur_outKST;
-   sp->cur_outKSTSignal = bulk_state_cur_outKSTSignal;
+   retCode = TA_ROC_UpdateMany( stream->sub4, inReal, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MA_UpdateMany( stream->sub5, scratch + (size_t)1 * nbBars, nbBars, scratch + (size_t)3 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( scratch + (size_t)1 * nbBars, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(double) );
+   for( i = 0; i < nbBars; i++ )
+   {
+      double cur_kstBuffer = scratch[(size_t)0 * nbBars + i];
+      double cur_tempBuffer = scratch[(size_t)1 * nbBars + i];
+      cur_kstBuffer = fma(3.0, cur_tempBuffer, cur_kstBuffer);
+      scratch[(size_t)0 * nbBars + i] = cur_kstBuffer;
+      scratch[(size_t)1 * nbBars + i] = cur_tempBuffer;
+   }
+   retCode = TA_ROC_UpdateMany( stream->sub6, inReal, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MA_UpdateMany( stream->sub7, scratch + (size_t)1 * nbBars, nbBars, scratch + (size_t)3 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( scratch + (size_t)1 * nbBars, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(double) );
+   for( i = 0; i < nbBars; i++ )
+   {
+      double cur_kstBuffer = scratch[(size_t)0 * nbBars + i];
+      double cur_tempBuffer = scratch[(size_t)1 * nbBars + i];
+      cur_kstBuffer = fma(4.0, cur_tempBuffer, cur_kstBuffer);
+      scratch[(size_t)0 * nbBars + i] = cur_kstBuffer;
+      scratch[(size_t)1 * nbBars + i] = cur_tempBuffer;
+   }
+   retCode = TA_MA_UpdateMany( stream->sub8, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( outKST, scratch + (size_t)0 * nbBars, (size_t)nbBars * sizeof(*outKST) );
+   stream->cur_outKST = outKST[nbBars - 1];
+   memcpy( outKSTSignal, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outKSTSignal) );
+   stream->cur_outKSTSignal = outKSTSignal[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_KSTEXT_Value( const TA_KSTEXT_Stream *stream, double *outKST, double *outKSTSignal )

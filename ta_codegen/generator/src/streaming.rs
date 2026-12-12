@@ -4116,6 +4116,16 @@ pub fn lag_fma_reals(cp: &ComposedPlan) -> Vec<String> {
 /// of the arm that reads them and the `for` shells drop.
 #[must_use]
 pub fn lower_map_step(cp: &ComposedPlan, si: usize, names: &dyn NameMap) -> Vec<Statement> {
+    lower_map_step_impl(cp, si, names, true)
+}
+
+/// Lower a map whose lag-tap locals have already been loaded by the caller.
+#[must_use]
+pub fn lower_map_step_from_taps(cp: &ComposedPlan, si: usize, names: &dyn NameMap) -> Vec<Statement> {
+    lower_map_step_impl(cp, si, names, false)
+}
+
+fn lower_map_step_impl(cp: &ComposedPlan, si: usize, names: &dyn NameMap, load_taps: bool) -> Vec<Statement> {
     let UpdateStep::Map { tail_idx } = &cp.steps[si] else {
         panic!("{}: step {si} is not a map", cp.func.name);
     };
@@ -4165,7 +4175,9 @@ pub fn lower_map_step(cp: &ComposedPlan, si: usize, names: &dyn NameMap) -> Vec<
                     if *step == si && *a == arm
             )
         });
-        out.extend(lag_tap_loads(cp, &arm_taps, names));
+        if load_taps {
+            out.extend(lag_tap_loads(cp, &arm_taps, names));
+        }
         for e in cp.edges.iter().filter(|e| {
             matches!(&e.consumer, Consumer::MapPrior { step, arm: a, .. } if *step == si && *a == arm)
         }) {

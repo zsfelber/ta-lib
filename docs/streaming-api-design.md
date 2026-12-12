@@ -28,10 +28,10 @@ https://ta-lib.org/spec/errors/; the gates are `src/tools/ta_regtest/CLAUDE.md`.
    and output arrays must not overlap, and outputs must not overlap each other.
    If the call fails, close the handle and reopen it: its state and outputs
    cannot be relied on. Other backends retain their per-bar failure semantics.
-   The C generator batches eligible composed pipelines by updating each child
-   over the whole input, with separate passes for intermediate maps. Pipelines
-   with unsupported dependencies or producer state still use per-bar child
-   updates; batching a parent does not imply that every descendant is batched.
+   The C generator batches composed pipelines by updating each child over the
+   whole input, with separate passes for producer loops, intermediate maps and
+   supported delay lines. It rejects a composed pipeline it cannot batch rather
+   than generating per-bar child updates.
 4. **`peek(handle, bar) → value`** — a provisional bar, evaluated without
    committing. Call it as often as the forming bar is revised.
 5. **`close(handle)`** — explicit in C, nothing in the managed backends.

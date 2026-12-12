@@ -1243,84 +1243,69 @@ TA_LIB_API TA_RetCode TA_STOCHF_UpdateMany( TA_STOCHF_Stream *stream, const doub
 TA_RetCode TA_STOCHF_UpdateManyInternal( struct TA_STOCHF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outFastK[], double outFastD[] )
 {
    struct TA_STOCHF_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 2];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outFastD;
-   double bulk_state_cur_outFastK;
-   double bulk_state_highest;
-   int bulk_state_highestIdx;
-   double bulk_state_lowest;
-   int bulk_state_lowestIdx;
-   int bulk_state_today;
-   int bulk_state_xMask;
    const double *bulk_input_inHigh = inHigh;
    const double *bulk_input_inLow = inLow;
    const double *bulk_input_inClose = inClose;
-   double *bulk_output_outFastK = outFastK;
-   double *bulk_output_outFastD = outFastD;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outFastD = sp->cur_outFastD;
-   bulk_state_cur_outFastK = sp->cur_outFastK;
-   bulk_state_highest = sp->highest;
-   bulk_state_highestIdx = sp->highestIdx;
-   bulk_state_lowest = sp->lowest;
-   bulk_state_lowestIdx = sp->lowestIdx;
-   bulk_state_today = sp->today;
-   bulk_state_xMask = sp->xMask;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 2 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 2 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 2 );
    for( i = 0; i < nbBars; i++ )
    {
       double inHigh = bulk_input_inHigh[i];
       double inLow = bulk_input_inLow[i];
       double inClose = bulk_input_inClose[i];
-      double *outFastK = &bulk_output_outFastK[i];
-      double *outFastD = &bulk_output_outFastD[i];
       double cur_tempBuffer = 0.0;
-      double cur_outFastD = 0.0;
       double tmp;
-      sp->x_inHigh[bulk_state_today & bulk_state_xMask] = inHigh;
-      sp->x_inLow[bulk_state_today & bulk_state_xMask] = inLow;
-      sp->x_inClose[bulk_state_today & bulk_state_xMask] = inClose;
+      sp->x_inHigh[sp->today & sp->xMask] = inHigh;
+      sp->x_inLow[sp->today & sp->xMask] = inLow;
+      sp->x_inClose[sp->today & sp->xMask] = inClose;
       /* Set the lowest low */
-      tmp = sp->x_inLow[bulk_state_today & bulk_state_xMask];
-      if( bulk_state_lowestIdx < sp->trailingIdx )
+      tmp = sp->x_inLow[sp->today & sp->xMask];
+      if( sp->lowestIdx < sp->trailingIdx )
       {
-         bulk_state_lowestIdx = sp->trailingIdx;
-         bulk_state_lowest = sp->x_inLow[bulk_state_lowestIdx & bulk_state_xMask];
-         sp->i = bulk_state_lowestIdx;
-         while( ++sp->i <= bulk_state_today )
+         sp->lowestIdx = sp->trailingIdx;
+         sp->lowest = sp->x_inLow[sp->lowestIdx & sp->xMask];
+         sp->i = sp->lowestIdx;
+         while( ++sp->i <= sp->today )
          {
-            tmp = sp->x_inLow[sp->i & bulk_state_xMask];
-            if( tmp < bulk_state_lowest )
+            tmp = sp->x_inLow[sp->i & sp->xMask];
+            if( tmp < sp->lowest )
             {
-               bulk_state_lowestIdx = sp->i;
-               bulk_state_lowest = tmp;
+               sp->lowestIdx = sp->i;
+               sp->lowest = tmp;
             }
          }
-      } else if( tmp <= bulk_state_lowest )
+      } else if( tmp <= sp->lowest )
       {
-         bulk_state_lowestIdx = bulk_state_today;
-         bulk_state_lowest = tmp;
+         sp->lowestIdx = sp->today;
+         sp->lowest = tmp;
       }
       /* Set the highest high */
-      tmp = sp->x_inHigh[bulk_state_today & bulk_state_xMask];
-      if( bulk_state_highestIdx < sp->trailingIdx )
+      tmp = sp->x_inHigh[sp->today & sp->xMask];
+      if( sp->highestIdx < sp->trailingIdx )
       {
-         bulk_state_highestIdx = sp->trailingIdx;
-         bulk_state_highest = sp->x_inHigh[bulk_state_highestIdx & bulk_state_xMask];
-         sp->i = bulk_state_highestIdx;
-         while( ++sp->i <= bulk_state_today )
+         sp->highestIdx = sp->trailingIdx;
+         sp->highest = sp->x_inHigh[sp->highestIdx & sp->xMask];
+         sp->i = sp->highestIdx;
+         while( ++sp->i <= sp->today )
          {
-            tmp = sp->x_inHigh[sp->i & bulk_state_xMask];
-            if( tmp > bulk_state_highest )
+            tmp = sp->x_inHigh[sp->i & sp->xMask];
+            if( tmp > sp->highest )
             {
-               bulk_state_highestIdx = sp->i;
-               bulk_state_highest = tmp;
+               sp->highestIdx = sp->i;
+               sp->highest = tmp;
             }
          }
-      } else if( tmp >= bulk_state_highest )
+      } else if( tmp >= sp->highest )
       {
-         bulk_state_highestIdx = bulk_state_today;
-         bulk_state_highest = tmp;
+         sp->highestIdx = sp->today;
+         sp->highest = tmp;
       }
       /* Divide by the range itself and scale after: the guard has to test the
        * very expression the division uses, or a scaling step can carry a
@@ -1332,38 +1317,27 @@ TA_RetCode TA_STOCHF_UpdateManyInternal( struct TA_STOCHF_Stream *stream, const 
        * It absorbs the machine-flat window an exact test would divide into
        * [0,100] noise (issue #107 / STOCHRSI).
        */
-      if( !TA_IS_ZERO_SCALED(bulk_state_highest - bulk_state_lowest, fabs(bulk_state_highest) + fabs(bulk_state_lowest)) )
+      if( !TA_IS_ZERO_SCALED(sp->highest - sp->lowest, fabs(sp->highest) + fabs(sp->lowest)) )
       {
-         cur_tempBuffer = (sp->x_inClose[bulk_state_today & bulk_state_xMask] - bulk_state_lowest) / (bulk_state_highest - bulk_state_lowest) * 100.0;
+         cur_tempBuffer = (sp->x_inClose[sp->today & sp->xMask] - sp->lowest) / (sp->highest - sp->lowest) * 100.0;
       } else
       {
          cur_tempBuffer = 0.0;
       }
       sp->trailingIdx += 1;
-      bulk_state_today += 1;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_MA_Update( sp->sub0, cur_tempBuffer, &cur_outFastD );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      *outFastK = cur_tempBuffer;
-      *outFastD = cur_outFastD;
-      bulk_state_cur_outFastK = *outFastK;
-      bulk_state_cur_outFastD = *outFastD;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      sp->today += 1;
+      (scratch + (size_t)0 * nbBars)[i] = cur_tempBuffer;
    }
-   sp->cur_outFastD = bulk_state_cur_outFastD;
-   sp->cur_outFastK = bulk_state_cur_outFastK;
-   sp->highest = bulk_state_highest;
-   sp->highestIdx = bulk_state_highestIdx;
-   sp->lowest = bulk_state_lowest;
-   sp->lowestIdx = bulk_state_lowestIdx;
-   sp->today = bulk_state_today;
-   sp->xMask = bulk_state_xMask;
+   retCode = TA_MA_UpdateMany( stream->sub0, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( outFastK, scratch + (size_t)0 * nbBars, (size_t)nbBars * sizeof(*outFastK) );
+   stream->cur_outFastK = outFastK[nbBars - 1];
+   memcpy( outFastD, scratch + (size_t)1 * nbBars, (size_t)nbBars * sizeof(*outFastD) );
+   stream->cur_outFastD = outFastD[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_STOCHF_Value( const TA_STOCHF_Stream *stream, double *outFastK, double *outFastD )
