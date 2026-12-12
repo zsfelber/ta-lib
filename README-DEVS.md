@@ -91,6 +91,20 @@ The benchmark checks output parity for all three chunk sizes before timing and
 reports per-bar medians and spread for each API path. It exits nonzero if any
 path exceeds the default 25% spread threshold; tune it with `--max-spread=PCT`.
 
+Current test:
+Same-process C API comparison: 20000 points, 500 iterations, 9 passes; shape=randwalk
+MA        20000 bars: direct batch 2.27 ns/bar (spread 90.1%) | abstract batch 2.27 ns/bar (spread 27.1%) | full OpenAndFill 2.23 ns/bar (spread 5.7%) | prefix + UpdateMany(1) 11.42 ns/bar (spread 18.0%) | prefix + UpdateMany(100) 7.29 ns/bar (spread 9.2%) | prefix + UpdateMany(1000) 7.17 ns/bar (spread 19.9%)
+MA direct batch spread 90.1% exceeds 25.0%
+MA abstract batch spread 27.1% exceeds 25.0%
+SMA       20000 bars: direct batch 2.42 ns/bar (spread 14.1%) | abstract batch 2.38 ns/bar (spread 19.6%) | full OpenAndFill 2.39 ns/bar (spread 31.9%) | prefix + UpdateMany(1) 6.38 ns/bar (spread 22.8%) | prefix + UpdateMany(100) 4.02 ns/bar (spread 22.0%) | prefix + UpdateMany(1000) 4.02 ns/bar (spread 17.3%)
+SMA full OpenAndFill spread 31.9% exceeds 25.0%
+BBANDS    20000 bars: direct batch 4.62 ns/bar (spread 20.3%) | abstract batch 4.60 ns/bar (spread 26.5%) | full OpenAndFill 8.21 ns/bar (spread 20.9%) | prefix + UpdateMany(1) 33.23 ns/bar (spread 24.7%) | prefix + UpdateMany(100) 27.99 ns/bar (spread 24.8%) | prefix + UpdateMany(1000) 27.94 ns/bar (spread 20.6%)
+BBANDS abstract batch spread 26.5% exceeds 25.0%
+ATR       20000 bars: direct batch 1.21 ns/bar (spread 18.6%) | abstract batch 1.21 ns/bar (spread 45.0%) | full OpenAndFill 1.33 ns/bar (spread 27.0%) | prefix + UpdateMany(1) 10.48 ns/bar (spread 21.0%) | prefix + UpdateMany(100) 5.15 ns/bar (spread 23.6%) | prefix + UpdateMany(1000) 5.09 ns/bar (spread 19.1%)
+ATR abstract batch spread 45.0% exceeds 25.0%
+ATR full OpenAndFill spread 27.0% exceeds 25.0%
+
+
 ## How to run ta_codegen
 
 `ta_codegen` is the single code generator: it generates the C library (in place under `src/`), the Rust/Java/C#/TypeScript/Go bindings, and the JSON-RPC test servers:
@@ -180,6 +194,10 @@ example, `MY_GroupTableAlloc` and `MY_ForEachFunc`) and declared by
 `my_abstract.h`.
 Configure the custom CMake project with
 `-DTA_CODEGEN_DEPENDENCY_ROOT_DIR=$HOME/dev/ta-lib` to resolve those includes.
+
+build ta-lib:
+cd $HOME/dev/ta-lib/ta_codegen/generator
+clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- generate
 
 for my custom project
 cd $HOME/dev/ta-lib/ta_codegen/generator
