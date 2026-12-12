@@ -671,6 +671,78 @@ mismatch:
    return TA_DIRECT_API_MISMATCH;
 }
 
+static ErrorNumber das_kc_staged_bulk( void )
+{
+   enum { N = 64, PREFIX = 80 };
+   TA_KC_Stream *bulk = NULL, *single = NULL;
+   double many[3][N], one[3][N], value[3], huge = DBL_MAX;
+   int i, c;
+   if( TA_KC_Open( &bulk, g_das.high, g_das.low, g_das.close, PREFIX,
+                   10, 10, 2.0, &value[0], &value[1], &value[2] ) != TA_SUCCESS ||
+       TA_KC_Clone( bulk, &single ) != TA_SUCCESS )
+      goto mismatch;
+   if( TA_KC_UpdateMany( bulk, g_das.high + PREFIX, g_das.low + PREFIX,
+                         g_das.close + PREFIX, N, many[0], many[1], many[2] ) != TA_SUCCESS )
+      goto mismatch;
+   for( i = 0; i < N; i++ )
+      if( TA_KC_Update( single, g_das.high[PREFIX+i], g_das.low[PREFIX+i],
+                        g_das.close[PREFIX+i], &one[0][i], &one[1][i], &one[2][i] ) != TA_SUCCESS )
+         goto mismatch;
+   for( c = 0; c < 3; c++ )
+      if( memcmp( many[c], one[c], sizeof(many[c]) ) != 0 )
+         goto mismatch;
+   if( TA_KC_UpdateMany( bulk, &huge, &huge, &huge, 1,
+                         many[0], many[1], many[2] ) != TA_BAD_PARAM )
+      goto mismatch;
+   TA_KC_Close( bulk );
+   TA_KC_Close( single );
+   return TA_TEST_PASS;
+mismatch:
+   printf( "Fail: KC staged bulk parity or intermediate rejection\n" );
+   TA_KC_Close( bulk );
+   TA_KC_Close( single );
+   return TA_DIRECT_API_MISMATCH;
+}
+
+static ErrorNumber das_adxr_lagged_bulk( void )
+{
+   enum { N = 64, PREFIX = 80 };
+   const int chunks[] = { 1, 15, 16, 17, N };
+   TA_ADXR_Stream *bulk = NULL, *single = NULL;
+   double many[N], one[N], value;
+   int k, i, n;
+   for( k = 0; k < (int)(sizeof(chunks) / sizeof(chunks[0])); k++ )
+   {
+      if( TA_ADXR_Open( &bulk, g_das.high, g_das.low, g_das.close, PREFIX,
+                        14, &value ) != TA_SUCCESS ||
+          TA_ADXR_Clone( bulk, &single ) != TA_SUCCESS )
+         goto mismatch;
+      for( i = 0; i < N; i += n )
+      {
+         n = N - i < chunks[k] ? N - i : chunks[k];
+         if( TA_ADXR_UpdateMany( bulk, g_das.high + PREFIX + i,
+                                 g_das.low + PREFIX + i, g_das.close + PREFIX + i,
+                                 n, many + i ) != TA_SUCCESS )
+            goto mismatch;
+      }
+      for( i = 0; i < N; i++ )
+         if( TA_ADXR_Update( single, g_das.high[PREFIX+i], g_das.low[PREFIX+i],
+                             g_das.close[PREFIX+i], &one[i] ) != TA_SUCCESS )
+            goto mismatch;
+      if( memcmp( many, one, sizeof(many) ) != 0 )
+         goto mismatch;
+      TA_ADXR_Close( bulk );
+      TA_ADXR_Close( single );
+      bulk = single = NULL;
+   }
+   return TA_TEST_PASS;
+mismatch:
+   printf( "Fail: ADXR lagged bulk parity (chunk=%d)\n", chunks[k] );
+   TA_ADXR_Close( bulk );
+   TA_ADXR_Close( single );
+   return TA_DIRECT_API_MISMATCH;
+}
+
 static const TA_StreamEntry *das_find_stream( const char *name )
 {
    unsigned int i;
@@ -1152,6 +1224,12 @@ ErrorNumber test_func_direct_stream( TA_History *history )
    if( rc != TA_TEST_PASS )
       return rc;
    rc = das_apo_bulk_parity();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_kc_staged_bulk();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_adxr_lagged_bulk();
    if( rc != TA_TEST_PASS )
       return rc;
 

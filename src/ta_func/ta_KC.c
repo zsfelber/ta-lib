@@ -871,69 +871,54 @@ TA_LIB_API TA_RetCode TA_KC_UpdateMany( TA_KC_Stream *stream, const double inHig
 TA_RetCode TA_KC_UpdateManyInternal( struct TA_KC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
 {
    struct TA_KC_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 5];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outRealLowerBand;
-   double bulk_state_cur_outRealMiddleBand;
-   double bulk_state_cur_outRealUpperBand;
    const double *bulk_input_inHigh = inHigh;
    const double *bulk_input_inLow = inLow;
    const double *bulk_input_inClose = inClose;
-   double *bulk_output_outRealUpperBand = outRealUpperBand;
-   double *bulk_output_outRealMiddleBand = outRealMiddleBand;
-   double *bulk_output_outRealLowerBand = outRealLowerBand;
+   (void)bulk_input_inHigh;
+   (void)bulk_input_inLow;
+   (void)bulk_input_inClose;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outRealLowerBand = sp->cur_outRealLowerBand;
-   bulk_state_cur_outRealMiddleBand = sp->cur_outRealMiddleBand;
-   bulk_state_cur_outRealUpperBand = sp->cur_outRealUpperBand;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 5 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 5 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 5 );
+   retCode = TA_TYPPRICE_UpdateMany( stream->sub0, inHigh, inLow, inClose, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_ATR_UpdateMany( stream->sub1, inHigh, inLow, inClose, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_EMA_UpdateMany( stream->sub2, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
    for( i = 0; i < nbBars; i++ )
    {
-      double inHigh = bulk_input_inHigh[i];
-      double inLow = bulk_input_inLow[i];
-      double inClose = bulk_input_inClose[i];
-      double *outRealUpperBand = &bulk_output_outRealUpperBand[i];
-      double *outRealMiddleBand = &bulk_output_outRealMiddleBand[i];
-      double *outRealLowerBand = &bulk_output_outRealLowerBand[i];
+      double cur_tempATR = scratch[(size_t)1 * nbBars + i];
+      double cur_outRealMiddleBand = scratch[(size_t)2 * nbBars + i];
+      double cur_outRealUpperBand = scratch[(size_t)3 * nbBars + i];
+      double cur_outRealLowerBand = scratch[(size_t)4 * nbBars + i];
       double middle;
       double tempReal;
-      double cur_tempTP = 0.0;
-      double cur_tempATR = 0.0;
-      double cur_outRealMiddleBand = 0.0;
-      double cur_outRealUpperBand = 0.0;
-      double cur_outRealLowerBand = 0.0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_TYPPRICE_Update( sp->sub0, inHigh, inLow, inClose, &cur_tempTP );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_ATR_Update( sp->sub1, inHigh, inLow, inClose, &cur_tempATR );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_EMA_Update( sp->sub2, cur_tempTP, &cur_outRealMiddleBand );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
       middle = cur_outRealMiddleBand;
       tempReal = cur_tempATR * sp->optInNbDev;
       cur_outRealUpperBand = middle + tempReal;
       cur_outRealLowerBand = middle - tempReal;
-      *outRealUpperBand = cur_outRealUpperBand;
-      *outRealMiddleBand = cur_outRealMiddleBand;
-      *outRealLowerBand = cur_outRealLowerBand;
-      bulk_state_cur_outRealUpperBand = *outRealUpperBand;
-      bulk_state_cur_outRealMiddleBand = *outRealMiddleBand;
-      bulk_state_cur_outRealLowerBand = *outRealLowerBand;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      scratch[(size_t)1 * nbBars + i] = cur_tempATR;
+      scratch[(size_t)2 * nbBars + i] = cur_outRealMiddleBand;
+      scratch[(size_t)3 * nbBars + i] = cur_outRealUpperBand;
+      scratch[(size_t)4 * nbBars + i] = cur_outRealLowerBand;
    }
-   sp->cur_outRealLowerBand = bulk_state_cur_outRealLowerBand;
-   sp->cur_outRealMiddleBand = bulk_state_cur_outRealMiddleBand;
-   sp->cur_outRealUpperBand = bulk_state_cur_outRealUpperBand;
+   memcpy( outRealUpperBand, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(*outRealUpperBand) );
+   stream->cur_outRealUpperBand = outRealUpperBand[nbBars - 1];
+   memcpy( outRealMiddleBand, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outRealMiddleBand) );
+   stream->cur_outRealMiddleBand = outRealMiddleBand[nbBars - 1];
+   memcpy( outRealLowerBand, scratch + (size_t)4 * nbBars, (size_t)nbBars * sizeof(*outRealLowerBand) );
+   stream->cur_outRealLowerBand = outRealLowerBand[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_KC_Value( const TA_KC_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )

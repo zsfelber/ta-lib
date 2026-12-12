@@ -1441,6 +1441,9 @@ fn emit_update_many(
             emit_composed_update_many_internal(o, func, cp, fast_paths, &inputs, &outputs);
             return;
         }
+        if emit_staged_update_many(o, func, cp, fast_paths, &inputs, &outputs, enums, registry, helpers, counter) {
+            return;
+        }
     }
     if matches!(plan, StreamPlan::Loop(_) | StreamPlan::DualMode(_) | StreamPlan::Composed(_)) {
         emit_local_update_many(o, func, plan, fast_paths, &inputs, &outputs, enums, registry, helpers, counter);
@@ -1459,6 +1462,132 @@ fn emit_update_many(
         return;
     }
     unreachable!();
+}
+
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+fn emit_staged_update_many(
+    o: &mut String,
+    func: &FuncDef,
+    cp: &streaming::ComposedPlan,
+    fast_paths: &[streaming::FastPath],
+    inputs: &[String],
+    outputs: &[String],
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) -> bool {
+    if cp.producer.is_some() || !cp.lines.is_empty() || !cp.map_state.is_empty()
+        || cp.subs.is_empty() || outputs.iter().any(|out| out_c_type(func, out) != "double")
+        || cp.steps.iter().any(|step| matches!(step, streaming::UpdateStep::Align { .. }))
+        || cp.defs.iter().any(|def| def.ordinal > 1)
+    {
+        return false;
+    }
+    let scalars = cp.cur_scalars();
+    if scalars.is_empty() {
+        return false;
+    }
+    let names = ComposedNames { series: cp.series.clone().unwrap_or_default() };
+    let array = |name: &str| -> Option<String> {
+        if inputs.iter().any(|input| input == name) {
+            Some(name.to_string())
+        } else {
+            name.strip_prefix("cur_")
+                .and_then(|name| scalars.iter().position(|s| s == name))
+                .map(|idx| format!("scratch + (size_t){idx} * nbBars"))
+        }
+    };
+    let mut stages = String::new();
+    for (si, step) in cp.steps.iter().enumerate() {
+        match step {
+            streaming::UpdateStep::Sub { sub_idx } => {
+                let sub = &cp.subs[*sub_idx];
+                let Some(def) = registry.def(&sub.callee) else { return false; };
+                if def.outputs.len() != sub.dsts.len()
+                    || def.outputs.iter().any(|out| out_c_type(def, &out.name) != "double") {
+                    return false;
+                }
+                let (loads, sources) = streaming::lower_sub_sources(cp, *sub_idx, &names);
+                if !loads.is_empty() { return false; }
+                let Some(sources) = sources.iter().map(|src| array(src)).collect::<Option<Vec<_>>>() else {
+                    return false;
+                };
+                let Some(destinations) = sub.dsts.iter().map(|dst| array(&format!("cur_{dst}"))).collect::<Option<Vec<_>>>() else {
+                    return false;
+                };
+                if sources.iter().any(|src| destinations.contains(src)) {
+                    return false;
+                }
+                let args = sources.into_iter().chain(["nbBars".to_string()])
+                    .chain(destinations).collect::<Vec<_>>().join(", ");
+                let _ = writeln!(stages, "   retCode = {}_UpdateMany( stream->sub{sub_idx}, {args} );", callee_prefix(&sub.callee));
+                let _ = writeln!(stages, "   if( retCode != TA_SUCCESS ) goto done;");
+            }
+            streaming::UpdateStep::Map { .. } => {
+                let mut body = String::new();
+                for st in streaming::lower_map_step(cp, si, &names) {
+                    body.push_str(&render_statement_stream(&st, 6, enums, registry, helpers, counter));
+                }
+                if body.contains("return ") || body.contains("break;") || body.contains("continue;") {
+                    return false;
+                }
+                let word_used = |word: &str| -> bool {
+                    regex::Regex::new(&format!(r"\b{}\b", regex::escape(word)))
+                        .expect("valid identifier").is_match(&body)
+                };
+                let _ = writeln!(stages, "   for( i = 0; i < nbBars; i++ )\n   {{");
+                for input in inputs.iter().filter(|name| word_used(name)) {
+                    let _ = writeln!(stages, "      double {input} = bulk_input_{input}[i];");
+                }
+                for (idx, scalar) in scalars.iter().enumerate() {
+                    if word_used(&format!("cur_{scalar}")) {
+                        let _ = writeln!(stages, "      double cur_{scalar} = scratch[(size_t){idx} * nbBars + i];");
+                    }
+                }
+                for (name, ty) in cp.map_temps.iter().filter(|(name, _)| word_used(name)) {
+                    let _ = writeln!(stages, "      {};", c_decl(ty, name));
+                }
+                stages.push_str(&body);
+                for (idx, scalar) in scalars.iter().enumerate() {
+                    if word_used(&format!("cur_{scalar}")) {
+                        let _ = writeln!(stages, "      scratch[(size_t){idx} * nbBars + i] = cur_{scalar};");
+                    }
+                }
+                let _ = writeln!(stages, "   }}");
+            }
+            streaming::UpdateStep::Align { .. } => unreachable!(),
+        }
+    }
+    let Some(result_arrays) = outputs.iter().map(|out| array(&cp.output_storage(out))).collect::<Option<Vec<_>>>() else {
+        return false;
+    };
+    let count = scalars.len();
+    let _ = writeln!(o, "{}\n{{", update_many_internal_signature(func));
+    let _ = writeln!(o, "   struct TA_{}_Stream *sp = stream;", uname(func));
+    let _ = writeln!(o, "   double *scratch, smallScratch[16 * {count}];\n   TA_RetCode retCode = TA_SUCCESS;\n   int i;");
+    for input in inputs {
+        let _ = writeln!(o, "   const double *bulk_input_{input} = {input};");
+    }
+    let _ = writeln!(o, "   (void)sp;\n   (void)i;");
+    for input in inputs {
+        let _ = writeln!(o, "   (void)bulk_input_{input};");
+    }
+    let _ = writeln!(o, "   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;");
+    emit_fast_path_mode_check(o, fast_paths);
+    let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
+    emit_fast_path_bulk(o, fast_paths, inputs, outputs);
+    let _ = writeln!(o, "   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / {count} ) return TA_ALLOC_ERR;");
+    let _ = writeln!(o, "   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * {count} );");
+    let _ = writeln!(o, "   if( !scratch ) return TA_ALLOC_ERR;");
+    let _ = writeln!(o, "   memset( scratch, 0, (size_t)nbBars * sizeof(double) * {count} );");
+    o.push_str(&stages);
+    for (out, source) in outputs.iter().zip(result_arrays) {
+        let _ = writeln!(o, "   memcpy( {out}, {source}, (size_t)nbBars * sizeof(*{out}) );");
+        let _ = writeln!(o, "   stream->cur_{out} = {out}[nbBars - 1];");
+    }
+    let _ = writeln!(o, "   stream->outRangeCount += nbBars;\ndone:\n   if( scratch != smallScratch ) TA_Free( scratch );\n   return retCode;\n}}\n");
+    true
 }
 
 fn emit_bulk_overlap_guard(o: &mut String, a: &str, b: &str) {
@@ -1615,7 +1744,7 @@ fn emit_local_update_many(
 fn composed_bulk_eligible(func: &FuncDef, cp: &streaming::ComposedPlan, registry: &Registry) -> bool {
     // Only independent raw-input substreams can be advanced ahead of the maps.
     let inputs = streaming::input_array_names(func);
-    if cp.producer.is_some() || !cp.lines.is_empty() || cp.subs.is_empty() {
+    if cp.producer.is_some() || cp.subs.is_empty() {
         return false;
     }
     let mut destinations = std::collections::BTreeSet::new();
@@ -2190,37 +2319,29 @@ fn emit_composed_frame_body(
                     for dst in &sub.dsts {
                         let _ = writeln!(o, "   cur_{dst} = bulk_{dst};");
                     }
-                    continue;
-                }
-                let cpfx = callee_prefix(&sub.callee);
-                let (loads, mut args) = streaming::lower_sub_sources(cp, *sub_idx, &lag_names);
-                render_all(o, &loads);
-                for d in &sub.dsts {
-                    args.push(format!("&cur_{d}"));
-                }
-                let arg_str = args.join(", ");
-                // The return code is CHECKED, not discarded. A sub-stream is
-                // fed a library-computed intermediate here, and `Update`/`Peek`
-                // now reject a non-finite bar — so this call can fail without
-                // the caller having done anything wrong. Swallowing it would
-                // leave `cur_*` at its initializer and report TA_SUCCESS on a
-                // value that was never computed; C is the only backend where
-                // that was expressible, since Rust propagates with `?` and
-                // Java/C# throw. Reachable only where an intermediate overflows
-                // to +/-Inf, i.e. input magnitudes the library already declares
-                // out of scope (#191) -- but silently wrong is not an option.
-                let call = match frame {
-                    StepFrame::Commit => {
-                        format!("{cpfx}_Update( sp->sub{sub_idx}, {arg_str} )")
+                } else {
+                    let cpfx = callee_prefix(&sub.callee);
+                    let (loads, mut args) = streaming::lower_sub_sources(cp, *sub_idx, &lag_names);
+                    render_all(o, &loads);
+                    for d in &sub.dsts {
+                        args.push(format!("&cur_{d}"));
                     }
-                    StepFrame::Peek => format!(
-                        "{cpfx}_Peek( (const {cpfx}_Stream *)sp->sub{sub_idx}, {arg_str} )"
-                    ),
-                };
-                let _ = writeln!(o, "   {{");
-                let _ = writeln!(o, "      TA_RetCode subRc = {call};");
-                let _ = writeln!(o, "      if( subRc != TA_SUCCESS ) return subRc;");
-                let _ = writeln!(o, "   }}");
+                    let arg_str = args.join(", ");
+                    // A computed intermediate can be non-finite, so propagate
+                    // the child error instead of using an unwritten output.
+                    let call = match frame {
+                        StepFrame::Commit => {
+                            format!("{cpfx}_Update( sp->sub{sub_idx}, {arg_str} )")
+                        }
+                        StepFrame::Peek => format!(
+                            "{cpfx}_Peek( (const {cpfx}_Stream *)sp->sub{sub_idx}, {arg_str} )"
+                        ),
+                    };
+                    let _ = writeln!(o, "   {{");
+                    let _ = writeln!(o, "      TA_RetCode subRc = {call};");
+                    let _ = writeln!(o, "      if( subRc != TA_SUCCESS ) return subRc;");
+                    let _ = writeln!(o, "   }}");
+                }
             }
             streaming::UpdateStep::Align { .. } => {
                 render_all(o, &streaming::lower_align_step(cp, si, &lag_names));
@@ -6873,6 +6994,43 @@ fn emit_close(o: &mut String, func: &FuncDef, model: &StreamModel) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dependent_composition_batches_its_children() {
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../input");
+        let registry = Registry::from_dir(&base);
+        let helpers = HelperRegistry::from_dir(&base);
+        let enums = crate::parser::enums::load_enums(&base.join("enums.yaml"));
+        let mut func = crate::parser::yaml::parse_yaml(&base.join("kc/kc.yaml"));
+        let parsed = crate::parser::c_source::parse_c_source(&base.join("kc/kc.c"));
+        crate::parser::c_source::wire_parsed_source(&mut func, &parsed);
+        let emitted = generate(&func, &enums, &registry, &helpers);
+        let body = emitted.split("TA_RetCode TA_KC_UpdateManyInternal(").nth(1)
+            .expect("bulk entry").split("\n}\n").next().expect("bulk body");
+        assert!(body.contains("TA_TYPPRICE_UpdateMany("));
+        assert!(body.contains("TA_EMA_UpdateMany("));
+        assert!(!body.contains("TA_TYPPRICE_Update("));
+        assert!(!body.contains("TA_EMA_Update("));
+    }
+
+    #[test]
+    fn lagged_composition_batches_child_and_snapshots_value() {
+        let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../input");
+        let registry = Registry::from_dir(&base);
+        let helpers = HelperRegistry::from_dir(&base);
+        let enums = crate::parser::enums::load_enums(&base.join("enums.yaml"));
+        let mut func = crate::parser::yaml::parse_yaml(&base.join("adxr/adxr.yaml"));
+        let parsed = crate::parser::c_source::parse_c_source(&base.join("adxr/adxr.c"));
+        crate::parser::c_source::wire_parsed_source(&mut func, &parsed);
+        let emitted = generate(&func, &enums, &registry, &helpers);
+        let body = emitted.split("TA_RetCode TA_ADXR_UpdateManyInternal(").nth(1)
+            .expect("bulk entry").split("\n}\n").next().expect("bulk body");
+        assert!(body.contains("TA_ADX_UpdateManyInternal("));
+        assert!(!body.contains("TA_ADX_Update("));
+        let combine = emitted.split("static TA_RetCode TA_ADXR_BulkCombineImpl(").nth(1)
+            .expect("bulk combine").split("\n}\n").next().expect("combine body");
+        assert!(combine.contains("lagIn0 = cur_adx;"));
+    }
 
     fn var(n: &str) -> Expr {
         Expr::Var(n.into())

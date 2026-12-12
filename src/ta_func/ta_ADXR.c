@@ -580,6 +580,35 @@ TA_LIB_API TA_RetCode TA_ADXR_Close( TA_ADXR_Stream *stream )
    return TA_SUCCESS;
 }
 
+static TA_RetCode TA_ADXR_BulkCombineImpl( struct TA_ADXR_Stream *sp, double inHigh, double inLow, double inClose, double *outReal, double bulk_adx )
+{
+   double cur_adx = 0.0;
+   double cur_outReal = 0.0;
+   double lagIn0 = 0.0;
+   double lagTap0_0 = 0.0;
+   int lagCapL0 = 0;
+   int lagPosL0 = 0;
+
+
+   /* Pipeline the new bar through the sub-streams (batch tail order). */
+   cur_adx = bulk_adx;
+   lagIn0 = cur_adx;
+   /* Combine map (batch tail, per bar). */
+   lagTap0_0 = sp->lagBuf0[sp->lagPos0];
+   cur_outReal = ((cur_adx + lagTap0_0) / 2.0);
+   lagCapL0 = sp->lagCap0;
+   lagPosL0 = sp->lagPos0;
+   sp->lagBuf0[lagPosL0] = lagIn0;
+   lagPosL0 = lagPosL0 + 1;
+   if( lagPosL0 >= lagCapL0 )
+   {
+      lagPosL0 = 0;
+   }
+   sp->lagPos0 = lagPosL0;
+   *outReal = cur_outReal;
+   return TA_SUCCESS;
+}
+
 
 TA_LIB_API TA_RetCode TA_ADXR_UpdateMany( TA_ADXR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
@@ -606,61 +635,22 @@ TA_LIB_API TA_RetCode TA_ADXR_UpdateMany( TA_ADXR_Stream *stream, const double i
 
 TA_RetCode TA_ADXR_UpdateManyInternal( struct TA_ADXR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   struct TA_ADXR_Stream *sp = stream;
+   double *scratch;
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outReal;
-   int bulk_state_lagCap0;
-   int bulk_state_lagPos0;
-   const double *bulk_input_inHigh = inHigh;
-   const double *bulk_input_inLow = inLow;
-   const double *bulk_input_inClose = inClose;
-   double *bulk_output_outReal = outReal;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outReal = sp->cur_outReal;
-   bulk_state_lagCap0 = sp->lagCap0;
-   bulk_state_lagPos0 = sp->lagPos0;
+   scratch = outReal;
+   retCode = TA_ADX_UpdateManyInternal( stream->sub0, inHigh, inLow, inClose, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
    for( i = 0; i < nbBars; i++ )
    {
-      double inHigh = bulk_input_inHigh[i];
-      double inLow = bulk_input_inLow[i];
-      double inClose = bulk_input_inClose[i];
-      double *outReal = &bulk_output_outReal[i];
-      double cur_adx = 0.0;
-      double cur_outReal = 0.0;
-      double lagIn0 = 0.0;
-      double lagTap0_0 = 0.0;
-      int lagCapL0 = 0;
-      int lagPosL0 = 0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_ADX_Update( sp->sub0, inHigh, inLow, inClose, &cur_adx );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      lagIn0 = cur_adx;
-      /* Combine map (batch tail, per bar). */
-      lagTap0_0 = sp->lagBuf0[bulk_state_lagPos0];
-      cur_outReal = ((cur_adx + lagTap0_0) / 2.0);
-      lagCapL0 = bulk_state_lagCap0;
-      lagPosL0 = bulk_state_lagPos0;
-      sp->lagBuf0[lagPosL0] = lagIn0;
-      lagPosL0 = lagPosL0 + 1;
-      if( lagPosL0 >= lagCapL0 )
-      {
-         lagPosL0 = 0;
-      }
-      bulk_state_lagPos0 = lagPosL0;
-      *outReal = cur_outReal;
-      bulk_state_cur_outReal = *outReal;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      TA_ADXR_BulkCombineImpl( stream, inHigh[i], inLow[i], inClose[i], &outReal[i], scratch[(size_t)0 * nbBars + i] );
+      stream->cur_outReal = outReal[i];
    }
-   sp->cur_outReal = bulk_state_cur_outReal;
-   sp->lagCap0 = bulk_state_lagCap0;
-   sp->lagPos0 = bulk_state_lagPos0;
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_ADXR_Value( const TA_ADXR_Stream *stream, double *outReal )

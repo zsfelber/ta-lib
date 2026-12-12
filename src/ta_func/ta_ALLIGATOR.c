@@ -867,63 +867,39 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_UpdateMany( TA_ALLIGATOR_Stream *stream, cons
 TA_RetCode TA_ALLIGATOR_UpdateManyInternal( struct TA_ALLIGATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outJaw[], double outTeeth[], double outLips[] )
 {
    struct TA_ALLIGATOR_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 4];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outJaw;
-   double bulk_state_cur_outLips;
-   double bulk_state_cur_outTeeth;
    const double *bulk_input_inHigh = inHigh;
    const double *bulk_input_inLow = inLow;
-   double *bulk_output_outJaw = outJaw;
-   double *bulk_output_outTeeth = outTeeth;
-   double *bulk_output_outLips = outLips;
+   (void)sp;
+   (void)i;
+   (void)bulk_input_inHigh;
+   (void)bulk_input_inLow;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outJaw = sp->cur_outJaw;
-   bulk_state_cur_outLips = sp->cur_outLips;
-   bulk_state_cur_outTeeth = sp->cur_outTeeth;
-   for( i = 0; i < nbBars; i++ )
-   {
-      double inHigh = bulk_input_inHigh[i];
-      double inLow = bulk_input_inLow[i];
-      double *outJaw = &bulk_output_outJaw[i];
-      double *outTeeth = &bulk_output_outTeeth[i];
-      double *outLips = &bulk_output_outLips[i];
-      double cur_tempMP = 0.0;
-      double cur_outJaw = 0.0;
-      double cur_outTeeth = 0.0;
-      double cur_outLips = 0.0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_MEDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempMP );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_RMA_Update( sp->sub1, cur_tempMP, &cur_outJaw );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_RMA_Update( sp->sub2, cur_tempMP, &cur_outTeeth );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_RMA_Update( sp->sub3, cur_tempMP, &cur_outLips );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      *outJaw = cur_outJaw;
-      *outTeeth = cur_outTeeth;
-      *outLips = cur_outLips;
-      bulk_state_cur_outJaw = *outJaw;
-      bulk_state_cur_outTeeth = *outTeeth;
-      bulk_state_cur_outLips = *outLips;
-      goto bulk_step_done;
-   bulk_step_done: ;
-   }
-   sp->cur_outJaw = bulk_state_cur_outJaw;
-   sp->cur_outLips = bulk_state_cur_outLips;
-   sp->cur_outTeeth = bulk_state_cur_outTeeth;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 4 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 4 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 4 );
+   retCode = TA_MEDPRICE_UpdateMany( stream->sub0, inHigh, inLow, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_RMA_UpdateMany( stream->sub1, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_RMA_UpdateMany( stream->sub2, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_RMA_UpdateMany( stream->sub3, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)3 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( outJaw, scratch + (size_t)1 * nbBars, (size_t)nbBars * sizeof(*outJaw) );
+   stream->cur_outJaw = outJaw[nbBars - 1];
+   memcpy( outTeeth, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outTeeth) );
+   stream->cur_outTeeth = outTeeth[nbBars - 1];
+   memcpy( outLips, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(*outLips) );
+   stream->cur_outLips = outLips[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_ALLIGATOR_Value( const TA_ALLIGATOR_Stream *stream, double *outJaw, double *outTeeth, double *outLips )

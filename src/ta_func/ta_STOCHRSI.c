@@ -672,45 +672,31 @@ TA_LIB_API TA_RetCode TA_STOCHRSI_UpdateMany( TA_STOCHRSI_Stream *stream, const 
 TA_RetCode TA_STOCHRSI_UpdateManyInternal( struct TA_STOCHRSI_Stream *stream, const double inReal[], int nbBars, double outFastK[], double outFastD[] )
 {
    struct TA_STOCHRSI_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 3];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outFastD;
-   double bulk_state_cur_outFastK;
    const double *bulk_input_inReal = inReal;
-   double *bulk_output_outFastK = outFastK;
-   double *bulk_output_outFastD = outFastD;
+   (void)sp;
+   (void)i;
+   (void)bulk_input_inReal;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outFastD = sp->cur_outFastD;
-   bulk_state_cur_outFastK = sp->cur_outFastK;
-   for( i = 0; i < nbBars; i++ )
-   {
-      double inReal = bulk_input_inReal[i];
-      double *outFastK = &bulk_output_outFastK[i];
-      double *outFastD = &bulk_output_outFastD[i];
-      double cur_tempRSIBuffer = 0.0;
-      double cur_outFastK = 0.0;
-      double cur_outFastD = 0.0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_RSI_Update( sp->sub0, inReal, &cur_tempRSIBuffer );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_STOCHF_Update( sp->sub1, cur_tempRSIBuffer, cur_tempRSIBuffer, cur_tempRSIBuffer, &cur_outFastK, &cur_outFastD );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      *outFastK = cur_outFastK;
-      *outFastD = cur_outFastD;
-      bulk_state_cur_outFastK = *outFastK;
-      bulk_state_cur_outFastD = *outFastD;
-      goto bulk_step_done;
-   bulk_step_done: ;
-   }
-   sp->cur_outFastD = bulk_state_cur_outFastD;
-   sp->cur_outFastK = bulk_state_cur_outFastK;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 3 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 3 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 3 );
+   retCode = TA_RSI_UpdateMany( stream->sub0, inReal, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_STOCHF_UpdateMany( stream->sub1, scratch + (size_t)0 * nbBars, scratch + (size_t)0 * nbBars, scratch + (size_t)0 * nbBars, nbBars, scratch + (size_t)1 * nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   memcpy( outFastK, scratch + (size_t)1 * nbBars, (size_t)nbBars * sizeof(*outFastK) );
+   stream->cur_outFastK = outFastK[nbBars - 1];
+   memcpy( outFastD, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outFastD) );
+   stream->cur_outFastD = outFastD[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_STOCHRSI_Value( const TA_STOCHRSI_Stream *stream, double *outFastK, double *outFastD )

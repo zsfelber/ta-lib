@@ -889,75 +889,53 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const 
 TA_RetCode TA_ICHIMOKU_UpdateManyInternal( struct TA_ICHIMOKU_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] )
 {
    struct TA_ICHIMOKU_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 6];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outKijunSen;
-   double bulk_state_cur_outSenkouSpanA;
-   double bulk_state_cur_outSenkouSpanB;
-   double bulk_state_cur_outTenkanSen;
    const double *bulk_input_inHigh = inHigh;
    const double *bulk_input_inLow = inLow;
-   double *bulk_output_outTenkanSen = outTenkanSen;
-   double *bulk_output_outKijunSen = outKijunSen;
-   double *bulk_output_outSenkouSpanA = outSenkouSpanA;
-   double *bulk_output_outSenkouSpanB = outSenkouSpanB;
+   (void)sp;
+   (void)bulk_input_inHigh;
+   (void)bulk_input_inLow;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outKijunSen = sp->cur_outKijunSen;
-   bulk_state_cur_outSenkouSpanA = sp->cur_outSenkouSpanA;
-   bulk_state_cur_outSenkouSpanB = sp->cur_outSenkouSpanB;
-   bulk_state_cur_outTenkanSen = sp->cur_outTenkanSen;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 6 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 6 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 6 );
+   retCode = TA_MIDPRICE_UpdateMany( stream->sub0, inHigh, inLow, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MIDPRICE_UpdateMany( stream->sub1, inHigh, inLow, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MIDPRICE_UpdateMany( stream->sub2, inHigh, inLow, nbBars, scratch + (size_t)2 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MEDPRICE_UpdateMany( stream->sub3, scratch + (size_t)0 * nbBars, scratch + (size_t)1 * nbBars, nbBars, scratch + (size_t)3 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
    for( i = 0; i < nbBars; i++ )
    {
-      double inHigh = bulk_input_inHigh[i];
-      double inLow = bulk_input_inLow[i];
-      double *outTenkanSen = &bulk_output_outTenkanSen[i];
-      double *outKijunSen = &bulk_output_outKijunSen[i];
-      double *outSenkouSpanA = &bulk_output_outSenkouSpanA[i];
-      double *outSenkouSpanB = &bulk_output_outSenkouSpanB[i];
-      double cur_tempT = 0.0;
-      double cur_tempK = 0.0;
-      double cur_outSenkouSpanB = 0.0;
-      double cur_outSenkouSpanA = 0.0;
-      double cur_outTenkanSen = 0.0;
-      double cur_outKijunSen = 0.0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempT );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub1, inHigh, inLow, &cur_tempK );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub2, inHigh, inLow, &cur_outSenkouSpanB );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      {
-         TA_RetCode subRc = TA_MEDPRICE_Update( sp->sub3, cur_tempT, cur_tempK, &cur_outSenkouSpanA );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
+      double cur_tempT = scratch[(size_t)0 * nbBars + i];
+      double cur_tempK = scratch[(size_t)1 * nbBars + i];
+      double cur_outTenkanSen = scratch[(size_t)4 * nbBars + i];
+      double cur_outKijunSen = scratch[(size_t)5 * nbBars + i];
       cur_outTenkanSen = cur_tempT;
       cur_outKijunSen = cur_tempK;
-      *outTenkanSen = cur_outTenkanSen;
-      *outKijunSen = cur_outKijunSen;
-      *outSenkouSpanA = cur_outSenkouSpanA;
-      *outSenkouSpanB = cur_outSenkouSpanB;
-      bulk_state_cur_outTenkanSen = *outTenkanSen;
-      bulk_state_cur_outKijunSen = *outKijunSen;
-      bulk_state_cur_outSenkouSpanA = *outSenkouSpanA;
-      bulk_state_cur_outSenkouSpanB = *outSenkouSpanB;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      scratch[(size_t)0 * nbBars + i] = cur_tempT;
+      scratch[(size_t)1 * nbBars + i] = cur_tempK;
+      scratch[(size_t)4 * nbBars + i] = cur_outTenkanSen;
+      scratch[(size_t)5 * nbBars + i] = cur_outKijunSen;
    }
-   sp->cur_outKijunSen = bulk_state_cur_outKijunSen;
-   sp->cur_outSenkouSpanA = bulk_state_cur_outSenkouSpanA;
-   sp->cur_outSenkouSpanB = bulk_state_cur_outSenkouSpanB;
-   sp->cur_outTenkanSen = bulk_state_cur_outTenkanSen;
+   memcpy( outTenkanSen, scratch + (size_t)4 * nbBars, (size_t)nbBars * sizeof(*outTenkanSen) );
+   stream->cur_outTenkanSen = outTenkanSen[nbBars - 1];
+   memcpy( outKijunSen, scratch + (size_t)5 * nbBars, (size_t)nbBars * sizeof(*outKijunSen) );
+   stream->cur_outKijunSen = outKijunSen[nbBars - 1];
+   memcpy( outSenkouSpanA, scratch + (size_t)3 * nbBars, (size_t)nbBars * sizeof(*outSenkouSpanA) );
+   stream->cur_outSenkouSpanA = outSenkouSpanA[nbBars - 1];
+   memcpy( outSenkouSpanB, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outSenkouSpanB) );
+   stream->cur_outSenkouSpanB = outSenkouSpanB[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_ICHIMOKU_Value( const TA_ICHIMOKU_Stream *stream, double *outTenkanSen, double *outKijunSen, double *outSenkouSpanA, double *outSenkouSpanB )

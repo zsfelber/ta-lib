@@ -600,54 +600,44 @@ TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inH
 TA_RetCode TA_KDJ_UpdateManyInternal( struct TA_KDJ_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outK[], double outD[], double outJ[] )
 {
    struct TA_KDJ_Stream *sp = stream;
+   double *scratch, smallScratch[16 * 3];
+   TA_RetCode retCode = TA_SUCCESS;
    int i;
-   double bulk_state_cur_outD;
-   double bulk_state_cur_outJ;
-   double bulk_state_cur_outK;
    const double *bulk_input_inHigh = inHigh;
    const double *bulk_input_inLow = inLow;
    const double *bulk_input_inClose = inClose;
-   double *bulk_output_outK = outK;
-   double *bulk_output_outD = outD;
-   double *bulk_output_outJ = outJ;
+   (void)sp;
+   (void)bulk_input_inHigh;
+   (void)bulk_input_inLow;
+   (void)bulk_input_inClose;
    if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
    if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
-   bulk_state_cur_outD = sp->cur_outD;
-   bulk_state_cur_outJ = sp->cur_outJ;
-   bulk_state_cur_outK = sp->cur_outK;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 3 ) return TA_ALLOC_ERR;
+   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 3 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   memset( scratch, 0, (size_t)nbBars * sizeof(double) * 3 );
+   retCode = TA_STOCH_UpdateMany( stream->sub0, inHigh, inLow, inClose, nbBars, scratch + (size_t)0 * nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
    for( i = 0; i < nbBars; i++ )
    {
-      double inHigh = bulk_input_inHigh[i];
-      double inLow = bulk_input_inLow[i];
-      double inClose = bulk_input_inClose[i];
-      double *outK = &bulk_output_outK[i];
-      double *outD = &bulk_output_outD[i];
-      double *outJ = &bulk_output_outJ[i];
-      double cur_outK = 0.0;
-      double cur_outD = 0.0;
-      double cur_outJ = 0.0;
-
-      /* Pipeline the new bar through the sub-streams (batch tail order). */
-      {
-         TA_RetCode subRc = TA_STOCH_Update( sp->sub0, inHigh, inLow, inClose, &cur_outK, &cur_outD );
-         if( subRc != TA_SUCCESS ) return subRc;
-      }
-      /* Combine map (batch tail, per bar). */
+      double cur_outK = scratch[(size_t)0 * nbBars + i];
+      double cur_outD = scratch[(size_t)1 * nbBars + i];
+      double cur_outJ = scratch[(size_t)2 * nbBars + i];
       cur_outJ = 3.0 * cur_outK - 2.0 * cur_outD;
-      *outK = cur_outK;
-      *outD = cur_outD;
-      *outJ = cur_outJ;
-      bulk_state_cur_outK = *outK;
-      bulk_state_cur_outD = *outD;
-      bulk_state_cur_outJ = *outJ;
-      goto bulk_step_done;
-   bulk_step_done: ;
+      scratch[(size_t)0 * nbBars + i] = cur_outK;
+      scratch[(size_t)1 * nbBars + i] = cur_outD;
+      scratch[(size_t)2 * nbBars + i] = cur_outJ;
    }
-   sp->cur_outD = bulk_state_cur_outD;
-   sp->cur_outJ = bulk_state_cur_outJ;
-   sp->cur_outK = bulk_state_cur_outK;
+   memcpy( outK, scratch + (size_t)0 * nbBars, (size_t)nbBars * sizeof(*outK) );
+   stream->cur_outK = outK[nbBars - 1];
+   memcpy( outD, scratch + (size_t)1 * nbBars, (size_t)nbBars * sizeof(*outD) );
+   stream->cur_outD = outD[nbBars - 1];
+   memcpy( outJ, scratch + (size_t)2 * nbBars, (size_t)nbBars * sizeof(*outJ) );
+   stream->cur_outJ = outJ[nbBars - 1];
    stream->outRangeCount += nbBars;
-   return TA_SUCCESS;
+done:
+   if( scratch != smallScratch ) TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_KDJ_Value( const TA_KDJ_Stream *stream, double *outK, double *outD, double *outJ )
