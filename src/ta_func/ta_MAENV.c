@@ -584,29 +584,36 @@ TA_LIB_API TA_RetCode TA_MAENV_UpdateMany( TA_MAENV_Stream *stream, const double
    {
       size_t bytes = (size_t)nbBars * sizeof(double);
       int safe = 1;
-      struct TA_MAENV_Stream *bulk = NULL;
+      size_t stateBytes = 0;
+      unsigned char *checkpoint = NULL;
+      int saved = 0;
+      double *bulkScratch = NULL;
       double *bulkBuf0 = NULL;
       if( ((uintptr_t)inReal <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outRealUpperBand) < bytes ) safe = 0;
       if( ((uintptr_t)inReal <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outRealMiddleBand) < bytes ) safe = 0;
       if( ((uintptr_t)inReal <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outRealLowerBand) < bytes ) safe = 0;
       for( i = 0; safe && i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) safe = 0;
-      if( safe && TA_MAENV_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;
-      if( safe && !(bulkBuf0 = TA_Malloc( bytes )) ) safe = 0;
-      if( safe && TA_MA_UpdateMany( bulk->sub0, inReal, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
+      if( safe ) { stateBytes = TA_MAENV_PackState( stream, NULL ); if( stateBytes == (size_t)-1 ) safe = 0; }
+      if( safe && !(checkpoint = TA_Malloc( stateBytes )) ) safe = 0;
+      if( safe ) { if( TA_MAENV_PackState( stream, checkpoint ) != stateBytes ) safe = 0; else saved = 1; }
+      if( safe && bytes > (size_t)-1 / 1 ) safe = 0;
+      if( safe && !(bulkScratch = TA_Malloc( bytes * 1 )) ) safe = 0;
+      if( safe ) bulkBuf0 = bulkScratch + (size_t)0 * nbBars;
+      if( safe && TA_MA_UpdateManyInternal( stream->sub0, inReal, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
       if( safe )
       {
          for( i = 0; i < nbBars; i++ )
          {
-            TA_MAENV_BulkCombineImpl( bulk, inReal[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i], bulkBuf0[i] );
-            bulk->cur_outRealUpperBand = outRealUpperBand[i];
-            bulk->cur_outRealMiddleBand = outRealMiddleBand[i];
-            bulk->cur_outRealLowerBand = outRealLowerBand[i];
+            TA_MAENV_BulkCombineImpl( stream, inReal[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i], bulkBuf0[i] );
+            stream->cur_outRealUpperBand = outRealUpperBand[i];
+            stream->cur_outRealMiddleBand = outRealMiddleBand[i];
+            stream->cur_outRealLowerBand = outRealLowerBand[i];
          }
-         bulk->outRangeCount += nbBars;
-         { struct TA_MAENV_Stream old = *stream; *stream = *bulk; *bulk = old; }
+         stream->outRangeCount += nbBars;
       }
-      TA_Free( bulkBuf0 );
-      TA_MAENV_Close( bulk );
+      else if( saved ) { const unsigned char *cursor = checkpoint; TA_MAENV_UnpackState( stream, &cursor ); }
+      TA_Free( bulkScratch );
+      TA_Free( checkpoint );
       if( safe ) return TA_SUCCESS;
    }
    for( i = 0; i < nbBars; i++ )
@@ -622,6 +629,31 @@ TA_LIB_API TA_RetCode TA_MAENV_UpdateMany( TA_MAENV_Stream *stream, const double
       stream->outRangeCount++;
    }
    return TA_SUCCESS;
+}
+
+TA_RetCode TA_MAENV_UpdateManyInternal( struct TA_MAENV_Stream *stream, const double inReal[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+{
+   double *scratch;
+   TA_RetCode retCode = TA_SUCCESS;
+   int i;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 1 ) return TA_ALLOC_ERR;
+   scratch = (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 1 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   retCode = TA_MA_UpdateManyInternal( stream->sub0, inReal, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      TA_MAENV_BulkCombineImpl( stream, inReal[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i], scratch[(size_t)0 * nbBars + i] );
+      stream->cur_outRealUpperBand = outRealUpperBand[i];
+      stream->cur_outRealMiddleBand = outRealMiddleBand[i];
+      stream->cur_outRealLowerBand = outRealLowerBand[i];
+   }
+   stream->outRangeCount += nbBars;
+done:
+   TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_MAENV_Value( const TA_MAENV_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
@@ -666,5 +698,27 @@ TA_LIB_API TA_RetCode TA_MAENV_Clone( const TA_MAENV_Stream *stream, TA_MAENV_St
      if( subRc != TA_SUCCESS ) { TA_MAENV_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MAENV_PackState( const struct TA_MAENV_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_MAENV_UnpackState( struct TA_MAENV_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
+   *src = cursor;
 }
 

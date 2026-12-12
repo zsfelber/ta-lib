@@ -573,6 +573,11 @@ TA_LIB_API TA_RetCode TA_MAXINDEX_UpdateMany( TA_MAXINDEX_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MAXINDEX_UpdateManyInternal( struct TA_MAXINDEX_Stream *stream, const double inReal[], int nbBars, int outInteger[] )
+{
+   return TA_MAXINDEX_UpdateMany( stream, inReal, nbBars, outInteger );
+}
+
 TA_LIB_API TA_RetCode TA_MAXINDEX_Value( const TA_MAXINDEX_Stream *stream, int *outInteger )
 {
    if( !stream || !outInteger ) return TA_BAD_PARAM;
@@ -615,5 +620,35 @@ TA_LIB_API TA_RetCode TA_MAXINDEX_Clone( const TA_MAXINDEX_Stream *stream, TA_MA
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MAXINDEX_PackState( const struct TA_MAXINDEX_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inReal )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_MAXINDEX_UnpackState( struct TA_MAXINDEX_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inReal )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

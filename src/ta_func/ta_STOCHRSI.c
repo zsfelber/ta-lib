@@ -672,6 +672,11 @@ TA_LIB_API TA_RetCode TA_STOCHRSI_UpdateMany( TA_STOCHRSI_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_STOCHRSI_UpdateManyInternal( struct TA_STOCHRSI_Stream *stream, const double inReal[], int nbBars, double outFastK[], double outFastD[] )
+{
+   return TA_STOCHRSI_UpdateMany( stream, inReal, nbBars, outFastK, outFastD );
+}
+
 TA_LIB_API TA_RetCode TA_STOCHRSI_Value( const TA_STOCHRSI_Stream *stream, double *outFastK, double *outFastD )
 {
    if( !stream || !outFastK || !outFastD ) return TA_BAD_PARAM;
@@ -717,5 +722,34 @@ TA_LIB_API TA_RetCode TA_STOCHRSI_Clone( const TA_STOCHRSI_Stream *stream, TA_ST
      if( subRc != TA_SUCCESS ) { TA_STOCHRSI_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_STOCHRSI_PackState( const struct TA_STOCHRSI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_RSI_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_STOCHF_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_STOCHRSI_UnpackState( struct TA_STOCHRSI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_RSI_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_STOCHF_UnpackState( sp->sub1, &cursor );
+   *src = cursor;
 }
 

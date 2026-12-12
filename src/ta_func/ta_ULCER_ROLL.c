@@ -767,6 +767,11 @@ TA_LIB_API TA_RetCode TA_ULCER_ROLL_UpdateMany( TA_ULCER_ROLL_Stream *stream, co
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_ULCER_ROLL_UpdateManyInternal( struct TA_ULCER_ROLL_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_ULCER_ROLL_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_ULCER_ROLL_Value( const TA_ULCER_ROLL_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -815,5 +820,50 @@ TA_LIB_API TA_RetCode TA_ULCER_ROLL_Clone( const TA_ULCER_ROLL_Stream *stream, T
      memcpy( sp->cb_sqDrawdown, stream->cb_sqDrawdown, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ULCER_ROLL_PackState( const struct TA_ULCER_ROLL_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->win_i_inReal )
+   {
+      size_t count = (size_t)(sp->winCap_i);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_i_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->cb_sqDrawdown )
+   {
+      size_t count = (size_t)(sp->cbSize_sqDrawdown);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_sqDrawdown, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_ULCER_ROLL_UnpackState( struct TA_ULCER_ROLL_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->win_i_inReal )
+   {
+      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
+      memcpy( sp->win_i_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_sqDrawdown )
+   {
+      size_t bytes = (size_t)(sp->cbSize_sqDrawdown) * sizeof(double);
+      memcpy( sp->cb_sqDrawdown, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

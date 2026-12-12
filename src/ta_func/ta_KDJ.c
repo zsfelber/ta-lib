@@ -591,6 +591,11 @@ TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_KDJ_UpdateManyInternal( struct TA_KDJ_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outK[], double outD[], double outJ[] )
+{
+   return TA_KDJ_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outK, outD, outJ );
+}
+
 TA_LIB_API TA_RetCode TA_KDJ_Value( const TA_KDJ_Stream *stream, double *outK, double *outD, double *outJ )
 {
    if( !stream || !outK || !outD || !outJ ) return TA_BAD_PARAM;
@@ -633,5 +638,27 @@ TA_LIB_API TA_RetCode TA_KDJ_Clone( const TA_KDJ_Stream *stream, TA_KDJ_Stream *
      if( subRc != TA_SUCCESS ) { TA_KDJ_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_KDJ_PackState( const struct TA_KDJ_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_STOCH_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_KDJ_UnpackState( struct TA_KDJ_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_STOCH_UnpackState( sp->sub0, &cursor );
+   *src = cursor;
 }
 

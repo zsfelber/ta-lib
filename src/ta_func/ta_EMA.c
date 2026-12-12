@@ -623,6 +623,12 @@ TA_LIB_API TA_RetCode TA_EMA_UpdateMany( TA_EMA_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_EMA_UpdateManyInternal( struct TA_EMA_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_EMA_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_EMA_Value( const TA_EMA_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -659,5 +665,21 @@ TA_LIB_API TA_RetCode TA_EMA_Clone( const TA_EMA_Stream *stream, TA_EMA_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_EMA_PackState( const struct TA_EMA_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_EMA_UnpackState( struct TA_EMA_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

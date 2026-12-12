@@ -1221,6 +1221,12 @@ TA_LIB_API TA_RetCode TA_FISHER_UpdateMany( TA_FISHER_Stream *stream, const doub
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_FISHER_UpdateManyInternal( struct TA_FISHER_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outFisher[], double outTrigger[] )
+{
+   return TA_FISHER_UpdateMany( stream, inHigh, inLow, nbBars, outFisher, outTrigger );
+}
+
 TA_LIB_API TA_RetCode TA_FISHER_Value( const TA_FISHER_Stream *stream, double *outFisher, double *outTrigger )
 {
    if( !stream || !outFisher || !outTrigger ) return TA_BAD_PARAM;
@@ -1270,5 +1276,50 @@ TA_LIB_API TA_RetCode TA_FISHER_Clone( const TA_FISHER_Stream *stream, TA_FISHER
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_FISHER_PackState( const struct TA_FISHER_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inHigh )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
+      used += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_FISHER_UnpackState( struct TA_FISHER_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inHigh )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inHigh, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inLow, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

@@ -718,6 +718,11 @@ TA_LIB_API TA_RetCode TA_CHOP_UpdateMany( TA_CHOP_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CHOP_UpdateManyInternal( struct TA_CHOP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_CHOP_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_CHOP_Value( const TA_CHOP_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -772,5 +777,65 @@ TA_LIB_API TA_RetCode TA_CHOP_Clone( const TA_CHOP_Stream *stream, TA_CHOP_Strea
      memcpy( sp->win_i_inClose, stream->win_i_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CHOP_PackState( const struct TA_CHOP_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->win_i_inHigh )
+   {
+      size_t count = (size_t)(sp->winCap_i);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_i_inHigh, bytes );
+      used += bytes;
+   }
+   if( sp->win_i_inLow )
+   {
+      size_t count = (size_t)(sp->winCap_i);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_i_inLow, bytes );
+      used += bytes;
+   }
+   if( sp->win_i_inClose )
+   {
+      size_t count = (size_t)(sp->winCap_i);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_i_inClose, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CHOP_UnpackState( struct TA_CHOP_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->win_i_inHigh )
+   {
+      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
+      memcpy( sp->win_i_inHigh, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->win_i_inLow )
+   {
+      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
+      memcpy( sp->win_i_inLow, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->win_i_inClose )
+   {
+      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
+      memcpy( sp->win_i_inClose, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

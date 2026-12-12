@@ -1446,6 +1446,11 @@ TA_LIB_API TA_RetCode TA_ADX_UpdateMany( TA_ADX_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_ADX_UpdateManyInternal( struct TA_ADX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_ADX_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_ADX_Value( const TA_ADX_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1482,5 +1487,21 @@ TA_LIB_API TA_RetCode TA_ADX_Clone( const TA_ADX_Stream *stream, TA_ADX_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ADX_PackState( const struct TA_ADX_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_ADX_UnpackState( struct TA_ADX_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

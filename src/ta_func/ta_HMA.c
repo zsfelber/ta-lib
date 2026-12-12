@@ -2317,6 +2317,11 @@ TA_LIB_API TA_RetCode TA_HMA_UpdateMany( TA_HMA_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_HMA_UpdateManyInternal( struct TA_HMA_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_HMA_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_HMA_Value( const TA_HMA_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -2383,5 +2388,95 @@ TA_LIB_API TA_RetCode TA_HMA_Clone( const TA_HMA_Stream *stream, TA_HMA_Stream *
      memcpy( sp->cb_dRing, stream->cb_dRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_HMA_PackState( const struct TA_HMA_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_trailingIdxFull_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdxFull > 0 ? sp->ringCap_trailingIdxFull : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdxFull_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->win_jFull_inReal )
+   {
+      size_t count = (size_t)(sp->winCap_jFull);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_jFull_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->ring_trailingIdxHalf_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdxHalf > 0 ? sp->ringCap_trailingIdxHalf : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdxHalf_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->win_jHalf_inReal )
+   {
+      size_t count = (size_t)(sp->winCap_jHalf);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_jHalf_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->cb_dRing )
+   {
+      size_t count = (size_t)(sp->cbSize_dRing);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_dRing, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_HMA_UnpackState( struct TA_HMA_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_trailingIdxFull_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdxFull > 0 ? sp->ringCap_trailingIdxFull : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdxFull_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->win_jFull_inReal )
+   {
+      size_t bytes = (size_t)(sp->winCap_jFull) * sizeof(double);
+      memcpy( sp->win_jFull_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_trailingIdxHalf_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdxHalf > 0 ? sp->ringCap_trailingIdxHalf : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdxHalf_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->win_jHalf_inReal )
+   {
+      size_t bytes = (size_t)(sp->winCap_jHalf) * sizeof(double);
+      memcpy( sp->win_jHalf_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_dRing )
+   {
+      size_t bytes = (size_t)(sp->cbSize_dRing) * sizeof(double);
+      memcpy( sp->cb_dRing, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

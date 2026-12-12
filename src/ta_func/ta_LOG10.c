@@ -290,6 +290,11 @@ TA_LIB_API TA_RetCode TA_LOG10_UpdateMany( TA_LOG10_Stream *stream, const double
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_LOG10_UpdateManyInternal( struct TA_LOG10_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_LOG10_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_LOG10_Value( const TA_LOG10_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -326,5 +331,21 @@ TA_LIB_API TA_RetCode TA_LOG10_Clone( const TA_LOG10_Stream *stream, TA_LOG10_St
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_LOG10_PackState( const struct TA_LOG10_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_LOG10_UnpackState( struct TA_LOG10_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

@@ -794,6 +794,12 @@ TA_LIB_API TA_RetCode TA_EFI_UpdateMany( TA_EFI_Stream *stream, const double inC
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_EFI_UpdateManyInternal( struct TA_EFI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_EFI_UpdateMany( stream, inClose, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_EFI_Value( const TA_EFI_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -830,5 +836,21 @@ TA_LIB_API TA_RetCode TA_EFI_Clone( const TA_EFI_Stream *stream, TA_EFI_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_EFI_PackState( const struct TA_EFI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_EFI_UnpackState( struct TA_EFI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

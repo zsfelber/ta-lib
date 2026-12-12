@@ -1074,6 +1074,12 @@ TA_LIB_API TA_RetCode TA_KVO_UpdateMany( TA_KVO_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_KVO_UpdateManyInternal( struct TA_KVO_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outKVO[], double outKVOSignal[] )
+{
+   return TA_KVO_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outKVO, outKVOSignal );
+}
+
 TA_LIB_API TA_RetCode TA_KVO_Value( const TA_KVO_Stream *stream, double *outKVO, double *outKVOSignal )
 {
    if( !stream || !outKVO || !outKVOSignal ) return TA_BAD_PARAM;
@@ -1111,5 +1117,21 @@ TA_LIB_API TA_RetCode TA_KVO_Clone( const TA_KVO_Stream *stream, TA_KVO_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_KVO_PackState( const struct TA_KVO_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_KVO_UnpackState( struct TA_KVO_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

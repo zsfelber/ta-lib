@@ -968,6 +968,11 @@ TA_LIB_API TA_RetCode TA_MFI_UpdateMany( TA_MFI_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MFI_UpdateManyInternal( struct TA_MFI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_MFI_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_MFI_Value( const TA_MFI_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1016,5 +1021,50 @@ TA_LIB_API TA_RetCode TA_MFI_Clone( const TA_MFI_Stream *stream, TA_MFI_Stream *
      memcpy( sp->cb_mflow_negative, stream->cb_mflow_negative, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MFI_PackState( const struct TA_MFI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_mflow_positive )
+   {
+      size_t count = (size_t)(sp->cbSize_mflow);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_mflow_positive, bytes );
+      used += bytes;
+   }
+   if( sp->cb_mflow_negative )
+   {
+      size_t count = (size_t)(sp->cbSize_mflow);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_mflow_negative, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_MFI_UnpackState( struct TA_MFI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_mflow_positive )
+   {
+      size_t bytes = (size_t)(sp->cbSize_mflow) * sizeof(double);
+      memcpy( sp->cb_mflow_positive, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_mflow_negative )
+   {
+      size_t bytes = (size_t)(sp->cbSize_mflow) * sizeof(double);
+      memcpy( sp->cb_mflow_negative, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

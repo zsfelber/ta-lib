@@ -1808,6 +1808,12 @@ TA_LIB_API TA_RetCode TA_KST_UpdateMany( TA_KST_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_KST_UpdateManyInternal( struct TA_KST_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] )
+{
+   return TA_KST_UpdateMany( stream, inReal, nbBars, outKST, outKSTSignal );
+}
+
 TA_LIB_API TA_RetCode TA_KST_Value( const TA_KST_Stream *stream, double *outKST, double *outKSTSignal )
 {
    if( !stream || !outKST || !outKSTSignal ) return TA_BAD_PARAM;
@@ -1899,5 +1905,155 @@ TA_LIB_API TA_RetCode TA_KST_Clone( const TA_KST_Stream *stream, TA_KST_Stream *
      memcpy( sp->cb_sigRing, stream->cb_sigRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_KST_PackState( const struct TA_KST_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_den1_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_den1 > 0 ? sp->ringCap_den1 : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_den1_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->ring_den2_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_den2 > 0 ? sp->ringCap_den2 : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_den2_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->ring_den3_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_den3 > 0 ? sp->ringCap_den3 : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_den3_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->ring_den4_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_den4 > 0 ? sp->ringCap_den4 : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_den4_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->cb_ring1 )
+   {
+      size_t count = (size_t)(sp->cbSize_ring1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_ring1, bytes );
+      used += bytes;
+   }
+   if( sp->cb_ring2 )
+   {
+      size_t count = (size_t)(sp->cbSize_ring2);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_ring2, bytes );
+      used += bytes;
+   }
+   if( sp->cb_ring3 )
+   {
+      size_t count = (size_t)(sp->cbSize_ring3);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_ring3, bytes );
+      used += bytes;
+   }
+   if( sp->cb_ring4 )
+   {
+      size_t count = (size_t)(sp->cbSize_ring4);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_ring4, bytes );
+      used += bytes;
+   }
+   if( sp->cb_sigRing )
+   {
+      size_t count = (size_t)(sp->cbSize_sigRing);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_sigRing, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_KST_UnpackState( struct TA_KST_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_den1_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_den1 > 0 ? sp->ringCap_den1 : 1) * sizeof(double);
+      memcpy( sp->ring_den1_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_den2_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_den2 > 0 ? sp->ringCap_den2 : 1) * sizeof(double);
+      memcpy( sp->ring_den2_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_den3_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_den3 > 0 ? sp->ringCap_den3 : 1) * sizeof(double);
+      memcpy( sp->ring_den3_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_den4_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_den4 > 0 ? sp->ringCap_den4 : 1) * sizeof(double);
+      memcpy( sp->ring_den4_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_ring1 )
+   {
+      size_t bytes = (size_t)(sp->cbSize_ring1) * sizeof(double);
+      memcpy( sp->cb_ring1, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_ring2 )
+   {
+      size_t bytes = (size_t)(sp->cbSize_ring2) * sizeof(double);
+      memcpy( sp->cb_ring2, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_ring3 )
+   {
+      size_t bytes = (size_t)(sp->cbSize_ring3) * sizeof(double);
+      memcpy( sp->cb_ring3, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_ring4 )
+   {
+      size_t bytes = (size_t)(sp->cbSize_ring4) * sizeof(double);
+      memcpy( sp->cb_ring4, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_sigRing )
+   {
+      size_t bytes = (size_t)(sp->cbSize_sigRing) * sizeof(double);
+      memcpy( sp->cb_sigRing, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

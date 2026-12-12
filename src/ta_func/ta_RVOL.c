@@ -565,6 +565,11 @@ TA_LIB_API TA_RetCode TA_RVOL_UpdateMany( TA_RVOL_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_RVOL_UpdateManyInternal( struct TA_RVOL_Stream *stream, const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_RVOL_UpdateMany( stream, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_RVOL_Value( const TA_RVOL_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -607,5 +612,35 @@ TA_LIB_API TA_RetCode TA_RVOL_Clone( const TA_RVOL_Stream *stream, TA_RVOL_Strea
      memcpy( sp->ring_trailingIdx_inVolume, stream->ring_trailingIdx_inVolume, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_RVOL_PackState( const struct TA_RVOL_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_trailingIdx_inVolume )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inVolume, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_RVOL_UnpackState( struct TA_RVOL_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_trailingIdx_inVolume )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdx_inVolume, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

@@ -815,6 +815,11 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_UpdateMany( TA_DONCHIAN_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_DONCHIAN_UpdateManyInternal( struct TA_DONCHIAN_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+{
+   return TA_DONCHIAN_UpdateMany( stream, inHigh, inLow, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
+}
+
 TA_LIB_API TA_RetCode TA_DONCHIAN_Value( const TA_DONCHIAN_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
 {
    if( !stream || !outRealUpperBand || !outRealMiddleBand || !outRealLowerBand ) return TA_BAD_PARAM;
@@ -865,5 +870,50 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_Clone( const TA_DONCHIAN_Stream *stream, TA_DO
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_DONCHIAN_PackState( const struct TA_DONCHIAN_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inHigh )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
+      used += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_DONCHIAN_UnpackState( struct TA_DONCHIAN_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inHigh )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inHigh, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inLow, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

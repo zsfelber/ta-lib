@@ -546,6 +546,11 @@ TA_LIB_API TA_RetCode TA_QSTICK_UpdateMany( TA_QSTICK_Stream *stream, const doub
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_QSTICK_UpdateManyInternal( struct TA_QSTICK_Stream *stream, const double inOpen[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_QSTICK_UpdateMany( stream, inOpen, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_QSTICK_Value( const TA_QSTICK_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -588,5 +593,35 @@ TA_LIB_API TA_RetCode TA_QSTICK_Clone( const TA_QSTICK_Stream *stream, TA_QSTICK
      memcpy( sp->ring_trailingIdx_derived, stream->ring_trailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_QSTICK_PackState( const struct TA_QSTICK_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_trailingIdx_derived )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_derived, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_QSTICK_UnpackState( struct TA_QSTICK_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_trailingIdx_derived )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdx_derived, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

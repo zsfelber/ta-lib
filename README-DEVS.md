@@ -85,7 +85,7 @@ For a same-build speed comparison of direct batch, abstract batch, full
 ```
 cmake -S . -B build -DBUILD_BENCHMARKS=ON
 cmake --build build --target ta_bench_api
-./build/bin/ta_bench_api --points=20000 --iters=500
+./build/bin/ta_bench_api --points=200000 --iters=500
 ```
 The benchmark checks output parity for all three chunk sizes before timing and
 reports per-bar medians and spread for each API path. It exits nonzero if any

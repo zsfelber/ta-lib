@@ -617,30 +617,36 @@ TA_LIB_API TA_RetCode TA_RVIR_UpdateMany( TA_RVIR_Stream *stream, const double i
    {
       size_t bytes = (size_t)nbBars * sizeof(double);
       int safe = 1;
-      struct TA_RVIR_Stream *bulk = NULL;
+      size_t stateBytes = 0;
+      unsigned char *checkpoint = NULL;
+      int saved = 0;
+      double *bulkScratch = NULL;
       double *bulkBuf0 = NULL;
       double *bulkBuf1 = NULL;
       if( ((uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh : (uintptr_t)inHigh - (uintptr_t)outReal) < bytes ) safe = 0;
       if( ((uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow : (uintptr_t)inLow - (uintptr_t)outReal) < bytes ) safe = 0;
       for( i = 0; safe && i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) safe = 0;
-      if( safe && TA_RVIR_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;
-      if( safe && !(bulkBuf0 = TA_Malloc( bytes )) ) safe = 0;
-      if( safe && !(bulkBuf1 = TA_Malloc( bytes )) ) safe = 0;
-      if( safe && TA_RVI_UpdateMany( bulk->sub0, inHigh, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
-      if( safe && TA_RVI_UpdateMany( bulk->sub1, inLow, nbBars, bulkBuf1 ) != TA_SUCCESS ) safe = 0;
+      if( safe ) { stateBytes = TA_RVIR_PackState( stream, NULL ); if( stateBytes == (size_t)-1 ) safe = 0; }
+      if( safe && !(checkpoint = TA_Malloc( stateBytes )) ) safe = 0;
+      if( safe ) { if( TA_RVIR_PackState( stream, checkpoint ) != stateBytes ) safe = 0; else saved = 1; }
+      if( safe && bytes > (size_t)-1 / 2 ) safe = 0;
+      if( safe && !(bulkScratch = TA_Malloc( bytes * 2 )) ) safe = 0;
+      if( safe ) bulkBuf0 = bulkScratch + (size_t)0 * nbBars;
+      if( safe ) bulkBuf1 = bulkScratch + (size_t)1 * nbBars;
+      if( safe && TA_RVI_UpdateManyInternal( stream->sub0, inHigh, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
+      if( safe && TA_RVI_UpdateManyInternal( stream->sub1, inLow, nbBars, bulkBuf1 ) != TA_SUCCESS ) safe = 0;
       if( safe )
       {
          for( i = 0; i < nbBars; i++ )
          {
-            TA_RVIR_BulkCombineImpl( bulk, inHigh[i], inLow[i], &outReal[i], bulkBuf0[i], bulkBuf1[i] );
-            bulk->cur_outReal = outReal[i];
+            TA_RVIR_BulkCombineImpl( stream, inHigh[i], inLow[i], &outReal[i], bulkBuf0[i], bulkBuf1[i] );
+            stream->cur_outReal = outReal[i];
          }
-         bulk->outRangeCount += nbBars;
-         { struct TA_RVIR_Stream old = *stream; *stream = *bulk; *bulk = old; }
+         stream->outRangeCount += nbBars;
       }
-      TA_Free( bulkBuf0 );
-      TA_Free( bulkBuf1 );
-      TA_RVIR_Close( bulk );
+      else if( saved ) { const unsigned char *cursor = checkpoint; TA_RVIR_UnpackState( stream, &cursor ); }
+      TA_Free( bulkScratch );
+      TA_Free( checkpoint );
       if( safe ) return TA_SUCCESS;
    }
    for( i = 0; i < nbBars; i++ )
@@ -655,6 +661,31 @@ TA_LIB_API TA_RetCode TA_RVIR_UpdateMany( TA_RVIR_Stream *stream, const double i
       stream->outRangeCount++;
    }
    return TA_SUCCESS;
+}
+
+TA_RetCode TA_RVIR_UpdateManyInternal( struct TA_RVIR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
+{
+   double *scratch;
+   TA_RetCode retCode = TA_SUCCESS;
+   int i;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 2 ) return TA_ALLOC_ERR;
+   scratch = (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 2 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   retCode = TA_RVI_UpdateManyInternal( stream->sub0, inHigh, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_RVI_UpdateManyInternal( stream->sub1, inLow, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      TA_RVIR_BulkCombineImpl( stream, inHigh[i], inLow[i], &outReal[i], scratch[(size_t)0 * nbBars + i], scratch[(size_t)1 * nbBars + i] );
+      stream->cur_outReal = outReal[i];
+   }
+   stream->outRangeCount += nbBars;
+done:
+   TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_RVIR_Value( const TA_RVIR_Stream *stream, double *outReal )
@@ -701,5 +732,34 @@ TA_LIB_API TA_RetCode TA_RVIR_Clone( const TA_RVIR_Stream *stream, TA_RVIR_Strea
      if( subRc != TA_SUCCESS ) { TA_RVIR_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_RVIR_PackState( const struct TA_RVIR_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_RVI_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_RVI_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_RVIR_UnpackState( struct TA_RVIR_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_RVI_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_RVI_UnpackState( sp->sub1, &cursor );
+   *src = cursor;
 }
 

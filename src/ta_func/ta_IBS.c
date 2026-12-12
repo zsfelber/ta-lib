@@ -394,6 +394,11 @@ TA_LIB_API TA_RetCode TA_IBS_UpdateMany( TA_IBS_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_IBS_UpdateManyInternal( struct TA_IBS_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_IBS_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_IBS_Value( const TA_IBS_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -430,5 +435,21 @@ TA_LIB_API TA_RetCode TA_IBS_Clone( const TA_IBS_Stream *stream, TA_IBS_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_IBS_PackState( const struct TA_IBS_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_IBS_UnpackState( struct TA_IBS_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

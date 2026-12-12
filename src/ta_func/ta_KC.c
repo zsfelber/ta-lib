@@ -862,6 +862,11 @@ TA_LIB_API TA_RetCode TA_KC_UpdateMany( TA_KC_Stream *stream, const double inHig
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_KC_UpdateManyInternal( struct TA_KC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+{
+   return TA_KC_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
+}
+
 TA_LIB_API TA_RetCode TA_KC_Value( const TA_KC_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
 {
    if( !stream || !outRealUpperBand || !outRealMiddleBand || !outRealLowerBand ) return TA_BAD_PARAM;
@@ -912,5 +917,41 @@ TA_LIB_API TA_RetCode TA_KC_Clone( const TA_KC_Stream *stream, TA_KC_Stream **cl
      if( subRc != TA_SUCCESS ) { TA_KC_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_KC_PackState( const struct TA_KC_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_TYPPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_ATR_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub2 )
+   {
+      bytes = TA_EMA_PackState( sp->sub2, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_KC_UnpackState( struct TA_KC_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_TYPPRICE_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_ATR_UnpackState( sp->sub1, &cursor );
+   if( sp->sub2 ) TA_EMA_UnpackState( sp->sub2, &cursor );
+   *src = cursor;
 }
 

@@ -898,6 +898,11 @@ TA_LIB_API TA_RetCode TA_CMF_UpdateMany( TA_CMF_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CMF_UpdateManyInternal( struct TA_CMF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_CMF_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_CMF_Value( const TA_CMF_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -946,5 +951,50 @@ TA_LIB_API TA_RetCode TA_CMF_Clone( const TA_CMF_Stream *stream, TA_CMF_Stream *
      memcpy( sp->cb_mfv_volume, stream->cb_mfv_volume, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CMF_PackState( const struct TA_CMF_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_mfv_flow )
+   {
+      size_t count = (size_t)(sp->cbSize_mfv);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_mfv_flow, bytes );
+      used += bytes;
+   }
+   if( sp->cb_mfv_volume )
+   {
+      size_t count = (size_t)(sp->cbSize_mfv);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_mfv_volume, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CMF_UnpackState( struct TA_CMF_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_mfv_flow )
+   {
+      size_t bytes = (size_t)(sp->cbSize_mfv) * sizeof(double);
+      memcpy( sp->cb_mfv_flow, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_mfv_volume )
+   {
+      size_t bytes = (size_t)(sp->cbSize_mfv) * sizeof(double);
+      memcpy( sp->cb_mfv_volume, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

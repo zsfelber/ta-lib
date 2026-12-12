@@ -1540,6 +1540,11 @@ TA_LIB_API TA_RetCode TA_PLUS_DI_UpdateMany( TA_PLUS_DI_Stream *stream, const do
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_PLUS_DI_UpdateManyInternal( struct TA_PLUS_DI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_PLUS_DI_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_PLUS_DI_Value( const TA_PLUS_DI_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1576,5 +1581,21 @@ TA_LIB_API TA_RetCode TA_PLUS_DI_Clone( const TA_PLUS_DI_Stream *stream, TA_PLUS
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_PLUS_DI_PackState( const struct TA_PLUS_DI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_PLUS_DI_UnpackState( struct TA_PLUS_DI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

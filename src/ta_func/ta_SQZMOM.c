@@ -1599,6 +1599,11 @@ TA_LIB_API TA_RetCode TA_SQZMOM_UpdateMany( TA_SQZMOM_Stream *stream, const doub
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_SQZMOM_UpdateManyInternal( struct TA_SQZMOM_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMomentum[], int outSqueeze[] )
+{
+   return TA_SQZMOM_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outMomentum, outSqueeze );
+}
+
 TA_LIB_API TA_RetCode TA_SQZMOM_Value( const TA_SQZMOM_Stream *stream, double *outMomentum, int *outSqueeze )
 {
    if( !stream || !outMomentum || !outSqueeze ) return TA_BAD_PARAM;
@@ -1664,5 +1669,69 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Clone( const TA_SQZMOM_Stream *stream, TA_SQZMOM
      if( subRc != TA_SUCCESS ) { TA_SQZMOM_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_SQZMOM_PackState( const struct TA_SQZMOM_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_MIDPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_SMA_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub2 )
+   {
+      bytes = TA_TRANGE_PackState( sp->sub2, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub3 )
+   {
+      bytes = TA_SMA_PackState( sp->sub3, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub4 )
+   {
+      bytes = TA_SMA_PackState( sp->sub4, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub5 )
+   {
+      bytes = TA_STDDEV_PackState( sp->sub5, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub6 )
+   {
+      bytes = TA_LINEARREG_PackState( sp->sub6, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_SQZMOM_UnpackState( struct TA_SQZMOM_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_MIDPRICE_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_SMA_UnpackState( sp->sub1, &cursor );
+   if( sp->sub2 ) TA_TRANGE_UnpackState( sp->sub2, &cursor );
+   if( sp->sub3 ) TA_SMA_UnpackState( sp->sub3, &cursor );
+   if( sp->sub4 ) TA_SMA_UnpackState( sp->sub4, &cursor );
+   if( sp->sub5 ) TA_STDDEV_UnpackState( sp->sub5, &cursor );
+   if( sp->sub6 ) TA_LINEARREG_UnpackState( sp->sub6, &cursor );
+   *src = cursor;
 }
 

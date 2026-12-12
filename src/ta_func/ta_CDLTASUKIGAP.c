@@ -1166,6 +1166,11 @@ TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_UpdateMany( TA_CDLTASUKIGAP_Stream *stream
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CDLTASUKIGAP_UpdateManyInternal( struct TA_CDLTASUKIGAP_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
+{
+   return TA_CDLTASUKIGAP_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+}
+
 TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_Value( const TA_CDLTASUKIGAP_Stream *stream, int *outInteger )
 {
    if( !stream || !outInteger ) return TA_BAD_PARAM;
@@ -1208,5 +1213,35 @@ TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_Clone( const TA_CDLTASUKIGAP_Stream *strea
      memcpy( sp->ring_NearTrailingIdx_derived, stream->ring_NearTrailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CDLTASUKIGAP_PackState( const struct TA_CDLTASUKIGAP_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_NearTrailingIdx_derived )
+   {
+      size_t count = (size_t)(sp->ringCap_NearTrailingIdx > 0 ? sp->ringCap_NearTrailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_NearTrailingIdx_derived, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CDLTASUKIGAP_UnpackState( struct TA_CDLTASUKIGAP_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_NearTrailingIdx_derived )
+   {
+      size_t bytes = (size_t)(sp->ringCap_NearTrailingIdx > 0 ? sp->ringCap_NearTrailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_NearTrailingIdx_derived, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

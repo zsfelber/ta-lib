@@ -809,6 +809,11 @@ TA_LIB_API TA_RetCode TA_AROONOSC_UpdateMany( TA_AROONOSC_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_AROONOSC_UpdateManyInternal( struct TA_AROONOSC_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
+{
+   return TA_AROONOSC_UpdateMany( stream, inHigh, inLow, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_AROONOSC_Value( const TA_AROONOSC_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -857,5 +862,50 @@ TA_LIB_API TA_RetCode TA_AROONOSC_Clone( const TA_AROONOSC_Stream *stream, TA_AR
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_AROONOSC_PackState( const struct TA_AROONOSC_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inHigh )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
+      used += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_AROONOSC_UnpackState( struct TA_AROONOSC_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inHigh )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inHigh, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inLow, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

@@ -748,6 +748,12 @@ TA_LIB_API TA_RetCode TA_TRIX_UpdateMany( TA_TRIX_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_TRIX_UpdateManyInternal( struct TA_TRIX_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_TRIX_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_TRIX_Value( const TA_TRIX_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -784,5 +790,21 @@ TA_LIB_API TA_RetCode TA_TRIX_Clone( const TA_TRIX_Stream *stream, TA_TRIX_Strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_TRIX_PackState( const struct TA_TRIX_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_TRIX_UnpackState( struct TA_TRIX_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

@@ -502,6 +502,11 @@ TA_LIB_API TA_RetCode TA_MCGD_UpdateMany( TA_MCGD_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MCGD_UpdateManyInternal( struct TA_MCGD_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_MCGD_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_MCGD_Value( const TA_MCGD_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -538,5 +543,21 @@ TA_LIB_API TA_RetCode TA_MCGD_Clone( const TA_MCGD_Stream *stream, TA_MCGD_Strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MCGD_PackState( const struct TA_MCGD_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_MCGD_UnpackState( struct TA_MCGD_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

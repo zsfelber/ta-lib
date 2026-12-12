@@ -3317,6 +3317,11 @@ TA_LIB_API TA_RetCode TA_PERCENTILE_UpdateMany( TA_PERCENTILE_Stream *stream, co
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_PERCENTILE_UpdateManyInternal( struct TA_PERCENTILE_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_PERCENTILE_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_PERCENTILE_Value( const TA_PERCENTILE_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -3365,5 +3370,50 @@ TA_LIB_API TA_RetCode TA_PERCENTILE_Clone( const TA_PERCENTILE_Stream *stream, T
      memcpy( sp->cb_sorted, stream->cb_sorted, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_PERCENTILE_PackState( const struct TA_PERCENTILE_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_ring )
+   {
+      size_t count = (size_t)(sp->cbSize_ring);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_ring, bytes );
+      used += bytes;
+   }
+   if( sp->cb_sorted )
+   {
+      size_t count = (size_t)(sp->cbSize_sorted);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_sorted, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_PERCENTILE_UnpackState( struct TA_PERCENTILE_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_ring )
+   {
+      size_t bytes = (size_t)(sp->cbSize_ring) * sizeof(double);
+      memcpy( sp->cb_ring, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_sorted )
+   {
+      size_t bytes = (size_t)(sp->cbSize_sorted) * sizeof(double);
+      memcpy( sp->cb_sorted, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

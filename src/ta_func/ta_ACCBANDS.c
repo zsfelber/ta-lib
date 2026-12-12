@@ -814,6 +814,11 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_UpdateMany( TA_ACCBANDS_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_ACCBANDS_UpdateManyInternal( struct TA_ACCBANDS_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+{
+   return TA_ACCBANDS_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
+}
+
 TA_LIB_API TA_RetCode TA_ACCBANDS_Value( const TA_ACCBANDS_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
 {
    if( !stream || !outRealUpperBand || !outRealMiddleBand || !outRealLowerBand ) return TA_BAD_PARAM;
@@ -870,5 +875,65 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_Clone( const TA_ACCBANDS_Stream *stream, TA_AC
      memcpy( sp->ring_trailingIdx_inClose, stream->ring_trailingIdx_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ACCBANDS_PackState( const struct TA_ACCBANDS_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_trailingIdx_inHigh )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inHigh, bytes );
+      used += bytes;
+   }
+   if( sp->ring_trailingIdx_inLow )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inLow, bytes );
+      used += bytes;
+   }
+   if( sp->ring_trailingIdx_inClose )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inClose, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_ACCBANDS_UnpackState( struct TA_ACCBANDS_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_trailingIdx_inHigh )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdx_inHigh, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_trailingIdx_inLow )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdx_inLow, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_trailingIdx_inClose )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdx_inClose, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

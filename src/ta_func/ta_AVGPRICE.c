@@ -332,6 +332,11 @@ TA_LIB_API TA_RetCode TA_AVGPRICE_UpdateMany( TA_AVGPRICE_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_AVGPRICE_UpdateManyInternal( struct TA_AVGPRICE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_AVGPRICE_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_AVGPRICE_Value( const TA_AVGPRICE_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -368,5 +373,21 @@ TA_LIB_API TA_RetCode TA_AVGPRICE_Clone( const TA_AVGPRICE_Stream *stream, TA_AV
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_AVGPRICE_PackState( const struct TA_AVGPRICE_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_AVGPRICE_UnpackState( struct TA_AVGPRICE_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

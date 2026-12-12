@@ -920,6 +920,12 @@ TA_LIB_API TA_RetCode TA_MACDFIX_UpdateMany( TA_MACDFIX_Stream *stream, const do
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_MACDFIX_UpdateManyInternal( struct TA_MACDFIX_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] )
+{
+   return TA_MACDFIX_UpdateMany( stream, inReal, nbBars, outMACD, outMACDSignal, outMACDHist );
+}
+
 TA_LIB_API TA_RetCode TA_MACDFIX_Value( const TA_MACDFIX_Stream *stream, double *outMACD, double *outMACDSignal, double *outMACDHist )
 {
    if( !stream || !outMACD || !outMACDSignal || !outMACDHist ) return TA_BAD_PARAM;
@@ -958,5 +964,21 @@ TA_LIB_API TA_RetCode TA_MACDFIX_Clone( const TA_MACDFIX_Stream *stream, TA_MACD
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MACDFIX_PackState( const struct TA_MACDFIX_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_MACDFIX_UnpackState( struct TA_MACDFIX_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

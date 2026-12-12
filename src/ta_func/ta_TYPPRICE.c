@@ -324,6 +324,11 @@ TA_LIB_API TA_RetCode TA_TYPPRICE_UpdateMany( TA_TYPPRICE_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_TYPPRICE_UpdateManyInternal( struct TA_TYPPRICE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_TYPPRICE_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_TYPPRICE_Value( const TA_TYPPRICE_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -360,5 +365,21 @@ TA_LIB_API TA_RetCode TA_TYPPRICE_Clone( const TA_TYPPRICE_Stream *stream, TA_TY
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_TYPPRICE_PackState( const struct TA_TYPPRICE_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_TYPPRICE_UnpackState( struct TA_TYPPRICE_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

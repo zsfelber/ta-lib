@@ -481,6 +481,11 @@ TA_LIB_API TA_RetCode TA_PVI_UpdateMany( TA_PVI_Stream *stream, const double inC
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_PVI_UpdateManyInternal( struct TA_PVI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_PVI_UpdateMany( stream, inClose, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_PVI_Value( const TA_PVI_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -517,5 +522,21 @@ TA_LIB_API TA_RetCode TA_PVI_Clone( const TA_PVI_Stream *stream, TA_PVI_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_PVI_PackState( const struct TA_PVI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_PVI_UnpackState( struct TA_PVI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

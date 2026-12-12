@@ -2135,6 +2135,12 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE_UpdateMany( TA_HT_DCPHASE_Stream *stream, co
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_HT_DCPHASE_UpdateManyInternal( struct TA_HT_DCPHASE_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_HT_DCPHASE_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_HT_DCPHASE_Value( const TA_HT_DCPHASE_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -2183,5 +2189,50 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE_Clone( const TA_HT_DCPHASE_Stream *stream, T
      memcpy( sp->cb_smoothPrice, stream->cb_smoothPrice, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_HT_DCPHASE_PackState( const struct TA_HT_DCPHASE_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_trailingWMAIdx_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingWMAIdx > 0 ? sp->ringCap_trailingWMAIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingWMAIdx_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->cb_smoothPrice )
+   {
+      size_t count = (size_t)(sp->cbSize_smoothPrice);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_smoothPrice, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_HT_DCPHASE_UnpackState( struct TA_HT_DCPHASE_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_trailingWMAIdx_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingWMAIdx > 0 ? sp->ringCap_trailingWMAIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingWMAIdx_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_smoothPrice )
+   {
+      size_t bytes = (size_t)(sp->cbSize_smoothPrice) * sizeof(double);
+      memcpy( sp->cb_smoothPrice, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

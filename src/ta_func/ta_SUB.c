@@ -309,6 +309,11 @@ TA_LIB_API TA_RetCode TA_SUB_UpdateMany( TA_SUB_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_SUB_UpdateManyInternal( struct TA_SUB_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] )
+{
+   return TA_SUB_UpdateMany( stream, inReal0, inReal1, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_SUB_Value( const TA_SUB_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -345,5 +350,21 @@ TA_LIB_API TA_RetCode TA_SUB_Clone( const TA_SUB_Stream *stream, TA_SUB_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_SUB_PackState( const struct TA_SUB_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_SUB_UnpackState( struct TA_SUB_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

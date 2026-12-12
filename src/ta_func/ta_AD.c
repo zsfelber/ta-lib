@@ -443,6 +443,11 @@ TA_LIB_API TA_RetCode TA_AD_UpdateMany( TA_AD_Stream *stream, const double inHig
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_AD_UpdateManyInternal( struct TA_AD_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_AD_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_AD_Value( const TA_AD_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -479,5 +484,21 @@ TA_LIB_API TA_RetCode TA_AD_Clone( const TA_AD_Stream *stream, TA_AD_Stream **cl
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_AD_PackState( const struct TA_AD_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_AD_UnpackState( struct TA_AD_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

@@ -744,6 +744,12 @@ TA_LIB_API TA_RetCode TA_ADOSC_UpdateMany( TA_ADOSC_Stream *stream, const double
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_ADOSC_UpdateManyInternal( struct TA_ADOSC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_ADOSC_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_ADOSC_Value( const TA_ADOSC_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -780,5 +786,21 @@ TA_LIB_API TA_RetCode TA_ADOSC_Clone( const TA_ADOSC_Stream *stream, TA_ADOSC_St
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ADOSC_PackState( const struct TA_ADOSC_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_ADOSC_UnpackState( struct TA_ADOSC_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

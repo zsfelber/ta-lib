@@ -2217,6 +2217,12 @@ TA_LIB_API TA_RetCode TA_CKSP_UpdateMany( TA_CKSP_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_CKSP_UpdateManyInternal( struct TA_CKSP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outHighStop[], double outLowStop[] )
+{
+   return TA_CKSP_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outHighStop, outLowStop );
+}
+
 TA_LIB_API TA_RetCode TA_CKSP_Value( const TA_CKSP_Stream *stream, double *outHighStop, double *outLowStop )
 {
    if( !stream || !outHighStop || !outLowStop ) return TA_BAD_PARAM;
@@ -2278,5 +2284,80 @@ TA_LIB_API TA_RetCode TA_CKSP_Clone( const TA_CKSP_Stream *stream, TA_CKSP_Strea
      memcpy( sp->cb_lsBuf, stream->cb_lsBuf, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CKSP_PackState( const struct TA_CKSP_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_hhBuf )
+   {
+      size_t count = (size_t)(sp->cbSize_hhBuf);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_hhBuf, bytes );
+      used += bytes;
+   }
+   if( sp->cb_llBuf )
+   {
+      size_t count = (size_t)(sp->cbSize_llBuf);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_llBuf, bytes );
+      used += bytes;
+   }
+   if( sp->cb_hsBuf )
+   {
+      size_t count = (size_t)(sp->cbSize_hsBuf);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_hsBuf, bytes );
+      used += bytes;
+   }
+   if( sp->cb_lsBuf )
+   {
+      size_t count = (size_t)(sp->cbSize_lsBuf);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_lsBuf, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CKSP_UnpackState( struct TA_CKSP_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_hhBuf )
+   {
+      size_t bytes = (size_t)(sp->cbSize_hhBuf) * sizeof(double);
+      memcpy( sp->cb_hhBuf, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_llBuf )
+   {
+      size_t bytes = (size_t)(sp->cbSize_llBuf) * sizeof(double);
+      memcpy( sp->cb_llBuf, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_hsBuf )
+   {
+      size_t bytes = (size_t)(sp->cbSize_hsBuf) * sizeof(double);
+      memcpy( sp->cb_hsBuf, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_lsBuf )
+   {
+      size_t bytes = (size_t)(sp->cbSize_lsBuf) * sizeof(double);
+      memcpy( sp->cb_lsBuf, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

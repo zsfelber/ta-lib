@@ -761,6 +761,12 @@ TA_LIB_API TA_RetCode TA_ERI_UpdateMany( TA_ERI_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_ERI_UpdateManyInternal( struct TA_ERI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outBullPower[], double outBearPower[] )
+{
+   return TA_ERI_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outBullPower, outBearPower );
+}
+
 TA_LIB_API TA_RetCode TA_ERI_Value( const TA_ERI_Stream *stream, double *outBullPower, double *outBearPower )
 {
    if( !stream || !outBullPower || !outBearPower ) return TA_BAD_PARAM;
@@ -798,5 +804,21 @@ TA_LIB_API TA_RetCode TA_ERI_Clone( const TA_ERI_Stream *stream, TA_ERI_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ERI_PackState( const struct TA_ERI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_ERI_UnpackState( struct TA_ERI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

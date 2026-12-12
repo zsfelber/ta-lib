@@ -1044,6 +1044,11 @@ TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_UpdateMany( TA_CDLSTICKSANDWICH_Stream
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CDLSTICKSANDWICH_UpdateManyInternal( struct TA_CDLSTICKSANDWICH_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
+{
+   return TA_CDLSTICKSANDWICH_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+}
+
 TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_Value( const TA_CDLSTICKSANDWICH_Stream *stream, int *outInteger )
 {
    if( !stream || !outInteger ) return TA_BAD_PARAM;
@@ -1086,5 +1091,35 @@ TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_Clone( const TA_CDLSTICKSANDWICH_Strea
      memcpy( sp->ring_EqualTrailingIdx_derived, stream->ring_EqualTrailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CDLSTICKSANDWICH_PackState( const struct TA_CDLSTICKSANDWICH_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_EqualTrailingIdx_derived )
+   {
+      size_t count = (size_t)(sp->ringCap_EqualTrailingIdx > 0 ? sp->ringCap_EqualTrailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_EqualTrailingIdx_derived, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CDLSTICKSANDWICH_UnpackState( struct TA_CDLSTICKSANDWICH_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_EqualTrailingIdx_derived )
+   {
+      size_t bytes = (size_t)(sp->ringCap_EqualTrailingIdx > 0 ? sp->ringCap_EqualTrailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_EqualTrailingIdx_derived, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

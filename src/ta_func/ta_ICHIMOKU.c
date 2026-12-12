@@ -878,6 +878,11 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_ICHIMOKU_UpdateManyInternal( struct TA_ICHIMOKU_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] )
+{
+   return TA_ICHIMOKU_UpdateMany( stream, inHigh, inLow, nbBars, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB );
+}
+
 TA_LIB_API TA_RetCode TA_ICHIMOKU_Value( const TA_ICHIMOKU_Stream *stream, double *outTenkanSen, double *outKijunSen, double *outSenkouSpanA, double *outSenkouSpanB )
 {
    if( !stream || !outTenkanSen || !outKijunSen || !outSenkouSpanA || !outSenkouSpanB ) return TA_BAD_PARAM;
@@ -933,5 +938,48 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_Clone( const TA_ICHIMOKU_Stream *stream, TA_IC
      if( subRc != TA_SUCCESS ) { TA_ICHIMOKU_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ICHIMOKU_PackState( const struct TA_ICHIMOKU_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_MIDPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_MIDPRICE_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub2 )
+   {
+      bytes = TA_MIDPRICE_PackState( sp->sub2, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub3 )
+   {
+      bytes = TA_MEDPRICE_PackState( sp->sub3, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_ICHIMOKU_UnpackState( struct TA_ICHIMOKU_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_MIDPRICE_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_MIDPRICE_UnpackState( sp->sub1, &cursor );
+   if( sp->sub2 ) TA_MIDPRICE_UnpackState( sp->sub2, &cursor );
+   if( sp->sub3 ) TA_MEDPRICE_UnpackState( sp->sub3, &cursor );
+   *src = cursor;
 }
 

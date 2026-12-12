@@ -1101,6 +1101,11 @@ TA_LIB_API TA_RetCode TA_MAVP_UpdateMany( TA_MAVP_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MAVP_UpdateManyInternal( struct TA_MAVP_Stream *stream, const double inReal[], const double inPeriods[], int nbBars, double outReal[] )
+{
+   return TA_MAVP_UpdateMany( stream, inReal, inPeriods, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_MAVP_Value( const TA_MAVP_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1161,5 +1166,16 @@ TA_LIB_API TA_RetCode TA_MAVP_Clone( const TA_MAVP_Stream *stream, TA_MAVP_Strea
      memcpy( sp->tape, stream->tape, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MAVP_PackState( const struct TA_MAVP_Stream *sp, unsigned char *dst )
+{
+   (void)sp; (void)dst;
+   return (size_t)-1;
+}
+
+void TA_MAVP_UnpackState( struct TA_MAVP_Stream *sp, const unsigned char **src )
+{
+   (void)sp; (void)src;
 }
 

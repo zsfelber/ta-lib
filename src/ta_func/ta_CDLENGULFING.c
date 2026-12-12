@@ -457,6 +457,11 @@ TA_LIB_API TA_RetCode TA_CDLENGULFING_UpdateMany( TA_CDLENGULFING_Stream *stream
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CDLENGULFING_UpdateManyInternal( struct TA_CDLENGULFING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
+{
+   return TA_CDLENGULFING_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+}
+
 TA_LIB_API TA_RetCode TA_CDLENGULFING_Value( const TA_CDLENGULFING_Stream *stream, int *outInteger )
 {
    if( !stream || !outInteger ) return TA_BAD_PARAM;
@@ -493,5 +498,21 @@ TA_LIB_API TA_RetCode TA_CDLENGULFING_Clone( const TA_CDLENGULFING_Stream *strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CDLENGULFING_PackState( const struct TA_CDLENGULFING_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_CDLENGULFING_UnpackState( struct TA_CDLENGULFING_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

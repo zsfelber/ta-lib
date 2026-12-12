@@ -1050,6 +1050,12 @@ TA_LIB_API TA_RetCode TA_SUPERTREND_UpdateMany( TA_SUPERTREND_Stream *stream, co
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_SUPERTREND_UpdateManyInternal( struct TA_SUPERTREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSupertrend[], int outTrend[] )
+{
+   return TA_SUPERTREND_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outSupertrend, outTrend );
+}
+
 TA_LIB_API TA_RetCode TA_SUPERTREND_Value( const TA_SUPERTREND_Stream *stream, double *outSupertrend, int *outTrend )
 {
    if( !stream || !outSupertrend || !outTrend ) return TA_BAD_PARAM;
@@ -1087,5 +1093,21 @@ TA_LIB_API TA_RetCode TA_SUPERTREND_Clone( const TA_SUPERTREND_Stream *stream, T
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_SUPERTREND_PackState( const struct TA_SUPERTREND_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_SUPERTREND_UnpackState( struct TA_SUPERTREND_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

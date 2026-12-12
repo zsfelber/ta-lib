@@ -290,6 +290,11 @@ TA_LIB_API TA_RetCode TA_COSH_UpdateMany( TA_COSH_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_COSH_UpdateManyInternal( struct TA_COSH_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_COSH_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_COSH_Value( const TA_COSH_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -326,5 +331,21 @@ TA_LIB_API TA_RetCode TA_COSH_Clone( const TA_COSH_Stream *stream, TA_COSH_Strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_COSH_PackState( const struct TA_COSH_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_COSH_UnpackState( struct TA_COSH_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

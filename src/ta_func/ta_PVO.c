@@ -1394,29 +1394,35 @@ TA_LIB_API TA_RetCode TA_PVO_UpdateMany( TA_PVO_Stream *stream, const double inV
    {
       size_t bytes = (size_t)nbBars * sizeof(double);
       int safe = 1;
-      struct TA_PVO_Stream *bulk = NULL;
+      size_t stateBytes = 0;
+      unsigned char *checkpoint = NULL;
+      int saved = 0;
+      double *bulkScratch = NULL;
       double *bulkBuf0 = NULL;
       double *bulkBuf1 = NULL;
       if( ((uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume : (uintptr_t)inVolume - (uintptr_t)outReal) < bytes ) safe = 0;
       for( i = 0; safe && i < nbBars; i++ ) if( !( TA_IS_FINITE( inVolume[i] ) ) ) safe = 0;
-      if( safe && TA_PVO_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;
-      if( safe && !(bulkBuf0 = TA_Malloc( bytes )) ) safe = 0;
-      if( safe && !(bulkBuf1 = TA_Malloc( bytes )) ) safe = 0;
-      if( safe && TA_MA_UpdateMany( bulk->sub0, inVolume, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
-      if( safe && TA_MA_UpdateMany( bulk->sub1, inVolume, nbBars, bulkBuf1 ) != TA_SUCCESS ) safe = 0;
+      if( safe ) { stateBytes = TA_PVO_PackState( stream, NULL ); if( stateBytes == (size_t)-1 ) safe = 0; }
+      if( safe && !(checkpoint = TA_Malloc( stateBytes )) ) safe = 0;
+      if( safe ) { if( TA_PVO_PackState( stream, checkpoint ) != stateBytes ) safe = 0; else saved = 1; }
+      if( safe && bytes > (size_t)-1 / 2 ) safe = 0;
+      if( safe && !(bulkScratch = TA_Malloc( bytes * 2 )) ) safe = 0;
+      if( safe ) bulkBuf0 = bulkScratch + (size_t)0 * nbBars;
+      if( safe ) bulkBuf1 = bulkScratch + (size_t)1 * nbBars;
+      if( safe && TA_MA_UpdateManyInternal( stream->sub0, inVolume, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
+      if( safe && TA_MA_UpdateManyInternal( stream->sub1, inVolume, nbBars, bulkBuf1 ) != TA_SUCCESS ) safe = 0;
       if( safe )
       {
          for( i = 0; i < nbBars; i++ )
          {
-            TA_PVO_BulkCombineImpl( bulk, inVolume[i], &outReal[i], bulkBuf0[i], bulkBuf1[i] );
-            bulk->cur_outReal = outReal[i];
+            TA_PVO_BulkCombineImpl( stream, inVolume[i], &outReal[i], bulkBuf0[i], bulkBuf1[i] );
+            stream->cur_outReal = outReal[i];
          }
-         bulk->outRangeCount += nbBars;
-         { struct TA_PVO_Stream old = *stream; *stream = *bulk; *bulk = old; }
+         stream->outRangeCount += nbBars;
       }
-      TA_Free( bulkBuf0 );
-      TA_Free( bulkBuf1 );
-      TA_PVO_Close( bulk );
+      else if( saved ) { const unsigned char *cursor = checkpoint; TA_PVO_UnpackState( stream, &cursor ); }
+      TA_Free( bulkScratch );
+      TA_Free( checkpoint );
       if( safe ) return TA_SUCCESS;
    }
    for( i = 0; i < nbBars; i++ )
@@ -1430,6 +1436,31 @@ TA_LIB_API TA_RetCode TA_PVO_UpdateMany( TA_PVO_Stream *stream, const double inV
       stream->outRangeCount++;
    }
    return TA_SUCCESS;
+}
+
+TA_RetCode TA_PVO_UpdateManyInternal( struct TA_PVO_Stream *stream, const double inVolume[], int nbBars, double outReal[] )
+{
+   double *scratch;
+   TA_RetCode retCode = TA_SUCCESS;
+   int i;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / 2 ) return TA_ALLOC_ERR;
+   scratch = (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * 2 );
+   if( !scratch ) return TA_ALLOC_ERR;
+   retCode = TA_MA_UpdateManyInternal( stream->sub0, inVolume, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   retCode = TA_MA_UpdateManyInternal( stream->sub1, inVolume, nbBars, scratch + (size_t)1 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      TA_PVO_BulkCombineImpl( stream, inVolume[i], &outReal[i], scratch[(size_t)0 * nbBars + i], scratch[(size_t)1 * nbBars + i] );
+      stream->cur_outReal = outReal[i];
+   }
+   stream->outRangeCount += nbBars;
+done:
+   TA_Free( scratch );
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_PVO_Value( const TA_PVO_Stream *stream, double *outReal )
@@ -1476,5 +1507,34 @@ TA_LIB_API TA_RetCode TA_PVO_Clone( const TA_PVO_Stream *stream, TA_PVO_Stream *
      if( subRc != TA_SUCCESS ) { TA_PVO_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_PVO_PackState( const struct TA_PVO_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_MA_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_PVO_UnpackState( struct TA_PVO_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_MA_UnpackState( sp->sub1, &cursor );
+   *src = cursor;
 }
 

@@ -750,6 +750,11 @@ TA_LIB_API TA_RetCode TA_MIN_UpdateMany( TA_MIN_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MIN_UpdateManyInternal( struct TA_MIN_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_MIN_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_MIN_Value( const TA_MIN_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -792,5 +797,35 @@ TA_LIB_API TA_RetCode TA_MIN_Clone( const TA_MIN_Stream *stream, TA_MIN_Stream *
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MIN_PackState( const struct TA_MIN_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inReal )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_MIN_UnpackState( struct TA_MIN_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inReal )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

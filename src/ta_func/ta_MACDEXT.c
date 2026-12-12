@@ -1023,6 +1023,11 @@ TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const do
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MACDEXT_UpdateManyInternal( struct TA_MACDEXT_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] )
+{
+   return TA_MACDEXT_UpdateMany( stream, inReal, nbBars, outMACD, outMACDSignal, outMACDHist );
+}
+
 TA_LIB_API TA_RetCode TA_MACDEXT_Value( const TA_MACDEXT_Stream *stream, double *outMACD, double *outMACDSignal, double *outMACDHist )
 {
    if( !stream || !outMACD || !outMACDSignal || !outMACDHist ) return TA_BAD_PARAM;
@@ -1073,5 +1078,41 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Clone( const TA_MACDEXT_Stream *stream, TA_MACD
      if( subRc != TA_SUCCESS ) { TA_MACDEXT_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MACDEXT_PackState( const struct TA_MACDEXT_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_MA_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub2 )
+   {
+      bytes = TA_MA_PackState( sp->sub2, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_MACDEXT_UnpackState( struct TA_MACDEXT_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_MA_UnpackState( sp->sub1, &cursor );
+   if( sp->sub2 ) TA_MA_UnpackState( sp->sub2, &cursor );
+   *src = cursor;
 }
 

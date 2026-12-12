@@ -1411,6 +1411,12 @@ TA_LIB_API TA_RetCode TA_WAVETREND_UpdateMany( TA_WAVETREND_Stream *stream, cons
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_WAVETREND_UpdateManyInternal( struct TA_WAVETREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outWT1[], double outWT2[] )
+{
+   return TA_WAVETREND_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outWT1, outWT2 );
+}
+
 TA_LIB_API TA_RetCode TA_WAVETREND_Value( const TA_WAVETREND_Stream *stream, double *outWT1, double *outWT2 )
 {
    if( !stream || !outWT1 || !outWT2 ) return TA_BAD_PARAM;
@@ -1454,5 +1460,35 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Clone( const TA_WAVETREND_Stream *stream, TA_
      memcpy( sp->cb_wtBuffer, stream->cb_wtBuffer, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_WAVETREND_PackState( const struct TA_WAVETREND_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_wtBuffer )
+   {
+      size_t count = (size_t)(sp->cbSize_wtBuffer);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_wtBuffer, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_WAVETREND_UnpackState( struct TA_WAVETREND_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_wtBuffer )
+   {
+      size_t bytes = (size_t)(sp->cbSize_wtBuffer) * sizeof(double);
+      memcpy( sp->cb_wtBuffer, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

@@ -27,9 +27,9 @@ https://ta-lib.org/spec/errors/; the gates are `src/tools/ta_regtest/CLAUDE.md`.
    The method applies the same transition as `update` in order. If a bar is
    rejected, earlier bars in the chunk stay committed; `OutRange` identifies
    how far the handle advanced. The C implementation can batch independent
-   composed substreams using temporary storage and a cloned handle; overlapping
-   input/output buffers or an unsuccessful speculative batch use the ordered
-   per-bar path instead.
+   composed substreams using temporary storage and a packed state checkpoint;
+   overlapping input/output buffers or an unsuccessful speculative batch use
+   the ordered per-bar path instead.
 4. **`peek(handle, bar) → value`** — a provisional bar, evaluated without
    committing. Call it as often as the forming bar is revised.
 5. **`close(handle)`** — explicit in C, nothing in the managed backends.

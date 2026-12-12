@@ -1239,6 +1239,11 @@ TA_LIB_API TA_RetCode TA_STOCHF_UpdateMany( TA_STOCHF_Stream *stream, const doub
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_STOCHF_UpdateManyInternal( struct TA_STOCHF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outFastK[], double outFastD[] )
+{
+   return TA_STOCHF_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outFastK, outFastD );
+}
+
 TA_LIB_API TA_RetCode TA_STOCHF_Value( const TA_STOCHF_Stream *stream, double *outFastK, double *outFastD )
 {
    if( !stream || !outFastK || !outFastD ) return TA_BAD_PARAM;
@@ -1298,5 +1303,72 @@ TA_LIB_API TA_RetCode TA_STOCHF_Clone( const TA_STOCHF_Stream *stream, TA_STOCHF
      if( subRc != TA_SUCCESS ) { TA_STOCHF_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_STOCHF_PackState( const struct TA_STOCHF_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inHigh )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
+      used += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
+      used += bytes;
+   }
+   if( sp->x_inClose )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inClose, bytes );
+      used += bytes;
+   }
+   if( sp->sub0 )
+   {
+      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_STOCHF_UnpackState( struct TA_STOCHF_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inHigh )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inHigh, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inLow, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inClose )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inClose, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
+   *src = cursor;
 }
 

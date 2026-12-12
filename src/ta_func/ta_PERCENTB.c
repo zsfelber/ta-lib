@@ -1211,6 +1211,12 @@ TA_LIB_API TA_RetCode TA_PERCENTB_UpdateMany( TA_PERCENTB_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_PERCENTB_UpdateManyInternal( struct TA_PERCENTB_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_PERCENTB_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_PERCENTB_Value( const TA_PERCENTB_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1255,5 +1261,34 @@ TA_LIB_API TA_RetCode TA_PERCENTB_Clone( const TA_PERCENTB_Stream *stream, TA_PE
      if( subRc != TA_SUCCESS ) { TA_PERCENTB_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_PERCENTB_PackState( const struct TA_PERCENTB_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_VAR_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_PERCENTB_UnpackState( struct TA_PERCENTB_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_VAR_UnpackState( sp->sub1, &cursor );
+   *src = cursor;
 }
 

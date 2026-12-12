@@ -1636,6 +1636,12 @@ TA_LIB_API TA_RetCode TA_MACDV_UpdateMany( TA_MACDV_Stream *stream, const double
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_MACDV_UpdateManyInternal( struct TA_MACDV_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] )
+{
+   return TA_MACDV_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outMACDV, outMACDVSignal, outMACDVHist );
+}
+
 TA_LIB_API TA_RetCode TA_MACDV_Value( const TA_MACDV_Stream *stream, double *outMACDV, double *outMACDVSignal, double *outMACDVHist )
 {
    if( !stream || !outMACDV || !outMACDVSignal || !outMACDVHist ) return TA_BAD_PARAM;
@@ -1674,5 +1680,21 @@ TA_LIB_API TA_RetCode TA_MACDV_Clone( const TA_MACDV_Stream *stream, TA_MACDV_St
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MACDV_PackState( const struct TA_MACDV_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_MACDV_UnpackState( struct TA_MACDV_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

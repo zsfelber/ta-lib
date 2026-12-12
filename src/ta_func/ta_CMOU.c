@@ -837,6 +837,11 @@ TA_LIB_API TA_RetCode TA_CMOU_UpdateMany( TA_CMOU_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CMOU_UpdateManyInternal( struct TA_CMOU_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_CMOU_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_CMOU_Value( const TA_CMOU_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -879,5 +884,35 @@ TA_LIB_API TA_RetCode TA_CMOU_Clone( const TA_CMOU_Stream *stream, TA_CMOU_Strea
      memcpy( sp->ring_trailingIdx_inReal, stream->ring_trailingIdx_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CMOU_PackState( const struct TA_CMOU_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_trailingIdx_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inReal, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CMOU_UnpackState( struct TA_CMOU_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_trailingIdx_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdx_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

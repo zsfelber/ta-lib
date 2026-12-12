@@ -720,6 +720,11 @@ TA_LIB_API TA_RetCode TA_EMV_UpdateMany( TA_EMV_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_EMV_UpdateManyInternal( struct TA_EMV_Stream *stream, const double inHigh[], const double inLow[], const double inVolume[], int nbBars, double outReal[] )
+{
+   return TA_EMV_UpdateMany( stream, inHigh, inLow, inVolume, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_EMV_Value( const TA_EMV_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -762,5 +767,35 @@ TA_LIB_API TA_RetCode TA_EMV_Clone( const TA_EMV_Stream *stream, TA_EMV_Stream *
      memcpy( sp->cb_rawBuffer, stream->cb_rawBuffer, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_EMV_PackState( const struct TA_EMV_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_rawBuffer )
+   {
+      size_t count = (size_t)(sp->cbSize_rawBuffer);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_rawBuffer, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_EMV_UnpackState( struct TA_EMV_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_rawBuffer )
+   {
+      size_t bytes = (size_t)(sp->cbSize_rawBuffer) * sizeof(double);
+      memcpy( sp->cb_rawBuffer, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

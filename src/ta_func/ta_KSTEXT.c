@@ -1457,6 +1457,12 @@ TA_LIB_API TA_RetCode TA_KSTEXT_UpdateMany( TA_KSTEXT_Stream *stream, const doub
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_KSTEXT_UpdateManyInternal( struct TA_KSTEXT_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] )
+{
+   return TA_KSTEXT_UpdateMany( stream, inReal, nbBars, outKST, outKSTSignal );
+}
+
 TA_LIB_API TA_RetCode TA_KSTEXT_Value( const TA_KSTEXT_Stream *stream, double *outKST, double *outKSTSignal )
 {
    if( !stream || !outKST || !outKSTSignal ) return TA_BAD_PARAM;
@@ -1530,5 +1536,83 @@ TA_LIB_API TA_RetCode TA_KSTEXT_Clone( const TA_KSTEXT_Stream *stream, TA_KSTEXT
      if( subRc != TA_SUCCESS ) { TA_KSTEXT_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_KSTEXT_PackState( const struct TA_KSTEXT_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_ROC_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_MA_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub2 )
+   {
+      bytes = TA_ROC_PackState( sp->sub2, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub3 )
+   {
+      bytes = TA_MA_PackState( sp->sub3, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub4 )
+   {
+      bytes = TA_ROC_PackState( sp->sub4, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub5 )
+   {
+      bytes = TA_MA_PackState( sp->sub5, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub6 )
+   {
+      bytes = TA_ROC_PackState( sp->sub6, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub7 )
+   {
+      bytes = TA_MA_PackState( sp->sub7, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub8 )
+   {
+      bytes = TA_MA_PackState( sp->sub8, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_KSTEXT_UnpackState( struct TA_KSTEXT_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_ROC_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_MA_UnpackState( sp->sub1, &cursor );
+   if( sp->sub2 ) TA_ROC_UnpackState( sp->sub2, &cursor );
+   if( sp->sub3 ) TA_MA_UnpackState( sp->sub3, &cursor );
+   if( sp->sub4 ) TA_ROC_UnpackState( sp->sub4, &cursor );
+   if( sp->sub5 ) TA_MA_UnpackState( sp->sub5, &cursor );
+   if( sp->sub6 ) TA_ROC_UnpackState( sp->sub6, &cursor );
+   if( sp->sub7 ) TA_MA_UnpackState( sp->sub7, &cursor );
+   if( sp->sub8 ) TA_MA_UnpackState( sp->sub8, &cursor );
+   *src = cursor;
 }
 

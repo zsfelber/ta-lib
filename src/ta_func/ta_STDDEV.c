@@ -531,25 +531,32 @@ TA_LIB_API TA_RetCode TA_STDDEV_UpdateMany( TA_STDDEV_Stream *stream, const doub
    {
       size_t bytes = (size_t)nbBars * sizeof(double);
       int safe = 1;
-      struct TA_STDDEV_Stream *bulk = NULL;
+      size_t stateBytes = 0;
+      unsigned char *checkpoint = NULL;
+      int saved = 0;
+      double *bulkScratch = NULL;
       double *bulkBuf0 = NULL;
       if( ((uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal : (uintptr_t)inReal - (uintptr_t)outReal) < bytes ) safe = 0;
       for( i = 0; safe && i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) safe = 0;
-      if( safe && TA_STDDEV_Clone( stream, &bulk ) != TA_SUCCESS ) safe = 0;
-      if( safe && !(bulkBuf0 = TA_Malloc( bytes )) ) safe = 0;
-      if( safe && TA_VAR_UpdateMany( bulk->sub0, inReal, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
+      if( safe ) { stateBytes = TA_STDDEV_PackState( stream, NULL ); if( stateBytes == (size_t)-1 ) safe = 0; }
+      if( safe && !(checkpoint = TA_Malloc( stateBytes )) ) safe = 0;
+      if( safe ) { if( TA_STDDEV_PackState( stream, checkpoint ) != stateBytes ) safe = 0; else saved = 1; }
+      if( safe && bytes > (size_t)-1 / 1 ) safe = 0;
+      if( safe && !(bulkScratch = TA_Malloc( bytes * 1 )) ) safe = 0;
+      if( safe ) bulkBuf0 = bulkScratch + (size_t)0 * nbBars;
+      if( safe && TA_VAR_UpdateManyInternal( stream->sub0, inReal, nbBars, bulkBuf0 ) != TA_SUCCESS ) safe = 0;
       if( safe )
       {
          for( i = 0; i < nbBars; i++ )
          {
-            TA_STDDEV_BulkCombineImpl( bulk, inReal[i], &outReal[i], bulkBuf0[i] );
-            bulk->cur_outReal = outReal[i];
+            TA_STDDEV_BulkCombineImpl( stream, inReal[i], &outReal[i], bulkBuf0[i] );
+            stream->cur_outReal = outReal[i];
          }
-         bulk->outRangeCount += nbBars;
-         { struct TA_STDDEV_Stream old = *stream; *stream = *bulk; *bulk = old; }
+         stream->outRangeCount += nbBars;
       }
-      TA_Free( bulkBuf0 );
-      TA_STDDEV_Close( bulk );
+      else if( saved ) { const unsigned char *cursor = checkpoint; TA_STDDEV_UnpackState( stream, &cursor ); }
+      TA_Free( bulkScratch );
+      TA_Free( checkpoint );
       if( safe ) return TA_SUCCESS;
    }
    for( i = 0; i < nbBars; i++ )
@@ -563,6 +570,26 @@ TA_LIB_API TA_RetCode TA_STDDEV_UpdateMany( TA_STDDEV_Stream *stream, const doub
       stream->outRangeCount++;
    }
    return TA_SUCCESS;
+}
+
+TA_RetCode TA_STDDEV_UpdateManyInternal( struct TA_STDDEV_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   double *scratch;
+   TA_RetCode retCode = TA_SUCCESS;
+   int i;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   scratch = outReal;
+   retCode = TA_VAR_UpdateManyInternal( stream->sub0, inReal, nbBars, scratch + (size_t)0 * nbBars );
+   if( retCode != TA_SUCCESS ) goto done;
+   for( i = 0; i < nbBars; i++ )
+   {
+      TA_STDDEV_BulkCombineImpl( stream, inReal[i], &outReal[i], scratch[(size_t)0 * nbBars + i] );
+      stream->cur_outReal = outReal[i];
+   }
+   stream->outRangeCount += nbBars;
+done:
+   return retCode;
 }
 
 TA_LIB_API TA_RetCode TA_STDDEV_Value( const TA_STDDEV_Stream *stream, double *outReal )
@@ -605,5 +632,27 @@ TA_LIB_API TA_RetCode TA_STDDEV_Clone( const TA_STDDEV_Stream *stream, TA_STDDEV
      if( subRc != TA_SUCCESS ) { TA_STDDEV_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_STDDEV_PackState( const struct TA_STDDEV_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_VAR_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_STDDEV_UnpackState( struct TA_STDDEV_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_VAR_UnpackState( sp->sub0, &cursor );
+   *src = cursor;
 }
 

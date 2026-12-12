@@ -290,6 +290,11 @@ TA_LIB_API TA_RetCode TA_COS_UpdateMany( TA_COS_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_COS_UpdateManyInternal( struct TA_COS_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_COS_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_COS_Value( const TA_COS_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -326,5 +331,21 @@ TA_LIB_API TA_RetCode TA_COS_Clone( const TA_COS_Stream *stream, TA_COS_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_COS_PackState( const struct TA_COS_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_COS_UnpackState( struct TA_COS_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

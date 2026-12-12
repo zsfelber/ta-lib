@@ -609,6 +609,12 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER_UpdateMany( TA_SWAK_BUTTER_Stream *stream, 
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_SWAK_BUTTER_UpdateManyInternal( struct TA_SWAK_BUTTER_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_SWAK_BUTTER_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Value( const TA_SWAK_BUTTER_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -645,5 +651,21 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Clone( const TA_SWAK_BUTTER_Stream *stream,
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_SWAK_BUTTER_PackState( const struct TA_SWAK_BUTTER_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_SWAK_BUTTER_UnpackState( struct TA_SWAK_BUTTER_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

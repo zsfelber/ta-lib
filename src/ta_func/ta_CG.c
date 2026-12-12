@@ -2455,6 +2455,11 @@ TA_LIB_API TA_RetCode TA_CG_UpdateMany( TA_CG_Stream *stream, const double inRea
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CG_UpdateManyInternal( struct TA_CG_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_CG_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_CG_Value( const TA_CG_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -2503,5 +2508,50 @@ TA_LIB_API TA_RetCode TA_CG_Clone( const TA_CG_Stream *stream, TA_CG_Stream **cl
      memcpy( sp->win_j_inReal, stream->win_j_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CG_PackState( const struct TA_CG_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_trailingIdx_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->win_j_inReal )
+   {
+      size_t count = (size_t)(sp->winCap_j);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_j_inReal, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CG_UnpackState( struct TA_CG_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_trailingIdx_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_trailingIdx_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->win_j_inReal )
+   {
+      size_t bytes = (size_t)(sp->winCap_j) * sizeof(double);
+      memcpy( sp->win_j_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

@@ -31,12 +31,14 @@
 #include <math.h>
 #include <float.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "ta_test_priv.h"
 #include "ta_test_func.h"
 #include "ta_variant_frame.h"
 #include "ta_stream_frame.h"
+#include "ta_func_stream_private.h"
 
 #define DAS_NBARS 1024
 #define DAS_MAX_INPUT 12
@@ -274,6 +276,63 @@ mismatch:
    printf( "Fail: APO bulk parity\n" );
    TA_APO_Close( bulk );
    TA_APO_Close( single );
+   return TA_DIRECT_API_MISMATCH;
+}
+
+static ErrorNumber das_bbands_checkpoint( void )
+{
+   const TA_MAType modes[] = {
+      TA_MAType_SMA, TA_MAType_EMA, TA_MAType_WMA, TA_MAType_DEMA,
+      TA_MAType_TEMA, TA_MAType_TRIMA, TA_MAType_KAMA, TA_MAType_MAMA,
+      TA_MAType_T3, TA_MAType_HMA, TA_MAType_ZLEMA, TA_MAType_RMA,
+      TA_MAType_VIDYA, TA_MAType_ALMA, TA_MAType_SSF
+   };
+   TA_BBANDS_Stream *saved = NULL, *control = NULL;
+   double scratch[3][64], input[64], a[3], b[3];
+   unsigned char *checkpoint = NULL;
+   const unsigned char *cursor;
+   size_t mode, size;
+   int i, scenario, begA, begB, countA, countB;
+
+   for( mode = 0; mode < sizeof(modes) / sizeof(modes[0]); mode++ )
+   for( scenario = 0; scenario < 2; scenario++ )
+   {
+      if( TA_BBANDS_Open( &saved, g_das.close, 512, 5, 2.0, 1.5, modes[mode], &a[0], &a[1], &a[2] ) != TA_SUCCESS ||
+          TA_BBANDS_Open( &control, g_das.close, 512, 5, 2.0, 1.5, modes[mode], &b[0], &b[1], &b[2] ) != TA_SUCCESS )
+         goto mismatch;
+      size = TA_BBANDS_PackState( saved, NULL );
+      memcpy( input, &g_das.close[512], sizeof(input) );
+      if( scenario == 1 ) input[25] = NAN;
+      if( size == (size_t)-1 || !(checkpoint = malloc( size )) ||
+          TA_BBANDS_PackState( saved, checkpoint ) != size ||
+          TA_BBANDS_UpdateManyInternal( saved, input, 64, scratch[0], scratch[1], scratch[2] ) !=
+             (scenario == 0 ? TA_SUCCESS : TA_BAD_PARAM) )
+         goto mismatch;
+      cursor = checkpoint;
+      TA_BBANDS_UnpackState( saved, &cursor );
+      if( (size_t)(cursor - checkpoint) != size ||
+          TA_BBANDS_OutRange( saved, &begA, &countA ) != TA_SUCCESS ||
+          TA_BBANDS_OutRange( control, &begB, &countB ) != TA_SUCCESS ||
+          begA != begB || countA != countB )
+         goto mismatch;
+      for( i = 0; i < 64; i++ )
+         if( TA_BBANDS_Update( saved, g_das.close[512 + i], &a[0], &a[1], &a[2] ) != TA_SUCCESS ||
+             TA_BBANDS_Update( control, g_das.close[512 + i], &b[0], &b[1], &b[2] ) != TA_SUCCESS ||
+             memcmp( a, b, sizeof(a) ) != 0 )
+            goto mismatch;
+      free( checkpoint );
+      checkpoint = NULL;
+      TA_BBANDS_Close( saved );
+      TA_BBANDS_Close( control );
+      saved = control = NULL;
+   }
+   return TA_TEST_PASS;
+
+mismatch:
+   printf( "Fail: BBANDS checkpoint restoration (MA mode %d, scenario %d)\n", (int)modes[mode], scenario );
+   free( checkpoint );
+   TA_BBANDS_Close( saved );
+   TA_BBANDS_Close( control );
    return TA_DIRECT_API_MISMATCH;
 }
 
@@ -682,6 +741,9 @@ ErrorNumber test_func_direct_stream( TA_History *history )
    if( rc != TA_TEST_PASS )
       return rc;
    rc = das_apo_bulk_parity();
+   if( rc != TA_TEST_PASS )
+      return rc;
+   rc = das_bbands_checkpoint();
    if( rc != TA_TEST_PASS )
       return rc;
 

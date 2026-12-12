@@ -1826,6 +1826,12 @@ TA_LIB_API TA_RetCode TA_SMI_UpdateMany( TA_SMI_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_SMI_UpdateManyInternal( struct TA_SMI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSMI[], double outSMISignal[] )
+{
+   return TA_SMI_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outSMI, outSMISignal );
+}
+
 TA_LIB_API TA_RetCode TA_SMI_Value( const TA_SMI_Stream *stream, double *outSMI, double *outSMISignal )
 {
    if( !stream || !outSMI || !outSMISignal ) return TA_BAD_PARAM;
@@ -1881,5 +1887,65 @@ TA_LIB_API TA_RetCode TA_SMI_Clone( const TA_SMI_Stream *stream, TA_SMI_Stream *
      memcpy( sp->x_inClose, stream->x_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_SMI_PackState( const struct TA_SMI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inHigh )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
+      used += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
+      used += bytes;
+   }
+   if( sp->x_inClose )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inClose, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_SMI_UnpackState( struct TA_SMI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inHigh )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inHigh, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inLow )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inLow, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inClose )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inClose, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

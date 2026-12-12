@@ -604,6 +604,11 @@ TA_LIB_API TA_RetCode TA_VHF_UpdateMany( TA_VHF_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_VHF_UpdateManyInternal( struct TA_VHF_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_VHF_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_VHF_Value( const TA_VHF_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -646,5 +651,35 @@ TA_LIB_API TA_RetCode TA_VHF_Clone( const TA_VHF_Stream *stream, TA_VHF_Stream *
      memcpy( sp->win_i_inReal, stream->win_i_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_VHF_PackState( const struct TA_VHF_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->win_i_inReal )
+   {
+      size_t count = (size_t)(sp->winCap_i);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->win_i_inReal, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_VHF_UnpackState( struct TA_VHF_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->win_i_inReal )
+   {
+      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
+      memcpy( sp->win_i_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

@@ -861,6 +861,11 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_UpdateMany( TA_ALLIGATOR_Stream *stream, cons
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_ALLIGATOR_UpdateManyInternal( struct TA_ALLIGATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outJaw[], double outTeeth[], double outLips[] )
+{
+   return TA_ALLIGATOR_UpdateMany( stream, inHigh, inLow, nbBars, outJaw, outTeeth, outLips );
+}
+
 TA_LIB_API TA_RetCode TA_ALLIGATOR_Value( const TA_ALLIGATOR_Stream *stream, double *outJaw, double *outTeeth, double *outLips )
 {
    if( !stream || !outJaw || !outTeeth || !outLips ) return TA_BAD_PARAM;
@@ -915,5 +920,48 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_Clone( const TA_ALLIGATOR_Stream *stream, TA_
      if( subRc != TA_SUCCESS ) { TA_ALLIGATOR_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ALLIGATOR_PackState( const struct TA_ALLIGATOR_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_MEDPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_RMA_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub2 )
+   {
+      bytes = TA_RMA_PackState( sp->sub2, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub3 )
+   {
+      bytes = TA_RMA_PackState( sp->sub3, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_ALLIGATOR_UnpackState( struct TA_ALLIGATOR_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_MEDPRICE_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_RMA_UnpackState( sp->sub1, &cursor );
+   if( sp->sub2 ) TA_RMA_UnpackState( sp->sub2, &cursor );
+   if( sp->sub3 ) TA_RMA_UnpackState( sp->sub3, &cursor );
+   *src = cursor;
 }
 

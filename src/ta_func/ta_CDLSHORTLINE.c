@@ -747,6 +747,11 @@ TA_LIB_API TA_RetCode TA_CDLSHORTLINE_UpdateMany( TA_CDLSHORTLINE_Stream *stream
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CDLSHORTLINE_UpdateManyInternal( struct TA_CDLSHORTLINE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
+{
+   return TA_CDLSHORTLINE_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+}
+
 TA_LIB_API TA_RetCode TA_CDLSHORTLINE_Value( const TA_CDLSHORTLINE_Stream *stream, int *outInteger )
 {
    if( !stream || !outInteger ) return TA_BAD_PARAM;
@@ -795,5 +800,50 @@ TA_LIB_API TA_RetCode TA_CDLSHORTLINE_Clone( const TA_CDLSHORTLINE_Stream *strea
      memcpy( sp->ring_ShadowTrailingIdx_derived, stream->ring_ShadowTrailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CDLSHORTLINE_PackState( const struct TA_CDLSHORTLINE_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_BodyTrailingIdx_derived )
+   {
+      size_t count = (size_t)(sp->ringCap_BodyTrailingIdx > 0 ? sp->ringCap_BodyTrailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_BodyTrailingIdx_derived, bytes );
+      used += bytes;
+   }
+   if( sp->ring_ShadowTrailingIdx_derived )
+   {
+      size_t count = (size_t)(sp->ringCap_ShadowTrailingIdx > 0 ? sp->ringCap_ShadowTrailingIdx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_ShadowTrailingIdx_derived, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CDLSHORTLINE_UnpackState( struct TA_CDLSHORTLINE_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_BodyTrailingIdx_derived )
+   {
+      size_t bytes = (size_t)(sp->ringCap_BodyTrailingIdx > 0 ? sp->ringCap_BodyTrailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_BodyTrailingIdx_derived, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_ShadowTrailingIdx_derived )
+   {
+      size_t bytes = (size_t)(sp->ringCap_ShadowTrailingIdx > 0 ? sp->ringCap_ShadowTrailingIdx : 1) * sizeof(double);
+      memcpy( sp->ring_ShadowTrailingIdx_derived, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

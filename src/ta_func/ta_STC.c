@@ -2416,6 +2416,12 @@ TA_LIB_API TA_RetCode TA_STC_UpdateMany( TA_STC_Stream *stream, const double inR
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_STC_UpdateManyInternal( struct TA_STC_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_STC_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_STC_Value( const TA_STC_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -2488,5 +2494,110 @@ TA_LIB_API TA_RetCode TA_STC_Clone( const TA_STC_Stream *stream, TA_STC_Stream *
      memcpy( sp->cb_pfSufLo, stream->cb_pfSufLo, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_STC_PackState( const struct TA_STC_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_lineRing )
+   {
+      size_t count = (size_t)(sp->cbSize_lineRing);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_lineRing, bytes );
+      used += bytes;
+   }
+   if( sp->cb_lineSufHi )
+   {
+      size_t count = (size_t)(sp->cbSize_lineSufHi);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_lineSufHi, bytes );
+      used += bytes;
+   }
+   if( sp->cb_lineSufLo )
+   {
+      size_t count = (size_t)(sp->cbSize_lineSufLo);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_lineSufLo, bytes );
+      used += bytes;
+   }
+   if( sp->cb_pfRing )
+   {
+      size_t count = (size_t)(sp->cbSize_pfRing);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_pfRing, bytes );
+      used += bytes;
+   }
+   if( sp->cb_pfSufHi )
+   {
+      size_t count = (size_t)(sp->cbSize_pfSufHi);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_pfSufHi, bytes );
+      used += bytes;
+   }
+   if( sp->cb_pfSufLo )
+   {
+      size_t count = (size_t)(sp->cbSize_pfSufLo);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_pfSufLo, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_STC_UnpackState( struct TA_STC_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_lineRing )
+   {
+      size_t bytes = (size_t)(sp->cbSize_lineRing) * sizeof(double);
+      memcpy( sp->cb_lineRing, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_lineSufHi )
+   {
+      size_t bytes = (size_t)(sp->cbSize_lineSufHi) * sizeof(double);
+      memcpy( sp->cb_lineSufHi, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_lineSufLo )
+   {
+      size_t bytes = (size_t)(sp->cbSize_lineSufLo) * sizeof(double);
+      memcpy( sp->cb_lineSufLo, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_pfRing )
+   {
+      size_t bytes = (size_t)(sp->cbSize_pfRing) * sizeof(double);
+      memcpy( sp->cb_pfRing, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_pfSufHi )
+   {
+      size_t bytes = (size_t)(sp->cbSize_pfSufHi) * sizeof(double);
+      memcpy( sp->cb_pfSufHi, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_pfSufLo )
+   {
+      size_t bytes = (size_t)(sp->cbSize_pfSufLo) * sizeof(double);
+      memcpy( sp->cb_pfSufLo, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

@@ -1015,6 +1015,11 @@ TA_LIB_API TA_RetCode TA_MINUS_DM_UpdateMany( TA_MINUS_DM_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MINUS_DM_UpdateManyInternal( struct TA_MINUS_DM_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
+{
+   return TA_MINUS_DM_UpdateMany( stream, inHigh, inLow, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_MINUS_DM_Value( const TA_MINUS_DM_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1051,5 +1056,21 @@ TA_LIB_API TA_RetCode TA_MINUS_DM_Clone( const TA_MINUS_DM_Stream *stream, TA_MI
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MINUS_DM_PackState( const struct TA_MINUS_DM_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_MINUS_DM_UnpackState( struct TA_MINUS_DM_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

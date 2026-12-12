@@ -326,6 +326,11 @@ TA_LIB_API TA_RetCode TA_MEDPRICE_UpdateMany( TA_MEDPRICE_Stream *stream, const 
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_MEDPRICE_UpdateManyInternal( struct TA_MEDPRICE_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
+{
+   return TA_MEDPRICE_UpdateMany( stream, inHigh, inLow, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_MEDPRICE_Value( const TA_MEDPRICE_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -362,5 +367,21 @@ TA_LIB_API TA_RetCode TA_MEDPRICE_Clone( const TA_MEDPRICE_Stream *stream, TA_ME
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_MEDPRICE_PackState( const struct TA_MEDPRICE_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_MEDPRICE_UnpackState( struct TA_MEDPRICE_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

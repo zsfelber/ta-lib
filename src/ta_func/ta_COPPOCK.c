@@ -1106,6 +1106,11 @@ TA_LIB_API TA_RetCode TA_COPPOCK_UpdateMany( TA_COPPOCK_Stream *stream, const do
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_COPPOCK_UpdateManyInternal( struct TA_COPPOCK_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_COPPOCK_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_COPPOCK_Value( const TA_COPPOCK_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1160,5 +1165,65 @@ TA_LIB_API TA_RetCode TA_COPPOCK_Clone( const TA_COPPOCK_Stream *stream, TA_COPP
      memcpy( sp->cb_sRing, stream->cb_sRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_COPPOCK_PackState( const struct TA_COPPOCK_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->ring_roc1Idx_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_roc1Idx > 0 ? sp->ringCap_roc1Idx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_roc1Idx_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->ring_roc2Idx_inReal )
+   {
+      size_t count = (size_t)(sp->ringCap_roc2Idx > 0 ? sp->ringCap_roc2Idx : 1);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->ring_roc2Idx_inReal, bytes );
+      used += bytes;
+   }
+   if( sp->cb_sRing )
+   {
+      size_t count = (size_t)(sp->cbSize_sRing);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_sRing, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_COPPOCK_UnpackState( struct TA_COPPOCK_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->ring_roc1Idx_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_roc1Idx > 0 ? sp->ringCap_roc1Idx : 1) * sizeof(double);
+      memcpy( sp->ring_roc1Idx_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->ring_roc2Idx_inReal )
+   {
+      size_t bytes = (size_t)(sp->ringCap_roc2Idx > 0 ? sp->ringCap_roc2Idx : 1) * sizeof(double);
+      memcpy( sp->ring_roc2Idx_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->cb_sRing )
+   {
+      size_t bytes = (size_t)(sp->cbSize_sRing) * sizeof(double);
+      memcpy( sp->cb_sRing, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

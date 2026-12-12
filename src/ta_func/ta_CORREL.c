@@ -1509,6 +1509,11 @@ TA_LIB_API TA_RetCode TA_CORREL_UpdateMany( TA_CORREL_Stream *stream, const doub
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CORREL_UpdateManyInternal( struct TA_CORREL_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] )
+{
+   return TA_CORREL_UpdateMany( stream, inReal0, inReal1, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_CORREL_Value( const TA_CORREL_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1557,5 +1562,50 @@ TA_LIB_API TA_RetCode TA_CORREL_Clone( const TA_CORREL_Stream *stream, TA_CORREL
      memcpy( sp->x_inReal1, stream->x_inReal1, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CORREL_PackState( const struct TA_CORREL_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inReal0 )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inReal0, bytes );
+      used += bytes;
+   }
+   if( sp->x_inReal1 )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inReal1, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CORREL_UnpackState( struct TA_CORREL_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inReal0 )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inReal0, cursor, bytes );
+      cursor += bytes;
+   }
+   if( sp->x_inReal1 )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inReal1, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

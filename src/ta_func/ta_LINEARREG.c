@@ -1004,6 +1004,12 @@ TA_LIB_API TA_RetCode TA_LINEARREG_UpdateMany( TA_LINEARREG_Stream *stream, cons
    return TA_SUCCESS;
 }
 
+TA_FMA_MULTIVERSION
+TA_RetCode TA_LINEARREG_UpdateManyInternal( struct TA_LINEARREG_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_LINEARREG_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_LINEARREG_Value( const TA_LINEARREG_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1046,5 +1052,35 @@ TA_LIB_API TA_RetCode TA_LINEARREG_Clone( const TA_LINEARREG_Stream *stream, TA_
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_LINEARREG_PackState( const struct TA_LINEARREG_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->x_inReal )
+   {
+      size_t count = (size_t)(sp->xPhys);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_LINEARREG_UnpackState( struct TA_LINEARREG_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->x_inReal )
+   {
+      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
+      memcpy( sp->x_inReal, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

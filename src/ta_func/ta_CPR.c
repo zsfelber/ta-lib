@@ -473,6 +473,11 @@ TA_LIB_API TA_RetCode TA_CPR_UpdateMany( TA_CPR_Stream *stream, const double inH
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CPR_UpdateManyInternal( struct TA_CPR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+{
+   return TA_CPR_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
+}
+
 TA_LIB_API TA_RetCode TA_CPR_Value( const TA_CPR_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
 {
    if( !stream || !outRealUpperBand || !outRealMiddleBand || !outRealLowerBand ) return TA_BAD_PARAM;
@@ -511,5 +516,21 @@ TA_LIB_API TA_RetCode TA_CPR_Clone( const TA_CPR_Stream *stream, TA_CPR_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CPR_PackState( const struct TA_CPR_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_CPR_UnpackState( struct TA_CPR_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

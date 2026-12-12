@@ -1017,6 +1017,11 @@ TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_UpdateMany( TA_ROGERSSATCHELL_Stream *st
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_ROGERSSATCHELL_UpdateManyInternal( struct TA_ROGERSSATCHELL_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
+{
+   return TA_ROGERSSATCHELL_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Value( const TA_ROGERSSATCHELL_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1059,5 +1064,35 @@ TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Clone( const TA_ROGERSSATCHELL_Stream *s
      memcpy( sp->cb_termRing, stream->cb_termRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ROGERSSATCHELL_PackState( const struct TA_ROGERSSATCHELL_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->cb_termRing )
+   {
+      size_t count = (size_t)(sp->cbSize_termRing);
+      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
+      bytes = count * sizeof(double);
+      if( used > (size_t)-1 - bytes ) return (size_t)-1;
+      if( dst ) memcpy( dst + used, sp->cb_termRing, bytes );
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_ROGERSSATCHELL_UnpackState( struct TA_ROGERSSATCHELL_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->cb_termRing )
+   {
+      size_t bytes = (size_t)(sp->cbSize_termRing) * sizeof(double);
+      memcpy( sp->cb_termRing, cursor, bytes );
+      cursor += bytes;
+   }
+   *src = cursor;
 }
 

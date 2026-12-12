@@ -874,6 +874,11 @@ TA_LIB_API TA_RetCode TA_CRSI_UpdateMany( TA_CRSI_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_CRSI_UpdateManyInternal( struct TA_CRSI_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_CRSI_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_CRSI_Value( const TA_CRSI_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -926,5 +931,48 @@ TA_LIB_API TA_RetCode TA_CRSI_Clone( const TA_CRSI_Stream *stream, TA_CRSI_Strea
      if( subRc != TA_SUCCESS ) { TA_CRSI_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_CRSI_PackState( const struct TA_CRSI_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   if( sp->sub0 )
+   {
+      bytes = TA_RSI_PackState( sp->sub0, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub1 )
+   {
+      bytes = TA_RSI_PackState( sp->sub1, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub2 )
+   {
+      bytes = TA_ROCP_PackState( sp->sub2, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   if( sp->sub3 )
+   {
+      bytes = TA_PERCENTRANK_PackState( sp->sub3, dst ? dst + used : NULL );
+      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
+      used += bytes;
+   }
+   return used;
+}
+
+void TA_CRSI_UnpackState( struct TA_CRSI_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   if( sp->sub0 ) TA_RSI_UnpackState( sp->sub0, &cursor );
+   if( sp->sub1 ) TA_RSI_UnpackState( sp->sub1, &cursor );
+   if( sp->sub2 ) TA_ROCP_UnpackState( sp->sub2, &cursor );
+   if( sp->sub3 ) TA_PERCENTRANK_UnpackState( sp->sub3, &cursor );
+   *src = cursor;
 }
 

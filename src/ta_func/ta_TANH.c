@@ -290,6 +290,11 @@ TA_LIB_API TA_RetCode TA_TANH_UpdateMany( TA_TANH_Stream *stream, const double i
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_TANH_UpdateManyInternal( struct TA_TANH_Stream *stream, const double inReal[], int nbBars, double outReal[] )
+{
+   return TA_TANH_UpdateMany( stream, inReal, nbBars, outReal );
+}
+
 TA_LIB_API TA_RetCode TA_TANH_Value( const TA_TANH_Stream *stream, double *outReal )
 {
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -326,5 +331,21 @@ TA_LIB_API TA_RetCode TA_TANH_Clone( const TA_TANH_Stream *stream, TA_TANH_Strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_TANH_PackState( const struct TA_TANH_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_TANH_UnpackState( struct TA_TANH_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 

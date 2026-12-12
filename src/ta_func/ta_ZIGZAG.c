@@ -736,6 +736,11 @@ TA_LIB_API TA_RetCode TA_ZIGZAG_UpdateMany( TA_ZIGZAG_Stream *stream, const doub
    return TA_SUCCESS;
 }
 
+TA_RetCode TA_ZIGZAG_UpdateManyInternal( struct TA_ZIGZAG_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outZigZag[], int outTrend[], int outPivotIdx[] )
+{
+   return TA_ZIGZAG_UpdateMany( stream, inHigh, inLow, nbBars, outZigZag, outTrend, outPivotIdx );
+}
+
 TA_LIB_API TA_RetCode TA_ZIGZAG_Value( const TA_ZIGZAG_Stream *stream, double *outZigZag, int *outTrend, int *outPivotIdx )
 {
    if( !stream || !outZigZag || !outTrend || !outPivotIdx ) return TA_BAD_PARAM;
@@ -774,5 +779,21 @@ TA_LIB_API TA_RetCode TA_ZIGZAG_Clone( const TA_ZIGZAG_Stream *stream, TA_ZIGZAG
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
+}
+
+size_t TA_ZIGZAG_PackState( const struct TA_ZIGZAG_Stream *sp, unsigned char *dst )
+{
+   size_t used = sizeof(*sp), bytes;
+   (void)bytes;
+   if( dst ) memcpy( dst, sp, sizeof(*sp) );
+   return used;
+}
+
+void TA_ZIGZAG_UnpackState( struct TA_ZIGZAG_Stream *sp, const unsigned char **src )
+{
+   const unsigned char *cursor = *src;
+   memcpy( sp, cursor, sizeof(*sp) );
+   cursor += sizeof(*sp);
+   *src = cursor;
 }
 
