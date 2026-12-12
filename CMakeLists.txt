@@ -21,7 +21,7 @@ set(CMAKE_C_STANDARD 11)
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
 	set(_TA_TOP_LEVEL ON)
 	# For people working on TA-Lib only; the release tarball has no benchmark sources.
-	option(BUILD_BENCHMARKS "Build ta_bench/ta_bench_direct/ta_bench_icount (TA-Lib developers only)" OFF)
+	option(BUILD_BENCHMARKS "Build TA-Lib developer benchmarks" OFF)
 	message(STATUS "BUILD_BENCHMARKS: ${BUILD_BENCHMARKS}")
 else()
 	set(_TA_TOP_LEVEL OFF)
@@ -808,6 +808,7 @@ if(_TA_BUILD_TOOLS)
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_stream_finite.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_open_contract.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_runtime_stream.c"
+		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_direct_stream.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_composite1.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_composite2.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_marketfi.c"
@@ -1035,6 +1036,28 @@ if(_TA_BUILD_TOOLS)
 		target_compile_options(ta_bench_direct PRIVATE -O3)
 	endif()
 
+	#################
+	# ta_bench_api #
+	#################
+	add_executable(ta_bench_api
+		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_bench/ta_bench_api.c"
+	)
+	target_include_directories(ta_bench_api PRIVATE
+		"${CMAKE_CURRENT_SOURCE_DIR}/include"
+		"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_common"
+	)
+	if(WIN32)
+		target_link_libraries(ta_bench_api PRIVATE ${TA_LIB_TOOL_TARGET})
+	else()
+		target_link_libraries(ta_bench_api PRIVATE ${TA_LIB_TOOL_TARGET} m)
+	endif()
+	set_target_properties(ta_bench_api PROPERTIES
+		RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/bin"
+	)
+	if(NOT MSVC)
+		target_compile_options(ta_bench_api PRIVATE -O3)
+	endif()
+
 	####################
 	# ta_bench_icount #
 	####################
@@ -1085,9 +1108,12 @@ if(_TA_BUILD_TOOLS)
 		"$<TARGET_FILE:ta_bench_direct>"
 		"${CMAKE_CURRENT_SOURCE_DIR}/bin/$<TARGET_FILE_NAME:ta_bench_direct>"
 		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+		"$<TARGET_FILE:ta_bench_api>"
+		"${CMAKE_CURRENT_SOURCE_DIR}/bin/$<TARGET_FILE_NAME:ta_bench_api>"
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
 		"$<TARGET_FILE:ta_bench_icount>"
 		"${CMAKE_CURRENT_SOURCE_DIR}/bin/$<TARGET_FILE_NAME:ta_bench_icount>"
-		DEPENDS ta_bench ta_bench_direct ta_bench_icount
+		DEPENDS ta_bench ta_bench_direct ta_bench_api ta_bench_icount
 	)
 	endif() # BUILD_BENCHMARKS
 

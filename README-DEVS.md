@@ -68,6 +68,24 @@ For more control, run `ta_regtest` directly from `bin/`:
 ./ta_regtest --codegen --function=RSI,SMA                  # Filter to specific functions
 ```
 
+The direct API parity test checks every indicator's standard batch function
+against `TA_CallFunc`, full `OpenAndFill`, and minimal-prefix `OpenAndFill`
+followed by direct per-bar `Update` calls:
+```
+./ta_regtest --function=DIRECT
+```
+
+For a same-build speed comparison of direct batch, abstract batch, full
+`OpenAndFill`, and minimal-prefix-plus-`Update` for MA, SMA, BBANDS, and ATR:
+```
+cmake -S . -B build -DBUILD_BENCHMARKS=ON
+cmake --build build --target ta_bench_api
+./build/bin/ta_bench_api --points=20000 --iters=500
+```
+The benchmark checks output parity before timing and reports per-bar medians
+and spread for each API path. It exits nonzero if any path exceeds the default
+25% spread threshold; tune it with `--max-spread=PCT`.
+
 ## How to run ta_codegen
 
 `ta_codegen` is the single code generator: it generates the C library (in place under `src/`), the Rust/Java/C#/TypeScript/Go bindings, and the JSON-RPC test servers:

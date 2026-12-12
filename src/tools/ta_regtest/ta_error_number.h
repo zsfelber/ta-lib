@@ -661,6 +661,10 @@ typedef enum
   TA_RUNTIME_STREAM_CALL_FAILED = 1745,
   TA_RUNTIME_STREAM_MISMATCH    = 1746,
 
+  /* Direct batch, abstract batch, and per-indicator streaming parity. */
+  TA_DIRECT_API_CALL_FAILED     = 1747,
+  TA_DIRECT_API_MISMATCH        = 1748,
+
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,
   TA_TEST_FAIL_BUG1359452_2  = 2001,

@@ -1,5 +1,6 @@
 //! Generate `src/tools/ta_regtest/ta_stream_frame.h` — a generic in-process
-//! dispatcher over `TA_<N>_Open` / `TA_<N>_OpenAndFill` / `TA_<N>_Close`,
+//! dispatcher over `TA_<N>_Open` / `TA_<N>_OpenAndFill` / `TA_<N>_Update` /
+//! `TA_<N>_Close`,
 //! for every YAML-declared streaming function (issue #256's L2/L3).
 //!
 //! `ta_abstract`'s dynamic dispatch (`TA_CallFunc` via `TA_ParamHolder`) only
@@ -116,7 +117,7 @@ fn emit_call(o: &mut String, callee: &str, args: &[String]) {
     let _ = writeln!(o, "               );\n}}");
 }
 
-/// Emit the Open/OpenAndFill/Close thunks for one streaming function.
+/// Emit the Open/OpenAndFill/Update/Close thunks for one streaming function.
 ///
 /// The opaque `void*`/`void**` handle means the thunk signature needs no
 /// per-function struct type; only the body, which casts back to the real
@@ -182,6 +183,28 @@ fn emit_thunks(o: &mut String, func: &FuncDef) {
     args.extend(output_args(func));
     emit_call(o, &format!("TA_{name}_OpenAndFill"), &args);
 
+    // ---- Update: one scalar input per flattened input component, then one
+    // scalar output per declared output. ----
+    let _ = writeln!(
+        o,
+        "static TA_RetCode TA_{name}_SFrameUpdate( void *stream,\n\
+         \x20                 const double in[],\n\
+         \x20                 double *const outReal[], int *const outInteger[] )\n\
+         {{"
+    );
+    if !has_int_out {
+        let _ = writeln!(o, "   (void)outInteger;");
+    }
+    if !has_real_out {
+        let _ = writeln!(o, "   (void)outReal;");
+    }
+    let mut args = vec![format!("(TA_{name}_Stream *)stream")];
+    for (idx, (_, iname)) in inputs.iter().enumerate() {
+        args.push(format!("in[{idx}] /* {iname} */"));
+    }
+    args.extend(output_args(func));
+    emit_call(o, &format!("TA_{name}_Update"), &args);
+
     // ---- Close: the one thunk with nothing to unpack. ----
     let _ = writeln!(
         o,
@@ -225,7 +248,7 @@ pub fn render(funcs: &[FuncDef], lookup: &dyn CalleeLookup) -> String {
          * (regenerate: cd ta_codegen/generator && cargo run -- generate)\n\
          *\n\
          * A uniform in-process dispatcher over TA_<N>_Open / TA_<N>_OpenAndFill /\n\
-         * TA_<N>_Close for every YAML-declared streaming function. See the module\n\
+         * TA_<N>_Update / TA_<N>_Close for every YAML-declared streaming function. See the module\n\
          * doc comment in stream_frame.rs for why this exists in-process rather than\n\
          * routing through a generated server (issue #256's L2/L3).\n\
          *\n\
@@ -254,6 +277,9 @@ pub fn render(funcs: &[FuncDef], lookup: &dyn CalleeLookup) -> String {
          \x20                 const double optIn[],\n\
          \x20                 int *outBegIdx, int *outNBElement,\n\
          \x20                 double *const outReal[], int *const outInteger[] );\n\
+         typedef TA_RetCode (*TA_SFrameUpdate)( void *stream,\n\
+         \x20                 const double in[],\n\
+         \x20                 double *const outReal[], int *const outInteger[] );\n\
          typedef TA_RetCode (*TA_SFrameClose)( void *stream );\n\n",
     );
     o.push_str(
@@ -261,6 +287,7 @@ pub fn render(funcs: &[FuncDef], lookup: &dyn CalleeLookup) -> String {
          \x20  const char          *name;         /* without the TA_ prefix */\n\
          \x20  TA_SFrameOpen        open;\n\
          \x20  TA_SFrameFill        openAndFill;\n\
+         \x20  TA_SFrameUpdate      update;\n\
          \x20  TA_SFrameClose       close;\n\
          \x20  int                  nbInput;      /* flattened array parameters */\n\
          \x20  const TA_VInputKind *inputKind;     /* from ta_variant_frame.h */\n\
@@ -290,7 +317,7 @@ pub fn render(funcs: &[FuncDef], lookup: &dyn CalleeLookup) -> String {
         };
         let _ = writeln!(
             o,
-            "   {{ \"{n}\", TA_{n}_SFrameOpen, TA_{n}_SFrameFill, TA_{n}_SFrameClose,\n\
+            "   {{ \"{n}\", TA_{n}_SFrameOpen, TA_{n}_SFrameFill, TA_{n}_SFrameUpdate, TA_{n}_SFrameClose,\n\
              \x20    {nb_in}, TA_VIn_{n}, {nb_opt}, {opt_ptr}, {}, TA_VOutIsInt_{n}, {}, {{ {}, {}, {} }} }},",
             func.outputs.len(),
             u8::from(has_non_ge1_tap(func, lookup)),

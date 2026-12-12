@@ -36,7 +36,7 @@
 * (regenerate: cd ta_codegen/generator && cargo run -- generate)
 *
 * A uniform in-process dispatcher over TA_<N>_Open / TA_<N>_OpenAndFill /
-* TA_<N>_Close for every YAML-declared streaming function. See the module
+* TA_<N>_Update / TA_<N>_Close for every YAML-declared streaming function. See the module
 * doc comment in stream_frame.rs for why this exists in-process rather than
 * routing through a generated server (issue #256's L2/L3).
 *
@@ -68,12 +68,16 @@ typedef TA_RetCode (*TA_SFrameFill)( void **stream,
                   const double optIn[],
                   int *outBegIdx, int *outNBElement,
                   double *const outReal[], int *const outInteger[] );
+typedef TA_RetCode (*TA_SFrameUpdate)( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] );
 typedef TA_RetCode (*TA_SFrameClose)( void *stream );
 
 typedef struct {
    const char          *name;         /* without the TA_ prefix */
    TA_SFrameOpen        open;
    TA_SFrameFill        openAndFill;
+   TA_SFrameUpdate      update;
    TA_SFrameClose       close;
    int                  nbInput;      /* flattened array parameters */
    const TA_VInputKind *inputKind;     /* from ta_variant_frame.h */
@@ -122,6 +126,18 @@ static TA_RetCode TA_AC_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_AC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_AC_Update(
+               (TA_AC_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_AC_SFrameClose( void *stream )
 {
    return TA_AC_Close( (TA_AC_Stream *)stream );
@@ -166,6 +182,21 @@ static TA_RetCode TA_ACCBANDS_SFrameFill( void **stream,
                outReal[2] /* outRealLowerBand */
                );
 }
+static TA_RetCode TA_ACCBANDS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ACCBANDS_Update(
+               (TA_ACCBANDS_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
 static TA_RetCode TA_ACCBANDS_SFrameClose( void *stream )
 {
    return TA_ACCBANDS_Close( (TA_ACCBANDS_Stream *)stream );
@@ -199,6 +230,17 @@ static TA_RetCode TA_ACOS_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ACOS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ACOS_Update(
+               (TA_ACOS_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -244,6 +286,20 @@ static TA_RetCode TA_AD_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_AD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_AD_Update(
+               (TA_AD_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               in[3] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_AD_SFrameClose( void *stream )
 {
    return TA_AD_Close( (TA_AD_Stream *)stream );
@@ -279,6 +335,18 @@ static TA_RetCode TA_ADD_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ADD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ADD_Update(
+               (TA_ADD_Stream *)stream,
+               in[0] /* inReal0 */,
+               in[1] /* inReal1 */,
                outReal[0] /* outReal */
                );
 }
@@ -326,6 +394,20 @@ static TA_RetCode TA_ADOSC_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ADOSC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ADOSC_Update(
+               (TA_ADOSC_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               in[3] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ADOSC_SFrameClose( void *stream )
 {
    return TA_ADOSC_Close( (TA_ADOSC_Stream *)stream );
@@ -361,6 +443,18 @@ static TA_RetCode TA_ADR_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ADR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ADR_Update(
+               (TA_ADR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -404,6 +498,19 @@ static TA_RetCode TA_ADX_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ADX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ADX_Update(
+               (TA_ADX_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ADX_SFrameClose( void *stream )
 {
    return TA_ADX_Close( (TA_ADX_Stream *)stream );
@@ -441,6 +548,19 @@ static TA_RetCode TA_ADXR_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ADXR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ADXR_Update(
+               (TA_ADXR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outReal */
                );
 }
@@ -496,6 +616,20 @@ static TA_RetCode TA_ALLIGATOR_SFrameFill( void **stream,
                outReal[2] /* outLips */
                );
 }
+static TA_RetCode TA_ALLIGATOR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ALLIGATOR_Update(
+               (TA_ALLIGATOR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outJaw */,
+               outReal[1] /* outTeeth */,
+               outReal[2] /* outLips */
+               );
+}
 static TA_RetCode TA_ALLIGATOR_SFrameClose( void *stream )
 {
    return TA_ALLIGATOR_Close( (TA_ALLIGATOR_Stream *)stream );
@@ -533,6 +667,17 @@ static TA_RetCode TA_ALMA_SFrameFill( void **stream,
                optIn[2] /* optInOffset */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ALMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ALMA_Update(
+               (TA_ALMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -576,6 +721,18 @@ static TA_RetCode TA_AO_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_AO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_AO_Update(
+               (TA_AO_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_AO_SFrameClose( void *stream )
 {
    return TA_AO_Close( (TA_AO_Stream *)stream );
@@ -613,6 +770,17 @@ static TA_RetCode TA_APO_SFrameFill( void **stream,
                (TA_MAType)(int)optIn[2] /* optInMAType */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_APO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_APO_Update(
+               (TA_APO_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -656,6 +824,19 @@ static TA_RetCode TA_AROON_SFrameFill( void **stream,
                outReal[1] /* outAroonUp */
                );
 }
+static TA_RetCode TA_AROON_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_AROON_Update(
+               (TA_AROON_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outAroonDown */,
+               outReal[1] /* outAroonUp */
+               );
+}
 static TA_RetCode TA_AROON_SFrameClose( void *stream )
 {
    return TA_AROON_Close( (TA_AROON_Stream *)stream );
@@ -691,6 +872,18 @@ static TA_RetCode TA_AROONOSC_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_AROONOSC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_AROONOSC_Update(
+               (TA_AROONOSC_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -736,6 +929,20 @@ static TA_RetCode TA_ASI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ASI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ASI_Update(
+               (TA_ASI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ASI_SFrameClose( void *stream )
 {
    return TA_ASI_Close( (TA_ASI_Stream *)stream );
@@ -772,6 +979,17 @@ static TA_RetCode TA_ASIN_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ASIN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ASIN_Update(
+               (TA_ASIN_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ASIN_SFrameClose( void *stream )
 {
    return TA_ASIN_Close( (TA_ASIN_Stream *)stream );
@@ -805,6 +1023,17 @@ static TA_RetCode TA_ATAN_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ATAN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ATAN_Update(
+               (TA_ATAN_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -848,6 +1077,19 @@ static TA_RetCode TA_ATR_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ATR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ATR_Update(
+               (TA_ATR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ATR_SFrameClose( void *stream )
 {
    return TA_ATR_Close( (TA_ATR_Stream *)stream );
@@ -881,6 +1123,17 @@ static TA_RetCode TA_AVGDEV_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_AVGDEV_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_AVGDEV_Update(
+               (TA_AVGDEV_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -923,6 +1176,20 @@ static TA_RetCode TA_AVGPRICE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_AVGPRICE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_AVGPRICE_Update(
+               (TA_AVGPRICE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outReal[0] /* outReal */
                );
 }
@@ -972,6 +1239,19 @@ static TA_RetCode TA_BBANDS_SFrameFill( void **stream,
                outReal[2] /* outRealLowerBand */
                );
 }
+static TA_RetCode TA_BBANDS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_BBANDS_Update(
+               (TA_BBANDS_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
 static TA_RetCode TA_BBANDS_SFrameClose( void *stream )
 {
    return TA_BBANDS_Close( (TA_BBANDS_Stream *)stream );
@@ -1014,6 +1294,17 @@ static TA_RetCode TA_BBW_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_BBW_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_BBW_Update(
+               (TA_BBW_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_BBW_SFrameClose( void *stream )
 {
    return TA_BBW_Close( (TA_BBW_Stream *)stream );
@@ -1049,6 +1340,18 @@ static TA_RetCode TA_BETA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_BETA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_BETA_Update(
+               (TA_BETA_Stream *)stream,
+               in[0] /* inReal0 */,
+               in[1] /* inReal1 */,
                outReal[0] /* outReal */
                );
 }
@@ -1094,6 +1397,20 @@ static TA_RetCode TA_BOP_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_BOP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_BOP_Update(
+               (TA_BOP_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_BOP_SFrameClose( void *stream )
 {
    return TA_BOP_Close( (TA_BOP_Stream *)stream );
@@ -1131,6 +1448,19 @@ static TA_RetCode TA_CCI_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_CCI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CCI_Update(
+               (TA_CCI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outReal */
                );
 }
@@ -1176,6 +1506,20 @@ static TA_RetCode TA_CDL2CROWS_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDL2CROWS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDL2CROWS_Update(
+               (TA_CDL2CROWS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDL2CROWS_SFrameClose( void *stream )
 {
    return TA_CDL2CROWS_Close( (TA_CDL2CROWS_Stream *)stream );
@@ -1215,6 +1559,20 @@ static TA_RetCode TA_CDL3BLACKCROWS_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDL3BLACKCROWS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDL3BLACKCROWS_Update(
+               (TA_CDL3BLACKCROWS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1260,6 +1618,20 @@ static TA_RetCode TA_CDL3INSIDE_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDL3INSIDE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDL3INSIDE_Update(
+               (TA_CDL3INSIDE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDL3INSIDE_SFrameClose( void *stream )
 {
    return TA_CDL3INSIDE_Close( (TA_CDL3INSIDE_Stream *)stream );
@@ -1299,6 +1671,20 @@ static TA_RetCode TA_CDL3LINESTRIKE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDL3LINESTRIKE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDL3LINESTRIKE_Update(
+               (TA_CDL3LINESTRIKE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1344,6 +1730,20 @@ static TA_RetCode TA_CDL3OUTSIDE_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDL3OUTSIDE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDL3OUTSIDE_Update(
+               (TA_CDL3OUTSIDE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDL3OUTSIDE_SFrameClose( void *stream )
 {
    return TA_CDL3OUTSIDE_Close( (TA_CDL3OUTSIDE_Stream *)stream );
@@ -1383,6 +1783,20 @@ static TA_RetCode TA_CDL3STARSINSOUTH_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDL3STARSINSOUTH_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDL3STARSINSOUTH_Update(
+               (TA_CDL3STARSINSOUTH_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1428,6 +1842,20 @@ static TA_RetCode TA_CDL3WHITESOLDIERS_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDL3WHITESOLDIERS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDL3WHITESOLDIERS_Update(
+               (TA_CDL3WHITESOLDIERS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDL3WHITESOLDIERS_SFrameClose( void *stream )
 {
    return TA_CDL3WHITESOLDIERS_Close( (TA_CDL3WHITESOLDIERS_Stream *)stream );
@@ -1467,6 +1895,20 @@ static TA_RetCode TA_CDLABANDONEDBABY_SFrameFill( void **stream,
                optIn[0] /* optInPenetration */,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLABANDONEDBABY_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLABANDONEDBABY_Update(
+               (TA_CDLABANDONEDBABY_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1512,6 +1954,20 @@ static TA_RetCode TA_CDLADVANCEBLOCK_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLADVANCEBLOCK_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLADVANCEBLOCK_Update(
+               (TA_CDLADVANCEBLOCK_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLADVANCEBLOCK_SFrameClose( void *stream )
 {
    return TA_CDLADVANCEBLOCK_Close( (TA_CDLADVANCEBLOCK_Stream *)stream );
@@ -1551,6 +2007,20 @@ static TA_RetCode TA_CDLBELTHOLD_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLBELTHOLD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLBELTHOLD_Update(
+               (TA_CDLBELTHOLD_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1596,6 +2066,20 @@ static TA_RetCode TA_CDLBREAKAWAY_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLBREAKAWAY_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLBREAKAWAY_Update(
+               (TA_CDLBREAKAWAY_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLBREAKAWAY_SFrameClose( void *stream )
 {
    return TA_CDLBREAKAWAY_Close( (TA_CDLBREAKAWAY_Stream *)stream );
@@ -1635,6 +2119,20 @@ static TA_RetCode TA_CDLCLOSINGMARUBOZU_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLCLOSINGMARUBOZU_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLCLOSINGMARUBOZU_Update(
+               (TA_CDLCLOSINGMARUBOZU_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1680,6 +2178,20 @@ static TA_RetCode TA_CDLCONCEALBABYSWALL_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLCONCEALBABYSWALL_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLCONCEALBABYSWALL_Update(
+               (TA_CDLCONCEALBABYSWALL_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLCONCEALBABYSWALL_SFrameClose( void *stream )
 {
    return TA_CDLCONCEALBABYSWALL_Close( (TA_CDLCONCEALBABYSWALL_Stream *)stream );
@@ -1719,6 +2231,20 @@ static TA_RetCode TA_CDLCOUNTERATTACK_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLCOUNTERATTACK_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLCOUNTERATTACK_Update(
+               (TA_CDLCOUNTERATTACK_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1764,6 +2290,20 @@ static TA_RetCode TA_CDLDARKCLOUDCOVER_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLDARKCLOUDCOVER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLDARKCLOUDCOVER_Update(
+               (TA_CDLDARKCLOUDCOVER_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLDARKCLOUDCOVER_SFrameClose( void *stream )
 {
    return TA_CDLDARKCLOUDCOVER_Close( (TA_CDLDARKCLOUDCOVER_Stream *)stream );
@@ -1803,6 +2343,20 @@ static TA_RetCode TA_CDLDOJI_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLDOJI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLDOJI_Update(
+               (TA_CDLDOJI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1848,6 +2402,20 @@ static TA_RetCode TA_CDLDOJISTAR_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLDOJISTAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLDOJISTAR_Update(
+               (TA_CDLDOJISTAR_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLDOJISTAR_SFrameClose( void *stream )
 {
    return TA_CDLDOJISTAR_Close( (TA_CDLDOJISTAR_Stream *)stream );
@@ -1887,6 +2455,20 @@ static TA_RetCode TA_CDLDRAGONFLYDOJI_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLDRAGONFLYDOJI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLDRAGONFLYDOJI_Update(
+               (TA_CDLDRAGONFLYDOJI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -1932,6 +2514,20 @@ static TA_RetCode TA_CDLENGULFING_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLENGULFING_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLENGULFING_Update(
+               (TA_CDLENGULFING_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLENGULFING_SFrameClose( void *stream )
 {
    return TA_CDLENGULFING_Close( (TA_CDLENGULFING_Stream *)stream );
@@ -1971,6 +2567,20 @@ static TA_RetCode TA_CDLEVENINGDOJISTAR_SFrameFill( void **stream,
                optIn[0] /* optInPenetration */,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLEVENINGDOJISTAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLEVENINGDOJISTAR_Update(
+               (TA_CDLEVENINGDOJISTAR_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2016,6 +2626,20 @@ static TA_RetCode TA_CDLEVENINGSTAR_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLEVENINGSTAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLEVENINGSTAR_Update(
+               (TA_CDLEVENINGSTAR_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLEVENINGSTAR_SFrameClose( void *stream )
 {
    return TA_CDLEVENINGSTAR_Close( (TA_CDLEVENINGSTAR_Stream *)stream );
@@ -2055,6 +2679,20 @@ static TA_RetCode TA_CDLGAPSIDESIDEWHITE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLGAPSIDESIDEWHITE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLGAPSIDESIDEWHITE_Update(
+               (TA_CDLGAPSIDESIDEWHITE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2100,6 +2738,20 @@ static TA_RetCode TA_CDLGRAVESTONEDOJI_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLGRAVESTONEDOJI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLGRAVESTONEDOJI_Update(
+               (TA_CDLGRAVESTONEDOJI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLGRAVESTONEDOJI_SFrameClose( void *stream )
 {
    return TA_CDLGRAVESTONEDOJI_Close( (TA_CDLGRAVESTONEDOJI_Stream *)stream );
@@ -2139,6 +2791,20 @@ static TA_RetCode TA_CDLHAMMER_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLHAMMER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHAMMER_Update(
+               (TA_CDLHAMMER_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2184,6 +2850,20 @@ static TA_RetCode TA_CDLHANGINGMAN_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLHANGINGMAN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHANGINGMAN_Update(
+               (TA_CDLHANGINGMAN_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLHANGINGMAN_SFrameClose( void *stream )
 {
    return TA_CDLHANGINGMAN_Close( (TA_CDLHANGINGMAN_Stream *)stream );
@@ -2223,6 +2903,20 @@ static TA_RetCode TA_CDLHARAMI_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLHARAMI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHARAMI_Update(
+               (TA_CDLHARAMI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2268,6 +2962,20 @@ static TA_RetCode TA_CDLHARAMICROSS_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLHARAMICROSS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHARAMICROSS_Update(
+               (TA_CDLHARAMICROSS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLHARAMICROSS_SFrameClose( void *stream )
 {
    return TA_CDLHARAMICROSS_Close( (TA_CDLHARAMICROSS_Stream *)stream );
@@ -2307,6 +3015,20 @@ static TA_RetCode TA_CDLHIGHWAVE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLHIGHWAVE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHIGHWAVE_Update(
+               (TA_CDLHIGHWAVE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2352,6 +3074,20 @@ static TA_RetCode TA_CDLHIKKAKE_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLHIKKAKE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHIKKAKE_Update(
+               (TA_CDLHIKKAKE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLHIKKAKE_SFrameClose( void *stream )
 {
    return TA_CDLHIKKAKE_Close( (TA_CDLHIKKAKE_Stream *)stream );
@@ -2391,6 +3127,20 @@ static TA_RetCode TA_CDLHIKKAKEMOD_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLHIKKAKEMOD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHIKKAKEMOD_Update(
+               (TA_CDLHIKKAKEMOD_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2436,6 +3186,20 @@ static TA_RetCode TA_CDLHOMINGPIGEON_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLHOMINGPIGEON_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLHOMINGPIGEON_Update(
+               (TA_CDLHOMINGPIGEON_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLHOMINGPIGEON_SFrameClose( void *stream )
 {
    return TA_CDLHOMINGPIGEON_Close( (TA_CDLHOMINGPIGEON_Stream *)stream );
@@ -2475,6 +3239,20 @@ static TA_RetCode TA_CDLIDENTICAL3CROWS_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLIDENTICAL3CROWS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLIDENTICAL3CROWS_Update(
+               (TA_CDLIDENTICAL3CROWS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2520,6 +3298,20 @@ static TA_RetCode TA_CDLINNECK_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLINNECK_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLINNECK_Update(
+               (TA_CDLINNECK_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLINNECK_SFrameClose( void *stream )
 {
    return TA_CDLINNECK_Close( (TA_CDLINNECK_Stream *)stream );
@@ -2559,6 +3351,20 @@ static TA_RetCode TA_CDLINVERTEDHAMMER_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLINVERTEDHAMMER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLINVERTEDHAMMER_Update(
+               (TA_CDLINVERTEDHAMMER_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2604,6 +3410,20 @@ static TA_RetCode TA_CDLKICKING_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLKICKING_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLKICKING_Update(
+               (TA_CDLKICKING_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLKICKING_SFrameClose( void *stream )
 {
    return TA_CDLKICKING_Close( (TA_CDLKICKING_Stream *)stream );
@@ -2643,6 +3463,20 @@ static TA_RetCode TA_CDLKICKINGBYLENGTH_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLKICKINGBYLENGTH_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLKICKINGBYLENGTH_Update(
+               (TA_CDLKICKINGBYLENGTH_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2688,6 +3522,20 @@ static TA_RetCode TA_CDLLADDERBOTTOM_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLLADDERBOTTOM_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLLADDERBOTTOM_Update(
+               (TA_CDLLADDERBOTTOM_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLLADDERBOTTOM_SFrameClose( void *stream )
 {
    return TA_CDLLADDERBOTTOM_Close( (TA_CDLLADDERBOTTOM_Stream *)stream );
@@ -2727,6 +3575,20 @@ static TA_RetCode TA_CDLLONGLEGGEDDOJI_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLLONGLEGGEDDOJI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLLONGLEGGEDDOJI_Update(
+               (TA_CDLLONGLEGGEDDOJI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2772,6 +3634,20 @@ static TA_RetCode TA_CDLLONGLINE_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLLONGLINE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLLONGLINE_Update(
+               (TA_CDLLONGLINE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLLONGLINE_SFrameClose( void *stream )
 {
    return TA_CDLLONGLINE_Close( (TA_CDLLONGLINE_Stream *)stream );
@@ -2811,6 +3687,20 @@ static TA_RetCode TA_CDLMARUBOZU_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLMARUBOZU_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLMARUBOZU_Update(
+               (TA_CDLMARUBOZU_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2856,6 +3746,20 @@ static TA_RetCode TA_CDLMATCHINGLOW_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLMATCHINGLOW_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLMATCHINGLOW_Update(
+               (TA_CDLMATCHINGLOW_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLMATCHINGLOW_SFrameClose( void *stream )
 {
    return TA_CDLMATCHINGLOW_Close( (TA_CDLMATCHINGLOW_Stream *)stream );
@@ -2895,6 +3799,20 @@ static TA_RetCode TA_CDLMATHOLD_SFrameFill( void **stream,
                optIn[0] /* optInPenetration */,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLMATHOLD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLMATHOLD_Update(
+               (TA_CDLMATHOLD_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -2940,6 +3858,20 @@ static TA_RetCode TA_CDLMORNINGDOJISTAR_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLMORNINGDOJISTAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLMORNINGDOJISTAR_Update(
+               (TA_CDLMORNINGDOJISTAR_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLMORNINGDOJISTAR_SFrameClose( void *stream )
 {
    return TA_CDLMORNINGDOJISTAR_Close( (TA_CDLMORNINGDOJISTAR_Stream *)stream );
@@ -2979,6 +3911,20 @@ static TA_RetCode TA_CDLMORNINGSTAR_SFrameFill( void **stream,
                optIn[0] /* optInPenetration */,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLMORNINGSTAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLMORNINGSTAR_Update(
+               (TA_CDLMORNINGSTAR_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3024,6 +3970,20 @@ static TA_RetCode TA_CDLONNECK_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLONNECK_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLONNECK_Update(
+               (TA_CDLONNECK_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLONNECK_SFrameClose( void *stream )
 {
    return TA_CDLONNECK_Close( (TA_CDLONNECK_Stream *)stream );
@@ -3063,6 +4023,20 @@ static TA_RetCode TA_CDLPIERCING_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLPIERCING_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLPIERCING_Update(
+               (TA_CDLPIERCING_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3108,6 +4082,20 @@ static TA_RetCode TA_CDLRICKSHAWMAN_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLRICKSHAWMAN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLRICKSHAWMAN_Update(
+               (TA_CDLRICKSHAWMAN_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLRICKSHAWMAN_SFrameClose( void *stream )
 {
    return TA_CDLRICKSHAWMAN_Close( (TA_CDLRICKSHAWMAN_Stream *)stream );
@@ -3147,6 +4135,20 @@ static TA_RetCode TA_CDLRISEFALL3METHODS_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLRISEFALL3METHODS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLRISEFALL3METHODS_Update(
+               (TA_CDLRISEFALL3METHODS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3192,6 +4194,20 @@ static TA_RetCode TA_CDLSEPARATINGLINES_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLSEPARATINGLINES_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLSEPARATINGLINES_Update(
+               (TA_CDLSEPARATINGLINES_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLSEPARATINGLINES_SFrameClose( void *stream )
 {
    return TA_CDLSEPARATINGLINES_Close( (TA_CDLSEPARATINGLINES_Stream *)stream );
@@ -3231,6 +4247,20 @@ static TA_RetCode TA_CDLSHOOTINGSTAR_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLSHOOTINGSTAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLSHOOTINGSTAR_Update(
+               (TA_CDLSHOOTINGSTAR_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3276,6 +4306,20 @@ static TA_RetCode TA_CDLSHORTLINE_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLSHORTLINE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLSHORTLINE_Update(
+               (TA_CDLSHORTLINE_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLSHORTLINE_SFrameClose( void *stream )
 {
    return TA_CDLSHORTLINE_Close( (TA_CDLSHORTLINE_Stream *)stream );
@@ -3315,6 +4359,20 @@ static TA_RetCode TA_CDLSPINNINGTOP_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLSPINNINGTOP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLSPINNINGTOP_Update(
+               (TA_CDLSPINNINGTOP_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3360,6 +4418,20 @@ static TA_RetCode TA_CDLSTALLEDPATTERN_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLSTALLEDPATTERN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLSTALLEDPATTERN_Update(
+               (TA_CDLSTALLEDPATTERN_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLSTALLEDPATTERN_SFrameClose( void *stream )
 {
    return TA_CDLSTALLEDPATTERN_Close( (TA_CDLSTALLEDPATTERN_Stream *)stream );
@@ -3399,6 +4471,20 @@ static TA_RetCode TA_CDLSTICKSANDWICH_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLSTICKSANDWICH_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLSTICKSANDWICH_Update(
+               (TA_CDLSTICKSANDWICH_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3444,6 +4530,20 @@ static TA_RetCode TA_CDLTAKURI_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLTAKURI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLTAKURI_Update(
+               (TA_CDLTAKURI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLTAKURI_SFrameClose( void *stream )
 {
    return TA_CDLTAKURI_Close( (TA_CDLTAKURI_Stream *)stream );
@@ -3483,6 +4583,20 @@ static TA_RetCode TA_CDLTASUKIGAP_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLTASUKIGAP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLTASUKIGAP_Update(
+               (TA_CDLTASUKIGAP_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3528,6 +4642,20 @@ static TA_RetCode TA_CDLTHRUSTING_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLTHRUSTING_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLTHRUSTING_Update(
+               (TA_CDLTHRUSTING_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLTHRUSTING_SFrameClose( void *stream )
 {
    return TA_CDLTHRUSTING_Close( (TA_CDLTHRUSTING_Stream *)stream );
@@ -3567,6 +4695,20 @@ static TA_RetCode TA_CDLTRISTAR_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLTRISTAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLTRISTAR_Update(
+               (TA_CDLTRISTAR_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3612,6 +4754,20 @@ static TA_RetCode TA_CDLUNIQUE3RIVER_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLUNIQUE3RIVER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLUNIQUE3RIVER_Update(
+               (TA_CDLUNIQUE3RIVER_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLUNIQUE3RIVER_SFrameClose( void *stream )
 {
    return TA_CDLUNIQUE3RIVER_Close( (TA_CDLUNIQUE3RIVER_Stream *)stream );
@@ -3654,6 +4810,20 @@ static TA_RetCode TA_CDLUPSIDEGAP2CROWS_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_CDLUPSIDEGAP2CROWS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLUPSIDEGAP2CROWS_Update(
+               (TA_CDLUPSIDEGAP2CROWS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_CDLUPSIDEGAP2CROWS_SFrameClose( void *stream )
 {
    return TA_CDLUPSIDEGAP2CROWS_Close( (TA_CDLUPSIDEGAP2CROWS_Stream *)stream );
@@ -3693,6 +4863,20 @@ static TA_RetCode TA_CDLXSIDEGAP3METHODS_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_CDLXSIDEGAP3METHODS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_CDLXSIDEGAP3METHODS_Update(
+               (TA_CDLXSIDEGAP3METHODS_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
                outInteger[0] /* outInteger */
                );
 }
@@ -3740,6 +4924,20 @@ static TA_RetCode TA_CE_SFrameFill( void **stream,
                outReal[1] /* outRealShort */
                );
 }
+static TA_RetCode TA_CE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CE_Update(
+               (TA_CE_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outRealLong */,
+               outReal[1] /* outRealShort */
+               );
+}
 static TA_RetCode TA_CE_SFrameClose( void *stream )
 {
    return TA_CE_Close( (TA_CE_Stream *)stream );
@@ -3776,6 +4974,17 @@ static TA_RetCode TA_CEIL_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_CEIL_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CEIL_Update(
+               (TA_CEIL_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_CEIL_SFrameClose( void *stream )
 {
    return TA_CEIL_Close( (TA_CEIL_Stream *)stream );
@@ -3809,6 +5018,17 @@ static TA_RetCode TA_CG_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_CG_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CG_Update(
+               (TA_CG_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -3852,6 +5072,19 @@ static TA_RetCode TA_CHOP_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_CHOP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CHOP_Update(
+               (TA_CHOP_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_CHOP_SFrameClose( void *stream )
 {
    return TA_CHOP_Close( (TA_CHOP_Stream *)stream );
@@ -3889,6 +5122,19 @@ static TA_RetCode TA_CHOPTR_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_CHOPTR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CHOPTR_Update(
+               (TA_CHOPTR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outReal */
                );
 }
@@ -3938,6 +5184,20 @@ static TA_RetCode TA_CKSP_SFrameFill( void **stream,
                outReal[1] /* outLowStop */
                );
 }
+static TA_RetCode TA_CKSP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CKSP_Update(
+               (TA_CKSP_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outHighStop */,
+               outReal[1] /* outLowStop */
+               );
+}
 static TA_RetCode TA_CKSP_SFrameClose( void *stream )
 {
    return TA_CKSP_Close( (TA_CKSP_Stream *)stream );
@@ -3980,6 +5240,20 @@ static TA_RetCode TA_CMF_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_CMF_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CMF_Update(
+               (TA_CMF_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               in[3] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_CMF_SFrameClose( void *stream )
 {
    return TA_CMF_Close( (TA_CMF_Stream *)stream );
@@ -4016,6 +5290,17 @@ static TA_RetCode TA_CMO_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_CMO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CMO_Update(
+               (TA_CMO_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_CMO_SFrameClose( void *stream )
 {
    return TA_CMO_Close( (TA_CMO_Stream *)stream );
@@ -4049,6 +5334,17 @@ static TA_RetCode TA_CMOU_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_CMOU_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CMOU_Update(
+               (TA_CMOU_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4092,6 +5388,17 @@ static TA_RetCode TA_COPPOCK_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_COPPOCK_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_COPPOCK_Update(
+               (TA_COPPOCK_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_COPPOCK_SFrameClose( void *stream )
 {
    return TA_COPPOCK_Close( (TA_COPPOCK_Stream *)stream );
@@ -4127,6 +5434,18 @@ static TA_RetCode TA_CORREL_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_CORREL_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CORREL_Update(
+               (TA_CORREL_Stream *)stream,
+               in[0] /* inReal0 */,
+               in[1] /* inReal1 */,
                outReal[0] /* outReal */
                );
 }
@@ -4166,6 +5485,17 @@ static TA_RetCode TA_COS_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_COS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_COS_Update(
+               (TA_COS_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_COS_SFrameClose( void *stream )
 {
    return TA_COS_Close( (TA_COS_Stream *)stream );
@@ -4199,6 +5529,17 @@ static TA_RetCode TA_COSH_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_COSH_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_COSH_Update(
+               (TA_COSH_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4246,6 +5587,21 @@ static TA_RetCode TA_CPR_SFrameFill( void **stream,
                outReal[2] /* outRealLowerBand */
                );
 }
+static TA_RetCode TA_CPR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CPR_Update(
+               (TA_CPR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
 static TA_RetCode TA_CPR_SFrameClose( void *stream )
 {
    return TA_CPR_Close( (TA_CPR_Stream *)stream );
@@ -4286,6 +5642,17 @@ static TA_RetCode TA_CRSI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_CRSI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CRSI_Update(
+               (TA_CRSI_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_CRSI_SFrameClose( void *stream )
 {
    return TA_CRSI_Close( (TA_CRSI_Stream *)stream );
@@ -4322,6 +5689,17 @@ static TA_RetCode TA_CTI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_CTI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CTI_Update(
+               (TA_CTI_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_CTI_SFrameClose( void *stream )
 {
    return TA_CTI_Close( (TA_CTI_Stream *)stream );
@@ -4355,6 +5733,17 @@ static TA_RetCode TA_CUMSUM_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_CUMSUM_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CUMSUM_Update(
+               (TA_CUMSUM_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4398,6 +5787,18 @@ static TA_RetCode TA_CVI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_CVI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_CVI_Update(
+               (TA_CVI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_CVI_SFrameClose( void *stream )
 {
    return TA_CVI_Close( (TA_CVI_Stream *)stream );
@@ -4431,6 +5832,17 @@ static TA_RetCode TA_DEMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_DEMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DEMA_Update(
+               (TA_DEMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4472,6 +5884,18 @@ static TA_RetCode TA_DIV_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_DIV_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DIV_Update(
+               (TA_DIV_Stream *)stream,
+               in[0] /* inReal0 */,
+               in[1] /* inReal1 */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_DIV_SFrameClose( void *stream )
 {
    return TA_DIV_Close( (TA_DIV_Stream *)stream );
@@ -4509,6 +5933,20 @@ static TA_RetCode TA_DONCHIAN_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
+static TA_RetCode TA_DONCHIAN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DONCHIAN_Update(
+               (TA_DONCHIAN_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outRealUpperBand */,
                outReal[1] /* outRealMiddleBand */,
                outReal[2] /* outRealLowerBand */
@@ -4556,6 +5994,17 @@ static TA_RetCode TA_DOSC_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_DOSC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DOSC_Update(
+               (TA_DOSC_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_DOSC_SFrameClose( void *stream )
 {
    return TA_DOSC_Close( (TA_DOSC_Stream *)stream );
@@ -4589,6 +6038,17 @@ static TA_RetCode TA_DPO_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_DPO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DPO_Update(
+               (TA_DPO_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4632,6 +6092,19 @@ static TA_RetCode TA_DX_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_DX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_DX_Update(
+               (TA_DX_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_DX_SFrameClose( void *stream )
 {
    return TA_DX_Close( (TA_DX_Stream *)stream );
@@ -4670,6 +6143,18 @@ static TA_RetCode TA_EFI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_EFI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_EFI_Update(
+               (TA_EFI_Stream *)stream,
+               in[0] /* inClose */,
+               in[1] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_EFI_SFrameClose( void *stream )
 {
    return TA_EFI_Close( (TA_EFI_Stream *)stream );
@@ -4703,6 +6188,17 @@ static TA_RetCode TA_EMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_EMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_EMA_Update(
+               (TA_EMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4748,6 +6244,19 @@ static TA_RetCode TA_EMV_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_EMV_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_EMV_Update(
+               (TA_EMV_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_EMV_SFrameClose( void *stream )
 {
    return TA_EMV_Close( (TA_EMV_Stream *)stream );
@@ -4781,6 +6290,17 @@ static TA_RetCode TA_ER_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ER_Update(
+               (TA_ER_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4826,6 +6346,20 @@ static TA_RetCode TA_ERI_SFrameFill( void **stream,
                outReal[1] /* outBearPower */
                );
 }
+static TA_RetCode TA_ERI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ERI_Update(
+               (TA_ERI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outBullPower */,
+               outReal[1] /* outBearPower */
+               );
+}
 static TA_RetCode TA_ERI_SFrameClose( void *stream )
 {
    return TA_ERI_Close( (TA_ERI_Stream *)stream );
@@ -4859,6 +6393,17 @@ static TA_RetCode TA_EXP_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_EXP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_EXP_Update(
+               (TA_EXP_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -4902,6 +6447,19 @@ static TA_RetCode TA_FISHER_SFrameFill( void **stream,
                outReal[1] /* outTrigger */
                );
 }
+static TA_RetCode TA_FISHER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_FISHER_Update(
+               (TA_FISHER_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outFisher */,
+               outReal[1] /* outTrigger */
+               );
+}
 static TA_RetCode TA_FISHER_SFrameClose( void *stream )
 {
    return TA_FISHER_Close( (TA_FISHER_Stream *)stream );
@@ -4938,6 +6496,17 @@ static TA_RetCode TA_FLOOR_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_FLOOR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_FLOOR_Update(
+               (TA_FLOOR_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_FLOOR_SFrameClose( void *stream )
 {
    return TA_FLOOR_Close( (TA_FLOOR_Stream *)stream );
@@ -4971,6 +6540,17 @@ static TA_RetCode TA_FOSC_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_FOSC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_FOSC_Update(
+               (TA_FOSC_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -5016,6 +6596,19 @@ static TA_RetCode TA_FRACTAL_SFrameFill( void **stream,
                outInteger[1] /* outSwingLow */
                );
 }
+static TA_RetCode TA_FRACTAL_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_FRACTAL_Update(
+               (TA_FRACTAL_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outInteger[0] /* outSwingHigh */,
+               outInteger[1] /* outSwingLow */
+               );
+}
 static TA_RetCode TA_FRACTAL_SFrameClose( void *stream )
 {
    return TA_FRACTAL_Close( (TA_FRACTAL_Stream *)stream );
@@ -5051,6 +6644,18 @@ static TA_RetCode TA_FRAMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_FRAMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_FRAMA_Update(
+               (TA_FRAMA_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -5104,6 +6709,19 @@ static TA_RetCode TA_GATOR_SFrameFill( void **stream,
                outReal[1] /* outLower */
                );
 }
+static TA_RetCode TA_GATOR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_GATOR_Update(
+               (TA_GATOR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outUpper */,
+               outReal[1] /* outLower */
+               );
+}
 static TA_RetCode TA_GATOR_SFrameClose( void *stream )
 {
    return TA_GATOR_Close( (TA_GATOR_Stream *)stream );
@@ -5152,6 +6770,23 @@ static TA_RetCode TA_HA_SFrameFill( void **stream,
                outReal[3] /* outHAClose */
                );
 }
+static TA_RetCode TA_HA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HA_Update(
+               (TA_HA_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outReal[0] /* outHAOpen */,
+               outReal[1] /* outHAHigh */,
+               outReal[2] /* outHALow */,
+               outReal[3] /* outHAClose */
+               );
+}
 static TA_RetCode TA_HA_SFrameClose( void *stream )
 {
    return TA_HA_Close( (TA_HA_Stream *)stream );
@@ -5185,6 +6820,17 @@ static TA_RetCode TA_HMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_HMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HMA_Update(
+               (TA_HMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -5224,6 +6870,17 @@ static TA_RetCode TA_HT_DCPERIOD_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_HT_DCPERIOD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HT_DCPERIOD_Update(
+               (TA_HT_DCPERIOD_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_HT_DCPERIOD_SFrameClose( void *stream )
 {
    return TA_HT_DCPERIOD_Close( (TA_HT_DCPERIOD_Stream *)stream );
@@ -5257,6 +6914,17 @@ static TA_RetCode TA_HT_DCPHASE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_HT_DCPHASE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HT_DCPHASE_Update(
+               (TA_HT_DCPHASE_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -5294,6 +6962,18 @@ static TA_RetCode TA_HT_PHASOR_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outInPhase */,
+               outReal[1] /* outQuadrature */
+               );
+}
+static TA_RetCode TA_HT_PHASOR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HT_PHASOR_Update(
+               (TA_HT_PHASOR_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outInPhase */,
                outReal[1] /* outQuadrature */
                );
@@ -5336,6 +7016,18 @@ static TA_RetCode TA_HT_SINE_SFrameFill( void **stream,
                outReal[1] /* outLeadSine */
                );
 }
+static TA_RetCode TA_HT_SINE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HT_SINE_Update(
+               (TA_HT_SINE_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outSine */,
+               outReal[1] /* outLeadSine */
+               );
+}
 static TA_RetCode TA_HT_SINE_SFrameClose( void *stream )
 {
    return TA_HT_SINE_Close( (TA_HT_SINE_Stream *)stream );
@@ -5372,6 +7064,17 @@ static TA_RetCode TA_HT_TRENDLINE_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_HT_TRENDLINE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HT_TRENDLINE_Update(
+               (TA_HT_TRENDLINE_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_HT_TRENDLINE_SFrameClose( void *stream )
 {
    return TA_HT_TRENDLINE_Close( (TA_HT_TRENDLINE_Stream *)stream );
@@ -5405,6 +7108,17 @@ static TA_RetCode TA_HT_TRENDMODE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_HT_TRENDMODE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_HT_TRENDMODE_Update(
+               (TA_HT_TRENDMODE_Stream *)stream,
+               in[0] /* inReal */,
                outInteger[0] /* outInteger */
                );
 }
@@ -5445,6 +7159,19 @@ static TA_RetCode TA_IBS_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_IBS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_IBS_Update(
+               (TA_IBS_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outReal */
                );
 }
@@ -5496,6 +7223,21 @@ static TA_RetCode TA_ICHIMOKU_SFrameFill( void **stream,
                outReal[3] /* outSenkouSpanB */
                );
 }
+static TA_RetCode TA_ICHIMOKU_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ICHIMOKU_Update(
+               (TA_ICHIMOKU_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outTenkanSen */,
+               outReal[1] /* outKijunSen */,
+               outReal[2] /* outSenkouSpanA */,
+               outReal[3] /* outSenkouSpanB */
+               );
+}
 static TA_RetCode TA_ICHIMOKU_SFrameClose( void *stream )
 {
    return TA_ICHIMOKU_Close( (TA_ICHIMOKU_Stream *)stream );
@@ -5534,6 +7276,18 @@ static TA_RetCode TA_IMI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_IMI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_IMI_Update(
+               (TA_IMI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_IMI_SFrameClose( void *stream )
 {
    return TA_IMI_Close( (TA_IMI_Stream *)stream );
@@ -5567,6 +7321,17 @@ static TA_RetCode TA_KAMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_KAMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_KAMA_Update(
+               (TA_KAMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -5613,6 +7378,21 @@ static TA_RetCode TA_KC_SFrameFill( void **stream,
                optIn[2] /* optInNbDev */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
+static TA_RetCode TA_KC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_KC_Update(
+               (TA_KC_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outRealUpperBand */,
                outReal[1] /* outRealMiddleBand */,
                outReal[2] /* outRealLowerBand */
@@ -5670,6 +7450,21 @@ static TA_RetCode TA_KDJ_SFrameFill( void **stream,
                outReal[2] /* outJ */
                );
 }
+static TA_RetCode TA_KDJ_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_KDJ_Update(
+               (TA_KDJ_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outK */,
+               outReal[1] /* outD */,
+               outReal[2] /* outJ */
+               );
+}
 static TA_RetCode TA_KDJ_SFrameClose( void *stream )
 {
    return TA_KDJ_Close( (TA_KDJ_Stream *)stream );
@@ -5720,6 +7515,18 @@ static TA_RetCode TA_KST_SFrameFill( void **stream,
                (int)optIn[8] /* optInSignalPeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outKST */,
+               outReal[1] /* outKSTSignal */
+               );
+}
+static TA_RetCode TA_KST_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_KST_Update(
+               (TA_KST_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outKST */,
                outReal[1] /* outKSTSignal */
                );
@@ -5782,6 +7589,18 @@ static TA_RetCode TA_KSTEXT_SFrameFill( void **stream,
                outReal[1] /* outKSTSignal */
                );
 }
+static TA_RetCode TA_KSTEXT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_KSTEXT_Update(
+               (TA_KSTEXT_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outKST */,
+               outReal[1] /* outKSTSignal */
+               );
+}
 static TA_RetCode TA_KSTEXT_SFrameClose( void *stream )
 {
    return TA_KSTEXT_Close( (TA_KSTEXT_Stream *)stream );
@@ -5815,6 +7634,17 @@ static TA_RetCode TA_KURTOSIS_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_KURTOSIS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_KURTOSIS_Update(
+               (TA_KURTOSIS_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -5866,6 +7696,21 @@ static TA_RetCode TA_KVO_SFrameFill( void **stream,
                outReal[1] /* outKVOSignal */
                );
 }
+static TA_RetCode TA_KVO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_KVO_Update(
+               (TA_KVO_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               in[3] /* inVolume */,
+               outReal[0] /* outKVO */,
+               outReal[1] /* outKVOSignal */
+               );
+}
 static TA_RetCode TA_KVO_SFrameClose( void *stream )
 {
    return TA_KVO_Close( (TA_KVO_Stream *)stream );
@@ -5899,6 +7744,17 @@ static TA_RetCode TA_LINEARREG_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LINEARREG_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LINEARREG_Update(
+               (TA_LINEARREG_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -5938,6 +7794,17 @@ static TA_RetCode TA_LINEARREG_ANGLE_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_LINEARREG_ANGLE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LINEARREG_ANGLE_Update(
+               (TA_LINEARREG_ANGLE_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_LINEARREG_ANGLE_SFrameClose( void *stream )
 {
    return TA_LINEARREG_ANGLE_Close( (TA_LINEARREG_ANGLE_Stream *)stream );
@@ -5971,6 +7838,17 @@ static TA_RetCode TA_LINEARREG_INTERCEPT_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LINEARREG_INTERCEPT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LINEARREG_INTERCEPT_Update(
+               (TA_LINEARREG_INTERCEPT_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -6010,6 +7888,17 @@ static TA_RetCode TA_LINEARREG_SLOPE_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_LINEARREG_SLOPE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LINEARREG_SLOPE_Update(
+               (TA_LINEARREG_SLOPE_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_LINEARREG_SLOPE_SFrameClose( void *stream )
 {
    return TA_LINEARREG_SLOPE_Close( (TA_LINEARREG_SLOPE_Stream *)stream );
@@ -6043,6 +7932,17 @@ static TA_RetCode TA_LN_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_LN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LN_Update(
+               (TA_LN_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -6082,6 +7982,17 @@ static TA_RetCode TA_LOG10_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_LOG10_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_LOG10_Update(
+               (TA_LOG10_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_LOG10_SFrameClose( void *stream )
 {
    return TA_LOG10_Close( (TA_LOG10_Stream *)stream );
@@ -6117,6 +8028,17 @@ static TA_RetCode TA_MA_SFrameFill( void **stream,
                (TA_MAType)(int)optIn[1] /* optInMAType */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MA_Update(
+               (TA_MA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -6159,6 +8081,19 @@ static TA_RetCode TA_MACD_SFrameFill( void **stream,
                (int)optIn[2] /* optInSignalPeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outMACD */,
+               outReal[1] /* outMACDSignal */,
+               outReal[2] /* outMACDHist */
+               );
+}
+static TA_RetCode TA_MACD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MACD_Update(
+               (TA_MACD_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outMACD */,
                outReal[1] /* outMACDSignal */,
                outReal[2] /* outMACDHist */
@@ -6214,6 +8149,19 @@ static TA_RetCode TA_MACDEXT_SFrameFill( void **stream,
                outReal[2] /* outMACDHist */
                );
 }
+static TA_RetCode TA_MACDEXT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MACDEXT_Update(
+               (TA_MACDEXT_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outMACD */,
+               outReal[1] /* outMACDSignal */,
+               outReal[2] /* outMACDHist */
+               );
+}
 static TA_RetCode TA_MACDEXT_SFrameClose( void *stream )
 {
    return TA_MACDEXT_Close( (TA_MACDEXT_Stream *)stream );
@@ -6249,6 +8197,19 @@ static TA_RetCode TA_MACDFIX_SFrameFill( void **stream,
                (int)optIn[0] /* optInSignalPeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outMACD */,
+               outReal[1] /* outMACDSignal */,
+               outReal[2] /* outMACDHist */
+               );
+}
+static TA_RetCode TA_MACDFIX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MACDFIX_Update(
+               (TA_MACDFIX_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outMACD */,
                outReal[1] /* outMACDSignal */,
                outReal[2] /* outMACDHist */
@@ -6302,6 +8263,21 @@ static TA_RetCode TA_MACDV_SFrameFill( void **stream,
                outReal[2] /* outMACDVHist */
                );
 }
+static TA_RetCode TA_MACDV_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MACDV_Update(
+               (TA_MACDV_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outMACDV */,
+               outReal[1] /* outMACDVSignal */,
+               outReal[2] /* outMACDVHist */
+               );
+}
 static TA_RetCode TA_MACDV_SFrameClose( void *stream )
 {
    return TA_MACDV_Close( (TA_MACDV_Stream *)stream );
@@ -6348,6 +8324,19 @@ static TA_RetCode TA_MAENV_SFrameFill( void **stream,
                outReal[2] /* outRealLowerBand */
                );
 }
+static TA_RetCode TA_MAENV_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MAENV_Update(
+               (TA_MAENV_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
 static TA_RetCode TA_MAENV_SFrameClose( void *stream )
 {
    return TA_MAENV_Close( (TA_MAENV_Stream *)stream );
@@ -6384,6 +8373,18 @@ static TA_RetCode TA_MAMA_SFrameFill( void **stream,
                optIn[1] /* optInSlowLimit */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outMAMA */,
+               outReal[1] /* outFAMA */
+               );
+}
+static TA_RetCode TA_MAMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MAMA_Update(
+               (TA_MAMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outMAMA */,
                outReal[1] /* outFAMA */
                );
@@ -6428,6 +8429,19 @@ static TA_RetCode TA_MARKETFI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MARKETFI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MARKETFI_Update(
+               (TA_MARKETFI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MARKETFI_SFrameClose( void *stream )
 {
    return TA_MARKETFI_Close( (TA_MARKETFI_Stream *)stream );
@@ -6465,6 +8479,18 @@ static TA_RetCode TA_MASSI_SFrameFill( void **stream,
                (int)optIn[1] /* optInSlowPeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MASSI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MASSI_Update(
+               (TA_MASSI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -6510,6 +8536,18 @@ static TA_RetCode TA_MAVP_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MAVP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MAVP_Update(
+               (TA_MAVP_Stream *)stream,
+               in[0] /* inReal */,
+               in[1] /* inPeriods */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MAVP_SFrameClose( void *stream )
 {
    return TA_MAVP_Close( (TA_MAVP_Stream *)stream );
@@ -6543,6 +8581,17 @@ static TA_RetCode TA_MAX_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MAX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MAX_Update(
+               (TA_MAX_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -6582,6 +8631,17 @@ static TA_RetCode TA_MAXINDEX_SFrameFill( void **stream,
                outInteger[0] /* outInteger */
                );
 }
+static TA_RetCode TA_MAXINDEX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_MAXINDEX_Update(
+               (TA_MAXINDEX_Stream *)stream,
+               in[0] /* inReal */,
+               outInteger[0] /* outInteger */
+               );
+}
 static TA_RetCode TA_MAXINDEX_SFrameClose( void *stream )
 {
    return TA_MAXINDEX_Close( (TA_MAXINDEX_Stream *)stream );
@@ -6615,6 +8675,17 @@ static TA_RetCode TA_MCGD_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MCGD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MCGD_Update(
+               (TA_MCGD_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -6654,6 +8725,17 @@ static TA_RetCode TA_MEDIAN_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MEDIAN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MEDIAN_Update(
+               (TA_MEDIAN_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MEDIAN_SFrameClose( void *stream )
 {
    return TA_MEDIAN_Close( (TA_MEDIAN_Stream *)stream );
@@ -6689,6 +8771,18 @@ static TA_RetCode TA_MEDPRICE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MEDPRICE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MEDPRICE_Update(
+               (TA_MEDPRICE_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -6734,6 +8828,20 @@ static TA_RetCode TA_MFI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MFI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MFI_Update(
+               (TA_MFI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               in[3] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MFI_SFrameClose( void *stream )
 {
    return TA_MFI_Close( (TA_MFI_Stream *)stream );
@@ -6767,6 +8875,17 @@ static TA_RetCode TA_MIDPOINT_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MIDPOINT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MIDPOINT_Update(
+               (TA_MIDPOINT_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -6808,6 +8927,18 @@ static TA_RetCode TA_MIDPRICE_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MIDPRICE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MIDPRICE_Update(
+               (TA_MIDPRICE_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MIDPRICE_SFrameClose( void *stream )
 {
    return TA_MIDPRICE_Close( (TA_MIDPRICE_Stream *)stream );
@@ -6844,6 +8975,17 @@ static TA_RetCode TA_MIN_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MIN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MIN_Update(
+               (TA_MIN_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MIN_SFrameClose( void *stream )
 {
    return TA_MIN_Close( (TA_MIN_Stream *)stream );
@@ -6877,6 +9019,17 @@ static TA_RetCode TA_MININDEX_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outInteger */
+               );
+}
+static TA_RetCode TA_MININDEX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_MININDEX_Update(
+               (TA_MININDEX_Stream *)stream,
+               in[0] /* inReal */,
                outInteger[0] /* outInteger */
                );
 }
@@ -6918,6 +9071,18 @@ static TA_RetCode TA_MINMAX_SFrameFill( void **stream,
                outReal[1] /* outMax */
                );
 }
+static TA_RetCode TA_MINMAX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MINMAX_Update(
+               (TA_MINMAX_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outMin */,
+               outReal[1] /* outMax */
+               );
+}
 static TA_RetCode TA_MINMAX_SFrameClose( void *stream )
 {
    return TA_MINMAX_Close( (TA_MINMAX_Stream *)stream );
@@ -6952,6 +9117,18 @@ static TA_RetCode TA_MINMAXINDEX_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outInteger[0] /* outMinIdx */,
+               outInteger[1] /* outMaxIdx */
+               );
+}
+static TA_RetCode TA_MINMAXINDEX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outReal;
+   return TA_MINMAXINDEX_Update(
+               (TA_MINMAXINDEX_Stream *)stream,
+               in[0] /* inReal */,
                outInteger[0] /* outMinIdx */,
                outInteger[1] /* outMaxIdx */
                );
@@ -6996,6 +9173,19 @@ static TA_RetCode TA_MINUS_DI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MINUS_DI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MINUS_DI_Update(
+               (TA_MINUS_DI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MINUS_DI_SFrameClose( void *stream )
 {
    return TA_MINUS_DI_Close( (TA_MINUS_DI_Stream *)stream );
@@ -7031,6 +9221,18 @@ static TA_RetCode TA_MINUS_DM_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MINUS_DM_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MINUS_DM_Update(
+               (TA_MINUS_DM_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -7070,6 +9272,17 @@ static TA_RetCode TA_MOM_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_MOM_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MOM_Update(
+               (TA_MOM_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_MOM_SFrameClose( void *stream )
 {
    return TA_MOM_Close( (TA_MOM_Stream *)stream );
@@ -7105,6 +9318,18 @@ static TA_RetCode TA_MULT_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MULT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MULT_Update(
+               (TA_MULT_Stream *)stream,
+               in[0] /* inReal0 */,
+               in[1] /* inReal1 */,
                outReal[0] /* outReal */
                );
 }
@@ -7148,6 +9373,19 @@ static TA_RetCode TA_NATR_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_NATR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_NATR_Update(
+               (TA_NATR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_NATR_SFrameClose( void *stream )
 {
    return TA_NATR_Close( (TA_NATR_Stream *)stream );
@@ -7186,6 +9424,18 @@ static TA_RetCode TA_NVI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_NVI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_NVI_Update(
+               (TA_NVI_Stream *)stream,
+               in[0] /* inClose */,
+               in[1] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_NVI_SFrameClose( void *stream )
 {
    return TA_NVI_Close( (TA_NVI_Stream *)stream );
@@ -7221,6 +9471,18 @@ static TA_RetCode TA_OBV_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_OBV_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_OBV_Update(
+               (TA_OBV_Stream *)stream,
+               in[0] /* inReal */,
+               in[1] /* inVolume */,
                outReal[0] /* outReal */
                );
 }
@@ -7266,6 +9528,17 @@ static TA_RetCode TA_PERCENTB_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_PERCENTB_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PERCENTB_Update(
+               (TA_PERCENTB_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_PERCENTB_SFrameClose( void *stream )
 {
    return TA_PERCENTB_Close( (TA_PERCENTB_Stream *)stream );
@@ -7304,6 +9577,17 @@ static TA_RetCode TA_PERCENTILE_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_PERCENTILE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PERCENTILE_Update(
+               (TA_PERCENTILE_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_PERCENTILE_SFrameClose( void *stream )
 {
    return TA_PERCENTILE_Close( (TA_PERCENTILE_Stream *)stream );
@@ -7337,6 +9621,17 @@ static TA_RetCode TA_PERCENTRANK_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PERCENTRANK_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PERCENTRANK_Update(
+               (TA_PERCENTRANK_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -7380,6 +9675,19 @@ static TA_RetCode TA_PLUS_DI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_PLUS_DI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PLUS_DI_Update(
+               (TA_PLUS_DI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_PLUS_DI_SFrameClose( void *stream )
 {
    return TA_PLUS_DI_Close( (TA_PLUS_DI_Stream *)stream );
@@ -7415,6 +9723,18 @@ static TA_RetCode TA_PLUS_DM_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PLUS_DM_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PLUS_DM_Update(
+               (TA_PLUS_DM_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -7455,6 +9775,17 @@ static TA_RetCode TA_PPO_SFrameFill( void **stream,
                (TA_MAType)(int)optIn[2] /* optInMAType */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PPO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PPO_Update(
+               (TA_PPO_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -7500,6 +9831,19 @@ static TA_RetCode TA_PSO_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_PSO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PSO_Update(
+               (TA_PSO_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_PSO_SFrameClose( void *stream )
 {
    return TA_PSO_Close( (TA_PSO_Stream *)stream );
@@ -7533,6 +9877,17 @@ static TA_RetCode TA_PSY_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PSY_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PSY_Update(
+               (TA_PSY_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -7571,6 +9926,18 @@ static TA_RetCode TA_PVI_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PVI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PVI_Update(
+               (TA_PVI_Stream *)stream,
+               in[0] /* inClose */,
+               in[1] /* inVolume */,
                outReal[0] /* outReal */
                );
 }
@@ -7614,6 +9981,17 @@ static TA_RetCode TA_PVO_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_PVO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PVO_Update(
+               (TA_PVO_Stream *)stream,
+               in[0] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_PVO_SFrameClose( void *stream )
 {
    return TA_PVO_Close( (TA_PVO_Stream *)stream );
@@ -7649,6 +10027,18 @@ static TA_RetCode TA_PVT_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PVT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PVT_Update(
+               (TA_PVT_Stream *)stream,
+               in[0] /* inClose */,
+               in[1] /* inVolume */,
                outReal[0] /* outReal */
                );
 }
@@ -7690,6 +10080,18 @@ static TA_RetCode TA_QSTICK_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_QSTICK_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_QSTICK_Update(
+               (TA_QSTICK_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_QSTICK_SFrameClose( void *stream )
 {
    return TA_QSTICK_Close( (TA_QSTICK_Stream *)stream );
@@ -7723,6 +10125,17 @@ static TA_RetCode TA_RMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_RMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_RMA_Update(
+               (TA_RMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -7762,6 +10175,17 @@ static TA_RetCode TA_ROC_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ROC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROC_Update(
+               (TA_ROC_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ROC_SFrameClose( void *stream )
 {
    return TA_ROC_Close( (TA_ROC_Stream *)stream );
@@ -7795,6 +10219,17 @@ static TA_RetCode TA_ROCP_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ROCP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROCP_Update(
+               (TA_ROCP_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -7834,6 +10269,17 @@ static TA_RetCode TA_ROCR_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ROCR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROCR_Update(
+               (TA_ROCR_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ROCR_SFrameClose( void *stream )
 {
    return TA_ROCR_Close( (TA_ROCR_Stream *)stream );
@@ -7867,6 +10313,17 @@ static TA_RetCode TA_ROCR100_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ROCR100_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROCR100_Update(
+               (TA_ROCR100_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -7914,6 +10371,20 @@ static TA_RetCode TA_ROGERSSATCHELL_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ROGERSSATCHELL_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ROGERSSATCHELL_Update(
+               (TA_ROGERSSATCHELL_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ROGERSSATCHELL_SFrameClose( void *stream )
 {
    return TA_ROGERSSATCHELL_Close( (TA_ROGERSSATCHELL_Stream *)stream );
@@ -7947,6 +10418,17 @@ static TA_RetCode TA_RSI_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_RSI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_RSI_Update(
+               (TA_RSI_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -7985,6 +10467,17 @@ static TA_RetCode TA_RVI_SFrameFill( void **stream,
                (int)optIn[1] /* optInStdDevPeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_RVI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_RVI_Update(
+               (TA_RVI_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8028,6 +10521,18 @@ static TA_RetCode TA_RVIR_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_RVIR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_RVIR_Update(
+               (TA_RVIR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_RVIR_SFrameClose( void *stream )
 {
    return TA_RVIR_Close( (TA_RVIR_Stream *)stream );
@@ -8061,6 +10566,17 @@ static TA_RetCode TA_RVOL_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_RVOL_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_RVOL_Update(
+               (TA_RVOL_Stream *)stream,
+               in[0] /* inVolume */,
                outReal[0] /* outReal */
                );
 }
@@ -8101,6 +10617,18 @@ static TA_RetCode TA_SAR_SFrameFill( void **stream,
                optIn[1] /* optInMaximum */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SAR_Update(
+               (TA_SAR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
                outReal[0] /* outReal */
                );
 }
@@ -8156,6 +10684,18 @@ static TA_RetCode TA_SAREXT_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SAREXT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SAREXT_Update(
+               (TA_SAREXT_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SAREXT_SFrameClose( void *stream )
 {
    return TA_SAREXT_Close( (TA_SAREXT_Stream *)stream );
@@ -8193,6 +10733,17 @@ static TA_RetCode TA_SHARPE_SFrameFill( void **stream,
                optIn[2] /* optInAnnualization */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SHARPE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SHARPE_Update(
+               (TA_SHARPE_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8238,6 +10789,20 @@ static TA_RetCode TA_SI_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SI_Update(
+               (TA_SI_Stream *)stream,
+               in[0] /* inOpen */,
+               in[1] /* inHigh */,
+               in[2] /* inLow */,
+               in[3] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SI_SFrameClose( void *stream )
 {
    return TA_SI_Close( (TA_SI_Stream *)stream );
@@ -8271,6 +10836,17 @@ static TA_RetCode TA_SIN_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SIN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SIN_Update(
+               (TA_SIN_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8310,6 +10886,17 @@ static TA_RetCode TA_SINH_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SINH_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SINH_Update(
+               (TA_SINH_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SINH_SFrameClose( void *stream )
 {
    return TA_SINH_Close( (TA_SINH_Stream *)stream );
@@ -8346,6 +10933,17 @@ static TA_RetCode TA_SKEW_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SKEW_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SKEW_Update(
+               (TA_SKEW_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SKEW_SFrameClose( void *stream )
 {
    return TA_SKEW_Close( (TA_SKEW_Stream *)stream );
@@ -8379,6 +10977,17 @@ static TA_RetCode TA_SMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SMA_Update(
+               (TA_SMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8430,6 +11039,20 @@ static TA_RetCode TA_SMI_SFrameFill( void **stream,
                outReal[1] /* outSMISignal */
                );
 }
+static TA_RetCode TA_SMI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SMI_Update(
+               (TA_SMI_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outSMI */,
+               outReal[1] /* outSMISignal */
+               );
+}
 static TA_RetCode TA_SMI_SFrameClose( void *stream )
 {
    return TA_SMI_Close( (TA_SMI_Stream *)stream );
@@ -8470,6 +11093,17 @@ static TA_RetCode TA_SORTINO_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SORTINO_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SORTINO_Update(
+               (TA_SORTINO_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SORTINO_SFrameClose( void *stream )
 {
    return TA_SORTINO_Close( (TA_SORTINO_Stream *)stream );
@@ -8503,6 +11137,17 @@ static TA_RetCode TA_SQRT_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SQRT_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SQRT_Update(
+               (TA_SQRT_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8556,6 +11201,19 @@ static TA_RetCode TA_SQZMOM_SFrameFill( void **stream,
                outInteger[1] /* outSqueeze */
                );
 }
+static TA_RetCode TA_SQZMOM_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   return TA_SQZMOM_Update(
+               (TA_SQZMOM_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outMomentum */,
+               outInteger[1] /* outSqueeze */
+               );
+}
 static TA_RetCode TA_SQZMOM_SFrameClose( void *stream )
 {
    return TA_SQZMOM_Close( (TA_SQZMOM_Stream *)stream );
@@ -8589,6 +11247,17 @@ static TA_RetCode TA_SSF_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SSF_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SSF_Update(
+               (TA_SSF_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8632,6 +11301,17 @@ static TA_RetCode TA_STC_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_STC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_STC_Update(
+               (TA_STC_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_STC_SFrameClose( void *stream )
 {
    return TA_STC_Close( (TA_STC_Stream *)stream );
@@ -8667,6 +11347,17 @@ static TA_RetCode TA_STDDEV_SFrameFill( void **stream,
                optIn[1] /* optInNbDev */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_STDDEV_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_STDDEV_Update(
+               (TA_STDDEV_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8720,6 +11411,20 @@ static TA_RetCode TA_STOCH_SFrameFill( void **stream,
                outReal[1] /* outSlowD */
                );
 }
+static TA_RetCode TA_STOCH_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_STOCH_Update(
+               (TA_STOCH_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outSlowK */,
+               outReal[1] /* outSlowD */
+               );
+}
 static TA_RetCode TA_STOCH_SFrameClose( void *stream )
 {
    return TA_STOCH_Close( (TA_STOCH_Stream *)stream );
@@ -8762,6 +11467,20 @@ static TA_RetCode TA_STOCHF_SFrameFill( void **stream,
                (TA_MAType)(int)optIn[2] /* optInFastD_MAType */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outFastK */,
+               outReal[1] /* outFastD */
+               );
+}
+static TA_RetCode TA_STOCHF_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_STOCHF_Update(
+               (TA_STOCHF_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outFastK */,
                outReal[1] /* outFastD */
                );
@@ -8810,6 +11529,18 @@ static TA_RetCode TA_STOCHRSI_SFrameFill( void **stream,
                outReal[1] /* outFastD */
                );
 }
+static TA_RetCode TA_STOCHRSI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_STOCHRSI_Update(
+               (TA_STOCHRSI_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outFastK */,
+               outReal[1] /* outFastD */
+               );
+}
 static TA_RetCode TA_STOCHRSI_SFrameClose( void *stream )
 {
    return TA_STOCHRSI_Close( (TA_STOCHRSI_Stream *)stream );
@@ -8848,6 +11579,18 @@ static TA_RetCode TA_SUB_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SUB_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SUB_Update(
+               (TA_SUB_Stream *)stream,
+               in[0] /* inReal0 */,
+               in[1] /* inReal1 */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SUB_SFrameClose( void *stream )
 {
    return TA_SUB_Close( (TA_SUB_Stream *)stream );
@@ -8881,6 +11624,17 @@ static TA_RetCode TA_SUM_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SUM_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SUM_Update(
+               (TA_SUM_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -8926,6 +11680,19 @@ static TA_RetCode TA_SUPERTREND_SFrameFill( void **stream,
                outInteger[1] /* outTrend */
                );
 }
+static TA_RetCode TA_SUPERTREND_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   return TA_SUPERTREND_Update(
+               (TA_SUPERTREND_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outSupertrend */,
+               outInteger[1] /* outTrend */
+               );
+}
 static TA_RetCode TA_SUPERTREND_SFrameClose( void *stream )
 {
    return TA_SUPERTREND_Close( (TA_SUPERTREND_Stream *)stream );
@@ -8959,6 +11726,17 @@ static TA_RetCode TA_SWAK_2PHP_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SWAK_2PHP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SWAK_2PHP_Update(
+               (TA_SWAK_2PHP_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9000,6 +11778,17 @@ static TA_RetCode TA_SWAK_BP_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SWAK_BP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SWAK_BP_Update(
+               (TA_SWAK_BP_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SWAK_BP_SFrameClose( void *stream )
 {
    return TA_SWAK_BP_Close( (TA_SWAK_BP_Stream *)stream );
@@ -9033,6 +11822,17 @@ static TA_RetCode TA_SWAK_BUTTER_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SWAK_BUTTER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SWAK_BUTTER_Update(
+               (TA_SWAK_BUTTER_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9072,6 +11872,17 @@ static TA_RetCode TA_SWAK_GAUSS_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_SWAK_GAUSS_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SWAK_GAUSS_Update(
+               (TA_SWAK_GAUSS_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_SWAK_GAUSS_SFrameClose( void *stream )
 {
    return TA_SWAK_GAUSS_Close( (TA_SWAK_GAUSS_Stream *)stream );
@@ -9105,6 +11916,17 @@ static TA_RetCode TA_SWAK_HP_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_SWAK_HP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_SWAK_HP_Update(
+               (TA_SWAK_HP_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9146,6 +11968,17 @@ static TA_RetCode TA_T3_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_T3_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_T3_Update(
+               (TA_T3_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_T3_SFrameClose( void *stream )
 {
    return TA_T3_Close( (TA_T3_Stream *)stream );
@@ -9179,6 +12012,17 @@ static TA_RetCode TA_TAN_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_TAN_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TAN_Update(
+               (TA_TAN_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9218,6 +12062,17 @@ static TA_RetCode TA_TANH_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_TANH_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TANH_Update(
+               (TA_TANH_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_TANH_SFrameClose( void *stream )
 {
    return TA_TANH_Close( (TA_TANH_Stream *)stream );
@@ -9251,6 +12106,17 @@ static TA_RetCode TA_TEMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_TEMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TEMA_Update(
+               (TA_TEMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9294,6 +12160,19 @@ static TA_RetCode TA_TRANGE_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_TRANGE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TRANGE_Update(
+               (TA_TRANGE_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_TRANGE_SFrameClose( void *stream )
 {
    return TA_TRANGE_Close( (TA_TRANGE_Stream *)stream );
@@ -9327,6 +12206,17 @@ static TA_RetCode TA_TRIMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_TRIMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TRIMA_Update(
+               (TA_TRIMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9366,6 +12256,17 @@ static TA_RetCode TA_TRIX_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_TRIX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TRIX_Update(
+               (TA_TRIX_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_TRIX_SFrameClose( void *stream )
 {
    return TA_TRIX_Close( (TA_TRIX_Stream *)stream );
@@ -9399,6 +12300,17 @@ static TA_RetCode TA_TSF_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_TSF_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TSF_Update(
+               (TA_TSF_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9437,6 +12349,17 @@ static TA_RetCode TA_TSI_SFrameFill( void **stream,
                (int)optIn[1] /* optInSecondPeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_TSI_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TSI_Update(
+               (TA_TSI_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9480,6 +12403,19 @@ static TA_RetCode TA_TYPPRICE_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_TYPPRICE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_TYPPRICE_Update(
+               (TA_TYPPRICE_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_TYPPRICE_SFrameClose( void *stream )
 {
    return TA_TYPPRICE_Close( (TA_TYPPRICE_Stream *)stream );
@@ -9516,6 +12452,17 @@ static TA_RetCode TA_ULCER_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ULCER_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER_Update(
+               (TA_ULCER_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ULCER_SFrameClose( void *stream )
 {
    return TA_ULCER_Close( (TA_ULCER_Stream *)stream );
@@ -9549,6 +12496,17 @@ static TA_RetCode TA_ULCER_ROLL_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ULCER_ROLL_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER_ROLL_Update(
+               (TA_ULCER_ROLL_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9596,6 +12554,19 @@ static TA_RetCode TA_ULTOSC_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ULTOSC_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULTOSC_Update(
+               (TA_ULTOSC_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ULTOSC_SFrameClose( void *stream )
 {
    return TA_ULTOSC_Close( (TA_ULTOSC_Stream *)stream );
@@ -9634,6 +12605,17 @@ static TA_RetCode TA_VAR_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_VAR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_VAR_Update(
+               (TA_VAR_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_VAR_SFrameClose( void *stream )
 {
    return TA_VAR_Close( (TA_VAR_Stream *)stream );
@@ -9667,6 +12649,17 @@ static TA_RetCode TA_VHF_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_VHF_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_VHF_Update(
+               (TA_VHF_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -9708,6 +12701,17 @@ static TA_RetCode TA_VIDYA_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_VIDYA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_VIDYA_Update(
+               (TA_VIDYA_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_VIDYA_SFrameClose( void *stream )
 {
    return TA_VIDYA_Close( (TA_VIDYA_Stream *)stream );
@@ -9746,6 +12750,20 @@ static TA_RetCode TA_VORTEX_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outPlusVI */,
+               outReal[1] /* outMinusVI */
+               );
+}
+static TA_RetCode TA_VORTEX_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_VORTEX_Update(
+               (TA_VORTEX_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outPlusVI */,
                outReal[1] /* outMinusVI */
                );
@@ -9792,6 +12810,20 @@ static TA_RetCode TA_VWAP_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_VWAP_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_VWAP_Update(
+               (TA_VWAP_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               in[3] /* inVolume */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_VWAP_SFrameClose( void *stream )
 {
    return TA_VWAP_Close( (TA_VWAP_Stream *)stream );
@@ -9827,6 +12859,18 @@ static TA_RetCode TA_VWMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_VWMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_VWMA_Update(
+               (TA_VWMA_Stream *)stream,
+               in[0] /* inReal */,
+               in[1] /* inVolume */,
                outReal[0] /* outReal */
                );
 }
@@ -9867,6 +12911,19 @@ static TA_RetCode TA_WAD_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_WAD_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_WAD_Update(
+               (TA_WAD_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outReal */
                );
 }
@@ -9916,6 +12973,20 @@ static TA_RetCode TA_WAVETREND_SFrameFill( void **stream,
                outReal[1] /* outWT2 */
                );
 }
+static TA_RetCode TA_WAVETREND_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_WAVETREND_Update(
+               (TA_WAVETREND_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outWT1 */,
+               outReal[1] /* outWT2 */
+               );
+}
 static TA_RetCode TA_WAVETREND_SFrameClose( void *stream )
 {
    return TA_WAVETREND_Close( (TA_WAVETREND_Stream *)stream );
@@ -9953,6 +13024,19 @@ static TA_RetCode TA_WCLPRICE_SFrameFill( void **stream,
                historyLen,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_WCLPRICE_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_WCLPRICE_Update(
+               (TA_WCLPRICE_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
                outReal[0] /* outReal */
                );
 }
@@ -9996,6 +13080,19 @@ static TA_RetCode TA_WILLR_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_WILLR_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_WILLR_Update(
+               (TA_WILLR_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_WILLR_SFrameClose( void *stream )
 {
    return TA_WILLR_Close( (TA_WILLR_Stream *)stream );
@@ -10029,6 +13126,17 @@ static TA_RetCode TA_WMA_SFrameFill( void **stream,
                (int)optIn[0] /* optInTimePeriod */,
                outBegIdx,
                outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_WMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_WMA_Update(
+               (TA_WMA_Stream *)stream,
+               in[0] /* inReal */,
                outReal[0] /* outReal */
                );
 }
@@ -10074,6 +13182,19 @@ static TA_RetCode TA_ZIGZAG_SFrameFill( void **stream,
                outInteger[2] /* outPivotIdx */
                );
 }
+static TA_RetCode TA_ZIGZAG_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   return TA_ZIGZAG_Update(
+               (TA_ZIGZAG_Stream *)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               outReal[0] /* outZigZag */,
+               outInteger[1] /* outTrend */,
+               outInteger[2] /* outPivotIdx */
+               );
+}
 static TA_RetCode TA_ZIGZAG_SFrameClose( void *stream )
 {
    return TA_ZIGZAG_Close( (TA_ZIGZAG_Stream *)stream );
@@ -10110,511 +13231,522 @@ static TA_RetCode TA_ZLEMA_SFrameFill( void **stream,
                outReal[0] /* outReal */
                );
 }
+static TA_RetCode TA_ZLEMA_SFrameUpdate( void *stream,
+                  const double in[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ZLEMA_Update(
+               (TA_ZLEMA_Stream *)stream,
+               in[0] /* inReal */,
+               outReal[0] /* outReal */
+               );
+}
 static TA_RetCode TA_ZLEMA_SFrameClose( void *stream )
 {
    return TA_ZLEMA_Close( (TA_ZLEMA_Stream *)stream );
 }
 
 static const TA_StreamEntry TA_StreamTable[] = {
-   { "AC", TA_AC_SFrameOpen, TA_AC_SFrameFill, TA_AC_SFrameClose,
+   { "AC", TA_AC_SFrameOpen, TA_AC_SFrameFill, TA_AC_SFrameUpdate, TA_AC_SFrameClose,
      2, TA_VIn_AC, 3, TA_VOpt_AC, 1, TA_VOutIsInt_AC, 0, { -1, -1, -1 } },
-   { "ACCBANDS", TA_ACCBANDS_SFrameOpen, TA_ACCBANDS_SFrameFill, TA_ACCBANDS_SFrameClose,
+   { "ACCBANDS", TA_ACCBANDS_SFrameOpen, TA_ACCBANDS_SFrameFill, TA_ACCBANDS_SFrameUpdate, TA_ACCBANDS_SFrameClose,
      3, TA_VIn_ACCBANDS, 1, TA_VOpt_ACCBANDS, 3, TA_VOutIsInt_ACCBANDS, 0, { -1, -1, -1 } },
-   { "ACOS", TA_ACOS_SFrameOpen, TA_ACOS_SFrameFill, TA_ACOS_SFrameClose,
+   { "ACOS", TA_ACOS_SFrameOpen, TA_ACOS_SFrameFill, TA_ACOS_SFrameUpdate, TA_ACOS_SFrameClose,
      1, TA_VIn_ACOS, 0, NULL, 1, TA_VOutIsInt_ACOS, 0, { -1, -1, -1 } },
-   { "AD", TA_AD_SFrameOpen, TA_AD_SFrameFill, TA_AD_SFrameClose,
+   { "AD", TA_AD_SFrameOpen, TA_AD_SFrameFill, TA_AD_SFrameUpdate, TA_AD_SFrameClose,
      4, TA_VIn_AD, 0, NULL, 1, TA_VOutIsInt_AD, 0, { -1, -1, -1 } },
-   { "ADD", TA_ADD_SFrameOpen, TA_ADD_SFrameFill, TA_ADD_SFrameClose,
+   { "ADD", TA_ADD_SFrameOpen, TA_ADD_SFrameFill, TA_ADD_SFrameUpdate, TA_ADD_SFrameClose,
      2, TA_VIn_ADD, 0, NULL, 1, TA_VOutIsInt_ADD, 0, { -1, -1, -1 } },
-   { "ADOSC", TA_ADOSC_SFrameOpen, TA_ADOSC_SFrameFill, TA_ADOSC_SFrameClose,
+   { "ADOSC", TA_ADOSC_SFrameOpen, TA_ADOSC_SFrameFill, TA_ADOSC_SFrameUpdate, TA_ADOSC_SFrameClose,
      4, TA_VIn_ADOSC, 2, TA_VOpt_ADOSC, 1, TA_VOutIsInt_ADOSC, 0, { -1, -1, -1 } },
-   { "ADR", TA_ADR_SFrameOpen, TA_ADR_SFrameFill, TA_ADR_SFrameClose,
+   { "ADR", TA_ADR_SFrameOpen, TA_ADR_SFrameFill, TA_ADR_SFrameUpdate, TA_ADR_SFrameClose,
      2, TA_VIn_ADR, 1, TA_VOpt_ADR, 1, TA_VOutIsInt_ADR, 0, { -1, -1, -1 } },
-   { "ADX", TA_ADX_SFrameOpen, TA_ADX_SFrameFill, TA_ADX_SFrameClose,
+   { "ADX", TA_ADX_SFrameOpen, TA_ADX_SFrameFill, TA_ADX_SFrameUpdate, TA_ADX_SFrameClose,
      3, TA_VIn_ADX, 1, TA_VOpt_ADX, 1, TA_VOutIsInt_ADX, 0, { -1, -1, -1 } },
-   { "ADXR", TA_ADXR_SFrameOpen, TA_ADXR_SFrameFill, TA_ADXR_SFrameClose,
+   { "ADXR", TA_ADXR_SFrameOpen, TA_ADXR_SFrameFill, TA_ADXR_SFrameUpdate, TA_ADXR_SFrameClose,
      3, TA_VIn_ADXR, 1, TA_VOpt_ADXR, 1, TA_VOutIsInt_ADXR, 0, { -1, -1, -1 } },
-   { "ALLIGATOR", TA_ALLIGATOR_SFrameOpen, TA_ALLIGATOR_SFrameFill, TA_ALLIGATOR_SFrameClose,
+   { "ALLIGATOR", TA_ALLIGATOR_SFrameOpen, TA_ALLIGATOR_SFrameFill, TA_ALLIGATOR_SFrameUpdate, TA_ALLIGATOR_SFrameClose,
      2, TA_VIn_ALLIGATOR, 6, TA_VOpt_ALLIGATOR, 3, TA_VOutIsInt_ALLIGATOR, 0, { -1, -1, -1 } },
-   { "ALMA", TA_ALMA_SFrameOpen, TA_ALMA_SFrameFill, TA_ALMA_SFrameClose,
+   { "ALMA", TA_ALMA_SFrameOpen, TA_ALMA_SFrameFill, TA_ALMA_SFrameUpdate, TA_ALMA_SFrameClose,
      1, TA_VIn_ALMA, 3, TA_VOpt_ALMA, 1, TA_VOutIsInt_ALMA, 0, { -1, -1, -1 } },
-   { "AO", TA_AO_SFrameOpen, TA_AO_SFrameFill, TA_AO_SFrameClose,
+   { "AO", TA_AO_SFrameOpen, TA_AO_SFrameFill, TA_AO_SFrameUpdate, TA_AO_SFrameClose,
      2, TA_VIn_AO, 2, TA_VOpt_AO, 1, TA_VOutIsInt_AO, 0, { -1, -1, -1 } },
-   { "APO", TA_APO_SFrameOpen, TA_APO_SFrameFill, TA_APO_SFrameClose,
+   { "APO", TA_APO_SFrameOpen, TA_APO_SFrameFill, TA_APO_SFrameUpdate, TA_APO_SFrameClose,
      1, TA_VIn_APO, 3, TA_VOpt_APO, 1, TA_VOutIsInt_APO, 0, { -1, -1, -1 } },
-   { "AROON", TA_AROON_SFrameOpen, TA_AROON_SFrameFill, TA_AROON_SFrameClose,
+   { "AROON", TA_AROON_SFrameOpen, TA_AROON_SFrameFill, TA_AROON_SFrameUpdate, TA_AROON_SFrameClose,
      2, TA_VIn_AROON, 1, TA_VOpt_AROON, 2, TA_VOutIsInt_AROON, 0, { -1, -1, -1 } },
-   { "AROONOSC", TA_AROONOSC_SFrameOpen, TA_AROONOSC_SFrameFill, TA_AROONOSC_SFrameClose,
+   { "AROONOSC", TA_AROONOSC_SFrameOpen, TA_AROONOSC_SFrameFill, TA_AROONOSC_SFrameUpdate, TA_AROONOSC_SFrameClose,
      2, TA_VIn_AROONOSC, 1, TA_VOpt_AROONOSC, 1, TA_VOutIsInt_AROONOSC, 0, { -1, -1, -1 } },
-   { "ASI", TA_ASI_SFrameOpen, TA_ASI_SFrameFill, TA_ASI_SFrameClose,
+   { "ASI", TA_ASI_SFrameOpen, TA_ASI_SFrameFill, TA_ASI_SFrameUpdate, TA_ASI_SFrameClose,
      4, TA_VIn_ASI, 1, TA_VOpt_ASI, 1, TA_VOutIsInt_ASI, 0, { -1, -1, -1 } },
-   { "ASIN", TA_ASIN_SFrameOpen, TA_ASIN_SFrameFill, TA_ASIN_SFrameClose,
+   { "ASIN", TA_ASIN_SFrameOpen, TA_ASIN_SFrameFill, TA_ASIN_SFrameUpdate, TA_ASIN_SFrameClose,
      1, TA_VIn_ASIN, 0, NULL, 1, TA_VOutIsInt_ASIN, 0, { -1, -1, -1 } },
-   { "ATAN", TA_ATAN_SFrameOpen, TA_ATAN_SFrameFill, TA_ATAN_SFrameClose,
+   { "ATAN", TA_ATAN_SFrameOpen, TA_ATAN_SFrameFill, TA_ATAN_SFrameUpdate, TA_ATAN_SFrameClose,
      1, TA_VIn_ATAN, 0, NULL, 1, TA_VOutIsInt_ATAN, 0, { -1, -1, -1 } },
-   { "ATR", TA_ATR_SFrameOpen, TA_ATR_SFrameFill, TA_ATR_SFrameClose,
+   { "ATR", TA_ATR_SFrameOpen, TA_ATR_SFrameFill, TA_ATR_SFrameUpdate, TA_ATR_SFrameClose,
      3, TA_VIn_ATR, 1, TA_VOpt_ATR, 1, TA_VOutIsInt_ATR, 0, { -1, -1, -1 } },
-   { "AVGDEV", TA_AVGDEV_SFrameOpen, TA_AVGDEV_SFrameFill, TA_AVGDEV_SFrameClose,
+   { "AVGDEV", TA_AVGDEV_SFrameOpen, TA_AVGDEV_SFrameFill, TA_AVGDEV_SFrameUpdate, TA_AVGDEV_SFrameClose,
      1, TA_VIn_AVGDEV, 1, TA_VOpt_AVGDEV, 1, TA_VOutIsInt_AVGDEV, 0, { -1, -1, -1 } },
-   { "AVGPRICE", TA_AVGPRICE_SFrameOpen, TA_AVGPRICE_SFrameFill, TA_AVGPRICE_SFrameClose,
+   { "AVGPRICE", TA_AVGPRICE_SFrameOpen, TA_AVGPRICE_SFrameFill, TA_AVGPRICE_SFrameUpdate, TA_AVGPRICE_SFrameClose,
      4, TA_VIn_AVGPRICE, 0, NULL, 1, TA_VOutIsInt_AVGPRICE, 0, { -1, -1, -1 } },
-   { "BBANDS", TA_BBANDS_SFrameOpen, TA_BBANDS_SFrameFill, TA_BBANDS_SFrameClose,
+   { "BBANDS", TA_BBANDS_SFrameOpen, TA_BBANDS_SFrameFill, TA_BBANDS_SFrameUpdate, TA_BBANDS_SFrameClose,
      1, TA_VIn_BBANDS, 4, TA_VOpt_BBANDS, 3, TA_VOutIsInt_BBANDS, 0, { -1, -1, -1 } },
-   { "BBW", TA_BBW_SFrameOpen, TA_BBW_SFrameFill, TA_BBW_SFrameClose,
+   { "BBW", TA_BBW_SFrameOpen, TA_BBW_SFrameFill, TA_BBW_SFrameUpdate, TA_BBW_SFrameClose,
      1, TA_VIn_BBW, 4, TA_VOpt_BBW, 1, TA_VOutIsInt_BBW, 0, { -1, -1, -1 } },
-   { "BETA", TA_BETA_SFrameOpen, TA_BETA_SFrameFill, TA_BETA_SFrameClose,
+   { "BETA", TA_BETA_SFrameOpen, TA_BETA_SFrameFill, TA_BETA_SFrameUpdate, TA_BETA_SFrameClose,
      2, TA_VIn_BETA, 1, TA_VOpt_BETA, 1, TA_VOutIsInt_BETA, 0, { -1, -1, -1 } },
-   { "BOP", TA_BOP_SFrameOpen, TA_BOP_SFrameFill, TA_BOP_SFrameClose,
+   { "BOP", TA_BOP_SFrameOpen, TA_BOP_SFrameFill, TA_BOP_SFrameUpdate, TA_BOP_SFrameClose,
      4, TA_VIn_BOP, 0, NULL, 1, TA_VOutIsInt_BOP, 0, { -1, -1, -1 } },
-   { "CCI", TA_CCI_SFrameOpen, TA_CCI_SFrameFill, TA_CCI_SFrameClose,
+   { "CCI", TA_CCI_SFrameOpen, TA_CCI_SFrameFill, TA_CCI_SFrameUpdate, TA_CCI_SFrameClose,
      3, TA_VIn_CCI, 1, TA_VOpt_CCI, 1, TA_VOutIsInt_CCI, 0, { -1, -1, -1 } },
-   { "CDL2CROWS", TA_CDL2CROWS_SFrameOpen, TA_CDL2CROWS_SFrameFill, TA_CDL2CROWS_SFrameClose,
+   { "CDL2CROWS", TA_CDL2CROWS_SFrameOpen, TA_CDL2CROWS_SFrameFill, TA_CDL2CROWS_SFrameUpdate, TA_CDL2CROWS_SFrameClose,
      4, TA_VIn_CDL2CROWS, 0, NULL, 1, TA_VOutIsInt_CDL2CROWS, 0, { -1, -1, -1 } },
-   { "CDL3BLACKCROWS", TA_CDL3BLACKCROWS_SFrameOpen, TA_CDL3BLACKCROWS_SFrameFill, TA_CDL3BLACKCROWS_SFrameClose,
+   { "CDL3BLACKCROWS", TA_CDL3BLACKCROWS_SFrameOpen, TA_CDL3BLACKCROWS_SFrameFill, TA_CDL3BLACKCROWS_SFrameUpdate, TA_CDL3BLACKCROWS_SFrameClose,
      4, TA_VIn_CDL3BLACKCROWS, 0, NULL, 1, TA_VOutIsInt_CDL3BLACKCROWS, 0, { -1, -1, -1 } },
-   { "CDL3INSIDE", TA_CDL3INSIDE_SFrameOpen, TA_CDL3INSIDE_SFrameFill, TA_CDL3INSIDE_SFrameClose,
+   { "CDL3INSIDE", TA_CDL3INSIDE_SFrameOpen, TA_CDL3INSIDE_SFrameFill, TA_CDL3INSIDE_SFrameUpdate, TA_CDL3INSIDE_SFrameClose,
      4, TA_VIn_CDL3INSIDE, 0, NULL, 1, TA_VOutIsInt_CDL3INSIDE, 0, { -1, -1, -1 } },
-   { "CDL3LINESTRIKE", TA_CDL3LINESTRIKE_SFrameOpen, TA_CDL3LINESTRIKE_SFrameFill, TA_CDL3LINESTRIKE_SFrameClose,
+   { "CDL3LINESTRIKE", TA_CDL3LINESTRIKE_SFrameOpen, TA_CDL3LINESTRIKE_SFrameFill, TA_CDL3LINESTRIKE_SFrameUpdate, TA_CDL3LINESTRIKE_SFrameClose,
      4, TA_VIn_CDL3LINESTRIKE, 0, NULL, 1, TA_VOutIsInt_CDL3LINESTRIKE, 0, { -1, -1, -1 } },
-   { "CDL3OUTSIDE", TA_CDL3OUTSIDE_SFrameOpen, TA_CDL3OUTSIDE_SFrameFill, TA_CDL3OUTSIDE_SFrameClose,
+   { "CDL3OUTSIDE", TA_CDL3OUTSIDE_SFrameOpen, TA_CDL3OUTSIDE_SFrameFill, TA_CDL3OUTSIDE_SFrameUpdate, TA_CDL3OUTSIDE_SFrameClose,
      4, TA_VIn_CDL3OUTSIDE, 0, NULL, 1, TA_VOutIsInt_CDL3OUTSIDE, 0, { -1, -1, -1 } },
-   { "CDL3STARSINSOUTH", TA_CDL3STARSINSOUTH_SFrameOpen, TA_CDL3STARSINSOUTH_SFrameFill, TA_CDL3STARSINSOUTH_SFrameClose,
+   { "CDL3STARSINSOUTH", TA_CDL3STARSINSOUTH_SFrameOpen, TA_CDL3STARSINSOUTH_SFrameFill, TA_CDL3STARSINSOUTH_SFrameUpdate, TA_CDL3STARSINSOUTH_SFrameClose,
      4, TA_VIn_CDL3STARSINSOUTH, 0, NULL, 1, TA_VOutIsInt_CDL3STARSINSOUTH, 0, { -1, -1, -1 } },
-   { "CDL3WHITESOLDIERS", TA_CDL3WHITESOLDIERS_SFrameOpen, TA_CDL3WHITESOLDIERS_SFrameFill, TA_CDL3WHITESOLDIERS_SFrameClose,
+   { "CDL3WHITESOLDIERS", TA_CDL3WHITESOLDIERS_SFrameOpen, TA_CDL3WHITESOLDIERS_SFrameFill, TA_CDL3WHITESOLDIERS_SFrameUpdate, TA_CDL3WHITESOLDIERS_SFrameClose,
      4, TA_VIn_CDL3WHITESOLDIERS, 0, NULL, 1, TA_VOutIsInt_CDL3WHITESOLDIERS, 0, { -1, -1, -1 } },
-   { "CDLABANDONEDBABY", TA_CDLABANDONEDBABY_SFrameOpen, TA_CDLABANDONEDBABY_SFrameFill, TA_CDLABANDONEDBABY_SFrameClose,
+   { "CDLABANDONEDBABY", TA_CDLABANDONEDBABY_SFrameOpen, TA_CDLABANDONEDBABY_SFrameFill, TA_CDLABANDONEDBABY_SFrameUpdate, TA_CDLABANDONEDBABY_SFrameClose,
      4, TA_VIn_CDLABANDONEDBABY, 1, TA_VOpt_CDLABANDONEDBABY, 1, TA_VOutIsInt_CDLABANDONEDBABY, 0, { -1, -1, -1 } },
-   { "CDLADVANCEBLOCK", TA_CDLADVANCEBLOCK_SFrameOpen, TA_CDLADVANCEBLOCK_SFrameFill, TA_CDLADVANCEBLOCK_SFrameClose,
+   { "CDLADVANCEBLOCK", TA_CDLADVANCEBLOCK_SFrameOpen, TA_CDLADVANCEBLOCK_SFrameFill, TA_CDLADVANCEBLOCK_SFrameUpdate, TA_CDLADVANCEBLOCK_SFrameClose,
      4, TA_VIn_CDLADVANCEBLOCK, 0, NULL, 1, TA_VOutIsInt_CDLADVANCEBLOCK, 0, { -1, -1, -1 } },
-   { "CDLBELTHOLD", TA_CDLBELTHOLD_SFrameOpen, TA_CDLBELTHOLD_SFrameFill, TA_CDLBELTHOLD_SFrameClose,
+   { "CDLBELTHOLD", TA_CDLBELTHOLD_SFrameOpen, TA_CDLBELTHOLD_SFrameFill, TA_CDLBELTHOLD_SFrameUpdate, TA_CDLBELTHOLD_SFrameClose,
      4, TA_VIn_CDLBELTHOLD, 0, NULL, 1, TA_VOutIsInt_CDLBELTHOLD, 0, { -1, -1, -1 } },
-   { "CDLBREAKAWAY", TA_CDLBREAKAWAY_SFrameOpen, TA_CDLBREAKAWAY_SFrameFill, TA_CDLBREAKAWAY_SFrameClose,
+   { "CDLBREAKAWAY", TA_CDLBREAKAWAY_SFrameOpen, TA_CDLBREAKAWAY_SFrameFill, TA_CDLBREAKAWAY_SFrameUpdate, TA_CDLBREAKAWAY_SFrameClose,
      4, TA_VIn_CDLBREAKAWAY, 0, NULL, 1, TA_VOutIsInt_CDLBREAKAWAY, 0, { -1, -1, -1 } },
-   { "CDLCLOSINGMARUBOZU", TA_CDLCLOSINGMARUBOZU_SFrameOpen, TA_CDLCLOSINGMARUBOZU_SFrameFill, TA_CDLCLOSINGMARUBOZU_SFrameClose,
+   { "CDLCLOSINGMARUBOZU", TA_CDLCLOSINGMARUBOZU_SFrameOpen, TA_CDLCLOSINGMARUBOZU_SFrameFill, TA_CDLCLOSINGMARUBOZU_SFrameUpdate, TA_CDLCLOSINGMARUBOZU_SFrameClose,
      4, TA_VIn_CDLCLOSINGMARUBOZU, 0, NULL, 1, TA_VOutIsInt_CDLCLOSINGMARUBOZU, 0, { -1, -1, -1 } },
-   { "CDLCONCEALBABYSWALL", TA_CDLCONCEALBABYSWALL_SFrameOpen, TA_CDLCONCEALBABYSWALL_SFrameFill, TA_CDLCONCEALBABYSWALL_SFrameClose,
+   { "CDLCONCEALBABYSWALL", TA_CDLCONCEALBABYSWALL_SFrameOpen, TA_CDLCONCEALBABYSWALL_SFrameFill, TA_CDLCONCEALBABYSWALL_SFrameUpdate, TA_CDLCONCEALBABYSWALL_SFrameClose,
      4, TA_VIn_CDLCONCEALBABYSWALL, 0, NULL, 1, TA_VOutIsInt_CDLCONCEALBABYSWALL, 0, { -1, -1, -1 } },
-   { "CDLCOUNTERATTACK", TA_CDLCOUNTERATTACK_SFrameOpen, TA_CDLCOUNTERATTACK_SFrameFill, TA_CDLCOUNTERATTACK_SFrameClose,
+   { "CDLCOUNTERATTACK", TA_CDLCOUNTERATTACK_SFrameOpen, TA_CDLCOUNTERATTACK_SFrameFill, TA_CDLCOUNTERATTACK_SFrameUpdate, TA_CDLCOUNTERATTACK_SFrameClose,
      4, TA_VIn_CDLCOUNTERATTACK, 0, NULL, 1, TA_VOutIsInt_CDLCOUNTERATTACK, 0, { -1, -1, -1 } },
-   { "CDLDARKCLOUDCOVER", TA_CDLDARKCLOUDCOVER_SFrameOpen, TA_CDLDARKCLOUDCOVER_SFrameFill, TA_CDLDARKCLOUDCOVER_SFrameClose,
+   { "CDLDARKCLOUDCOVER", TA_CDLDARKCLOUDCOVER_SFrameOpen, TA_CDLDARKCLOUDCOVER_SFrameFill, TA_CDLDARKCLOUDCOVER_SFrameUpdate, TA_CDLDARKCLOUDCOVER_SFrameClose,
      4, TA_VIn_CDLDARKCLOUDCOVER, 1, TA_VOpt_CDLDARKCLOUDCOVER, 1, TA_VOutIsInt_CDLDARKCLOUDCOVER, 0, { -1, -1, -1 } },
-   { "CDLDOJI", TA_CDLDOJI_SFrameOpen, TA_CDLDOJI_SFrameFill, TA_CDLDOJI_SFrameClose,
+   { "CDLDOJI", TA_CDLDOJI_SFrameOpen, TA_CDLDOJI_SFrameFill, TA_CDLDOJI_SFrameUpdate, TA_CDLDOJI_SFrameClose,
      4, TA_VIn_CDLDOJI, 0, NULL, 1, TA_VOutIsInt_CDLDOJI, 0, { -1, -1, -1 } },
-   { "CDLDOJISTAR", TA_CDLDOJISTAR_SFrameOpen, TA_CDLDOJISTAR_SFrameFill, TA_CDLDOJISTAR_SFrameClose,
+   { "CDLDOJISTAR", TA_CDLDOJISTAR_SFrameOpen, TA_CDLDOJISTAR_SFrameFill, TA_CDLDOJISTAR_SFrameUpdate, TA_CDLDOJISTAR_SFrameClose,
      4, TA_VIn_CDLDOJISTAR, 0, NULL, 1, TA_VOutIsInt_CDLDOJISTAR, 0, { -1, -1, -1 } },
-   { "CDLDRAGONFLYDOJI", TA_CDLDRAGONFLYDOJI_SFrameOpen, TA_CDLDRAGONFLYDOJI_SFrameFill, TA_CDLDRAGONFLYDOJI_SFrameClose,
+   { "CDLDRAGONFLYDOJI", TA_CDLDRAGONFLYDOJI_SFrameOpen, TA_CDLDRAGONFLYDOJI_SFrameFill, TA_CDLDRAGONFLYDOJI_SFrameUpdate, TA_CDLDRAGONFLYDOJI_SFrameClose,
      4, TA_VIn_CDLDRAGONFLYDOJI, 0, NULL, 1, TA_VOutIsInt_CDLDRAGONFLYDOJI, 0, { -1, -1, -1 } },
-   { "CDLENGULFING", TA_CDLENGULFING_SFrameOpen, TA_CDLENGULFING_SFrameFill, TA_CDLENGULFING_SFrameClose,
+   { "CDLENGULFING", TA_CDLENGULFING_SFrameOpen, TA_CDLENGULFING_SFrameFill, TA_CDLENGULFING_SFrameUpdate, TA_CDLENGULFING_SFrameClose,
      4, TA_VIn_CDLENGULFING, 0, NULL, 1, TA_VOutIsInt_CDLENGULFING, 0, { -1, -1, -1 } },
-   { "CDLEVENINGDOJISTAR", TA_CDLEVENINGDOJISTAR_SFrameOpen, TA_CDLEVENINGDOJISTAR_SFrameFill, TA_CDLEVENINGDOJISTAR_SFrameClose,
+   { "CDLEVENINGDOJISTAR", TA_CDLEVENINGDOJISTAR_SFrameOpen, TA_CDLEVENINGDOJISTAR_SFrameFill, TA_CDLEVENINGDOJISTAR_SFrameUpdate, TA_CDLEVENINGDOJISTAR_SFrameClose,
      4, TA_VIn_CDLEVENINGDOJISTAR, 1, TA_VOpt_CDLEVENINGDOJISTAR, 1, TA_VOutIsInt_CDLEVENINGDOJISTAR, 0, { -1, -1, -1 } },
-   { "CDLEVENINGSTAR", TA_CDLEVENINGSTAR_SFrameOpen, TA_CDLEVENINGSTAR_SFrameFill, TA_CDLEVENINGSTAR_SFrameClose,
+   { "CDLEVENINGSTAR", TA_CDLEVENINGSTAR_SFrameOpen, TA_CDLEVENINGSTAR_SFrameFill, TA_CDLEVENINGSTAR_SFrameUpdate, TA_CDLEVENINGSTAR_SFrameClose,
      4, TA_VIn_CDLEVENINGSTAR, 1, TA_VOpt_CDLEVENINGSTAR, 1, TA_VOutIsInt_CDLEVENINGSTAR, 0, { -1, -1, -1 } },
-   { "CDLGAPSIDESIDEWHITE", TA_CDLGAPSIDESIDEWHITE_SFrameOpen, TA_CDLGAPSIDESIDEWHITE_SFrameFill, TA_CDLGAPSIDESIDEWHITE_SFrameClose,
+   { "CDLGAPSIDESIDEWHITE", TA_CDLGAPSIDESIDEWHITE_SFrameOpen, TA_CDLGAPSIDESIDEWHITE_SFrameFill, TA_CDLGAPSIDESIDEWHITE_SFrameUpdate, TA_CDLGAPSIDESIDEWHITE_SFrameClose,
      4, TA_VIn_CDLGAPSIDESIDEWHITE, 0, NULL, 1, TA_VOutIsInt_CDLGAPSIDESIDEWHITE, 0, { -1, -1, -1 } },
-   { "CDLGRAVESTONEDOJI", TA_CDLGRAVESTONEDOJI_SFrameOpen, TA_CDLGRAVESTONEDOJI_SFrameFill, TA_CDLGRAVESTONEDOJI_SFrameClose,
+   { "CDLGRAVESTONEDOJI", TA_CDLGRAVESTONEDOJI_SFrameOpen, TA_CDLGRAVESTONEDOJI_SFrameFill, TA_CDLGRAVESTONEDOJI_SFrameUpdate, TA_CDLGRAVESTONEDOJI_SFrameClose,
      4, TA_VIn_CDLGRAVESTONEDOJI, 0, NULL, 1, TA_VOutIsInt_CDLGRAVESTONEDOJI, 0, { -1, -1, -1 } },
-   { "CDLHAMMER", TA_CDLHAMMER_SFrameOpen, TA_CDLHAMMER_SFrameFill, TA_CDLHAMMER_SFrameClose,
+   { "CDLHAMMER", TA_CDLHAMMER_SFrameOpen, TA_CDLHAMMER_SFrameFill, TA_CDLHAMMER_SFrameUpdate, TA_CDLHAMMER_SFrameClose,
      4, TA_VIn_CDLHAMMER, 0, NULL, 1, TA_VOutIsInt_CDLHAMMER, 0, { -1, -1, -1 } },
-   { "CDLHANGINGMAN", TA_CDLHANGINGMAN_SFrameOpen, TA_CDLHANGINGMAN_SFrameFill, TA_CDLHANGINGMAN_SFrameClose,
+   { "CDLHANGINGMAN", TA_CDLHANGINGMAN_SFrameOpen, TA_CDLHANGINGMAN_SFrameFill, TA_CDLHANGINGMAN_SFrameUpdate, TA_CDLHANGINGMAN_SFrameClose,
      4, TA_VIn_CDLHANGINGMAN, 0, NULL, 1, TA_VOutIsInt_CDLHANGINGMAN, 0, { -1, -1, -1 } },
-   { "CDLHARAMI", TA_CDLHARAMI_SFrameOpen, TA_CDLHARAMI_SFrameFill, TA_CDLHARAMI_SFrameClose,
+   { "CDLHARAMI", TA_CDLHARAMI_SFrameOpen, TA_CDLHARAMI_SFrameFill, TA_CDLHARAMI_SFrameUpdate, TA_CDLHARAMI_SFrameClose,
      4, TA_VIn_CDLHARAMI, 0, NULL, 1, TA_VOutIsInt_CDLHARAMI, 0, { -1, -1, -1 } },
-   { "CDLHARAMICROSS", TA_CDLHARAMICROSS_SFrameOpen, TA_CDLHARAMICROSS_SFrameFill, TA_CDLHARAMICROSS_SFrameClose,
+   { "CDLHARAMICROSS", TA_CDLHARAMICROSS_SFrameOpen, TA_CDLHARAMICROSS_SFrameFill, TA_CDLHARAMICROSS_SFrameUpdate, TA_CDLHARAMICROSS_SFrameClose,
      4, TA_VIn_CDLHARAMICROSS, 0, NULL, 1, TA_VOutIsInt_CDLHARAMICROSS, 0, { -1, -1, -1 } },
-   { "CDLHIGHWAVE", TA_CDLHIGHWAVE_SFrameOpen, TA_CDLHIGHWAVE_SFrameFill, TA_CDLHIGHWAVE_SFrameClose,
+   { "CDLHIGHWAVE", TA_CDLHIGHWAVE_SFrameOpen, TA_CDLHIGHWAVE_SFrameFill, TA_CDLHIGHWAVE_SFrameUpdate, TA_CDLHIGHWAVE_SFrameClose,
      4, TA_VIn_CDLHIGHWAVE, 0, NULL, 1, TA_VOutIsInt_CDLHIGHWAVE, 0, { -1, -1, -1 } },
-   { "CDLHIKKAKE", TA_CDLHIKKAKE_SFrameOpen, TA_CDLHIKKAKE_SFrameFill, TA_CDLHIKKAKE_SFrameClose,
+   { "CDLHIKKAKE", TA_CDLHIKKAKE_SFrameOpen, TA_CDLHIKKAKE_SFrameFill, TA_CDLHIKKAKE_SFrameUpdate, TA_CDLHIKKAKE_SFrameClose,
      4, TA_VIn_CDLHIKKAKE, 0, NULL, 1, TA_VOutIsInt_CDLHIKKAKE, 0, { -1, -1, -1 } },
-   { "CDLHIKKAKEMOD", TA_CDLHIKKAKEMOD_SFrameOpen, TA_CDLHIKKAKEMOD_SFrameFill, TA_CDLHIKKAKEMOD_SFrameClose,
+   { "CDLHIKKAKEMOD", TA_CDLHIKKAKEMOD_SFrameOpen, TA_CDLHIKKAKEMOD_SFrameFill, TA_CDLHIKKAKEMOD_SFrameUpdate, TA_CDLHIKKAKEMOD_SFrameClose,
      4, TA_VIn_CDLHIKKAKEMOD, 0, NULL, 1, TA_VOutIsInt_CDLHIKKAKEMOD, 0, { -1, -1, -1 } },
-   { "CDLHOMINGPIGEON", TA_CDLHOMINGPIGEON_SFrameOpen, TA_CDLHOMINGPIGEON_SFrameFill, TA_CDLHOMINGPIGEON_SFrameClose,
+   { "CDLHOMINGPIGEON", TA_CDLHOMINGPIGEON_SFrameOpen, TA_CDLHOMINGPIGEON_SFrameFill, TA_CDLHOMINGPIGEON_SFrameUpdate, TA_CDLHOMINGPIGEON_SFrameClose,
      4, TA_VIn_CDLHOMINGPIGEON, 0, NULL, 1, TA_VOutIsInt_CDLHOMINGPIGEON, 0, { -1, -1, -1 } },
-   { "CDLIDENTICAL3CROWS", TA_CDLIDENTICAL3CROWS_SFrameOpen, TA_CDLIDENTICAL3CROWS_SFrameFill, TA_CDLIDENTICAL3CROWS_SFrameClose,
+   { "CDLIDENTICAL3CROWS", TA_CDLIDENTICAL3CROWS_SFrameOpen, TA_CDLIDENTICAL3CROWS_SFrameFill, TA_CDLIDENTICAL3CROWS_SFrameUpdate, TA_CDLIDENTICAL3CROWS_SFrameClose,
      4, TA_VIn_CDLIDENTICAL3CROWS, 0, NULL, 1, TA_VOutIsInt_CDLIDENTICAL3CROWS, 0, { -1, -1, -1 } },
-   { "CDLINNECK", TA_CDLINNECK_SFrameOpen, TA_CDLINNECK_SFrameFill, TA_CDLINNECK_SFrameClose,
+   { "CDLINNECK", TA_CDLINNECK_SFrameOpen, TA_CDLINNECK_SFrameFill, TA_CDLINNECK_SFrameUpdate, TA_CDLINNECK_SFrameClose,
      4, TA_VIn_CDLINNECK, 0, NULL, 1, TA_VOutIsInt_CDLINNECK, 0, { -1, -1, -1 } },
-   { "CDLINVERTEDHAMMER", TA_CDLINVERTEDHAMMER_SFrameOpen, TA_CDLINVERTEDHAMMER_SFrameFill, TA_CDLINVERTEDHAMMER_SFrameClose,
+   { "CDLINVERTEDHAMMER", TA_CDLINVERTEDHAMMER_SFrameOpen, TA_CDLINVERTEDHAMMER_SFrameFill, TA_CDLINVERTEDHAMMER_SFrameUpdate, TA_CDLINVERTEDHAMMER_SFrameClose,
      4, TA_VIn_CDLINVERTEDHAMMER, 0, NULL, 1, TA_VOutIsInt_CDLINVERTEDHAMMER, 0, { -1, -1, -1 } },
-   { "CDLKICKING", TA_CDLKICKING_SFrameOpen, TA_CDLKICKING_SFrameFill, TA_CDLKICKING_SFrameClose,
+   { "CDLKICKING", TA_CDLKICKING_SFrameOpen, TA_CDLKICKING_SFrameFill, TA_CDLKICKING_SFrameUpdate, TA_CDLKICKING_SFrameClose,
      4, TA_VIn_CDLKICKING, 0, NULL, 1, TA_VOutIsInt_CDLKICKING, 0, { -1, -1, -1 } },
-   { "CDLKICKINGBYLENGTH", TA_CDLKICKINGBYLENGTH_SFrameOpen, TA_CDLKICKINGBYLENGTH_SFrameFill, TA_CDLKICKINGBYLENGTH_SFrameClose,
+   { "CDLKICKINGBYLENGTH", TA_CDLKICKINGBYLENGTH_SFrameOpen, TA_CDLKICKINGBYLENGTH_SFrameFill, TA_CDLKICKINGBYLENGTH_SFrameUpdate, TA_CDLKICKINGBYLENGTH_SFrameClose,
      4, TA_VIn_CDLKICKINGBYLENGTH, 0, NULL, 1, TA_VOutIsInt_CDLKICKINGBYLENGTH, 0, { -1, -1, -1 } },
-   { "CDLLADDERBOTTOM", TA_CDLLADDERBOTTOM_SFrameOpen, TA_CDLLADDERBOTTOM_SFrameFill, TA_CDLLADDERBOTTOM_SFrameClose,
+   { "CDLLADDERBOTTOM", TA_CDLLADDERBOTTOM_SFrameOpen, TA_CDLLADDERBOTTOM_SFrameFill, TA_CDLLADDERBOTTOM_SFrameUpdate, TA_CDLLADDERBOTTOM_SFrameClose,
      4, TA_VIn_CDLLADDERBOTTOM, 0, NULL, 1, TA_VOutIsInt_CDLLADDERBOTTOM, 0, { -1, -1, -1 } },
-   { "CDLLONGLEGGEDDOJI", TA_CDLLONGLEGGEDDOJI_SFrameOpen, TA_CDLLONGLEGGEDDOJI_SFrameFill, TA_CDLLONGLEGGEDDOJI_SFrameClose,
+   { "CDLLONGLEGGEDDOJI", TA_CDLLONGLEGGEDDOJI_SFrameOpen, TA_CDLLONGLEGGEDDOJI_SFrameFill, TA_CDLLONGLEGGEDDOJI_SFrameUpdate, TA_CDLLONGLEGGEDDOJI_SFrameClose,
      4, TA_VIn_CDLLONGLEGGEDDOJI, 0, NULL, 1, TA_VOutIsInt_CDLLONGLEGGEDDOJI, 0, { -1, -1, -1 } },
-   { "CDLLONGLINE", TA_CDLLONGLINE_SFrameOpen, TA_CDLLONGLINE_SFrameFill, TA_CDLLONGLINE_SFrameClose,
+   { "CDLLONGLINE", TA_CDLLONGLINE_SFrameOpen, TA_CDLLONGLINE_SFrameFill, TA_CDLLONGLINE_SFrameUpdate, TA_CDLLONGLINE_SFrameClose,
      4, TA_VIn_CDLLONGLINE, 0, NULL, 1, TA_VOutIsInt_CDLLONGLINE, 0, { -1, -1, -1 } },
-   { "CDLMARUBOZU", TA_CDLMARUBOZU_SFrameOpen, TA_CDLMARUBOZU_SFrameFill, TA_CDLMARUBOZU_SFrameClose,
+   { "CDLMARUBOZU", TA_CDLMARUBOZU_SFrameOpen, TA_CDLMARUBOZU_SFrameFill, TA_CDLMARUBOZU_SFrameUpdate, TA_CDLMARUBOZU_SFrameClose,
      4, TA_VIn_CDLMARUBOZU, 0, NULL, 1, TA_VOutIsInt_CDLMARUBOZU, 0, { -1, -1, -1 } },
-   { "CDLMATCHINGLOW", TA_CDLMATCHINGLOW_SFrameOpen, TA_CDLMATCHINGLOW_SFrameFill, TA_CDLMATCHINGLOW_SFrameClose,
+   { "CDLMATCHINGLOW", TA_CDLMATCHINGLOW_SFrameOpen, TA_CDLMATCHINGLOW_SFrameFill, TA_CDLMATCHINGLOW_SFrameUpdate, TA_CDLMATCHINGLOW_SFrameClose,
      4, TA_VIn_CDLMATCHINGLOW, 0, NULL, 1, TA_VOutIsInt_CDLMATCHINGLOW, 0, { -1, -1, -1 } },
-   { "CDLMATHOLD", TA_CDLMATHOLD_SFrameOpen, TA_CDLMATHOLD_SFrameFill, TA_CDLMATHOLD_SFrameClose,
+   { "CDLMATHOLD", TA_CDLMATHOLD_SFrameOpen, TA_CDLMATHOLD_SFrameFill, TA_CDLMATHOLD_SFrameUpdate, TA_CDLMATHOLD_SFrameClose,
      4, TA_VIn_CDLMATHOLD, 1, TA_VOpt_CDLMATHOLD, 1, TA_VOutIsInt_CDLMATHOLD, 0, { -1, -1, -1 } },
-   { "CDLMORNINGDOJISTAR", TA_CDLMORNINGDOJISTAR_SFrameOpen, TA_CDLMORNINGDOJISTAR_SFrameFill, TA_CDLMORNINGDOJISTAR_SFrameClose,
+   { "CDLMORNINGDOJISTAR", TA_CDLMORNINGDOJISTAR_SFrameOpen, TA_CDLMORNINGDOJISTAR_SFrameFill, TA_CDLMORNINGDOJISTAR_SFrameUpdate, TA_CDLMORNINGDOJISTAR_SFrameClose,
      4, TA_VIn_CDLMORNINGDOJISTAR, 1, TA_VOpt_CDLMORNINGDOJISTAR, 1, TA_VOutIsInt_CDLMORNINGDOJISTAR, 0, { -1, -1, -1 } },
-   { "CDLMORNINGSTAR", TA_CDLMORNINGSTAR_SFrameOpen, TA_CDLMORNINGSTAR_SFrameFill, TA_CDLMORNINGSTAR_SFrameClose,
+   { "CDLMORNINGSTAR", TA_CDLMORNINGSTAR_SFrameOpen, TA_CDLMORNINGSTAR_SFrameFill, TA_CDLMORNINGSTAR_SFrameUpdate, TA_CDLMORNINGSTAR_SFrameClose,
      4, TA_VIn_CDLMORNINGSTAR, 1, TA_VOpt_CDLMORNINGSTAR, 1, TA_VOutIsInt_CDLMORNINGSTAR, 0, { -1, -1, -1 } },
-   { "CDLONNECK", TA_CDLONNECK_SFrameOpen, TA_CDLONNECK_SFrameFill, TA_CDLONNECK_SFrameClose,
+   { "CDLONNECK", TA_CDLONNECK_SFrameOpen, TA_CDLONNECK_SFrameFill, TA_CDLONNECK_SFrameUpdate, TA_CDLONNECK_SFrameClose,
      4, TA_VIn_CDLONNECK, 0, NULL, 1, TA_VOutIsInt_CDLONNECK, 0, { -1, -1, -1 } },
-   { "CDLPIERCING", TA_CDLPIERCING_SFrameOpen, TA_CDLPIERCING_SFrameFill, TA_CDLPIERCING_SFrameClose,
+   { "CDLPIERCING", TA_CDLPIERCING_SFrameOpen, TA_CDLPIERCING_SFrameFill, TA_CDLPIERCING_SFrameUpdate, TA_CDLPIERCING_SFrameClose,
      4, TA_VIn_CDLPIERCING, 0, NULL, 1, TA_VOutIsInt_CDLPIERCING, 0, { -1, -1, -1 } },
-   { "CDLRICKSHAWMAN", TA_CDLRICKSHAWMAN_SFrameOpen, TA_CDLRICKSHAWMAN_SFrameFill, TA_CDLRICKSHAWMAN_SFrameClose,
+   { "CDLRICKSHAWMAN", TA_CDLRICKSHAWMAN_SFrameOpen, TA_CDLRICKSHAWMAN_SFrameFill, TA_CDLRICKSHAWMAN_SFrameUpdate, TA_CDLRICKSHAWMAN_SFrameClose,
      4, TA_VIn_CDLRICKSHAWMAN, 0, NULL, 1, TA_VOutIsInt_CDLRICKSHAWMAN, 0, { -1, -1, -1 } },
-   { "CDLRISEFALL3METHODS", TA_CDLRISEFALL3METHODS_SFrameOpen, TA_CDLRISEFALL3METHODS_SFrameFill, TA_CDLRISEFALL3METHODS_SFrameClose,
+   { "CDLRISEFALL3METHODS", TA_CDLRISEFALL3METHODS_SFrameOpen, TA_CDLRISEFALL3METHODS_SFrameFill, TA_CDLRISEFALL3METHODS_SFrameUpdate, TA_CDLRISEFALL3METHODS_SFrameClose,
      4, TA_VIn_CDLRISEFALL3METHODS, 0, NULL, 1, TA_VOutIsInt_CDLRISEFALL3METHODS, 0, { -1, -1, -1 } },
-   { "CDLSEPARATINGLINES", TA_CDLSEPARATINGLINES_SFrameOpen, TA_CDLSEPARATINGLINES_SFrameFill, TA_CDLSEPARATINGLINES_SFrameClose,
+   { "CDLSEPARATINGLINES", TA_CDLSEPARATINGLINES_SFrameOpen, TA_CDLSEPARATINGLINES_SFrameFill, TA_CDLSEPARATINGLINES_SFrameUpdate, TA_CDLSEPARATINGLINES_SFrameClose,
      4, TA_VIn_CDLSEPARATINGLINES, 0, NULL, 1, TA_VOutIsInt_CDLSEPARATINGLINES, 0, { -1, -1, -1 } },
-   { "CDLSHOOTINGSTAR", TA_CDLSHOOTINGSTAR_SFrameOpen, TA_CDLSHOOTINGSTAR_SFrameFill, TA_CDLSHOOTINGSTAR_SFrameClose,
+   { "CDLSHOOTINGSTAR", TA_CDLSHOOTINGSTAR_SFrameOpen, TA_CDLSHOOTINGSTAR_SFrameFill, TA_CDLSHOOTINGSTAR_SFrameUpdate, TA_CDLSHOOTINGSTAR_SFrameClose,
      4, TA_VIn_CDLSHOOTINGSTAR, 0, NULL, 1, TA_VOutIsInt_CDLSHOOTINGSTAR, 0, { -1, -1, -1 } },
-   { "CDLSHORTLINE", TA_CDLSHORTLINE_SFrameOpen, TA_CDLSHORTLINE_SFrameFill, TA_CDLSHORTLINE_SFrameClose,
+   { "CDLSHORTLINE", TA_CDLSHORTLINE_SFrameOpen, TA_CDLSHORTLINE_SFrameFill, TA_CDLSHORTLINE_SFrameUpdate, TA_CDLSHORTLINE_SFrameClose,
      4, TA_VIn_CDLSHORTLINE, 0, NULL, 1, TA_VOutIsInt_CDLSHORTLINE, 0, { -1, -1, -1 } },
-   { "CDLSPINNINGTOP", TA_CDLSPINNINGTOP_SFrameOpen, TA_CDLSPINNINGTOP_SFrameFill, TA_CDLSPINNINGTOP_SFrameClose,
+   { "CDLSPINNINGTOP", TA_CDLSPINNINGTOP_SFrameOpen, TA_CDLSPINNINGTOP_SFrameFill, TA_CDLSPINNINGTOP_SFrameUpdate, TA_CDLSPINNINGTOP_SFrameClose,
      4, TA_VIn_CDLSPINNINGTOP, 0, NULL, 1, TA_VOutIsInt_CDLSPINNINGTOP, 0, { -1, -1, -1 } },
-   { "CDLSTALLEDPATTERN", TA_CDLSTALLEDPATTERN_SFrameOpen, TA_CDLSTALLEDPATTERN_SFrameFill, TA_CDLSTALLEDPATTERN_SFrameClose,
+   { "CDLSTALLEDPATTERN", TA_CDLSTALLEDPATTERN_SFrameOpen, TA_CDLSTALLEDPATTERN_SFrameFill, TA_CDLSTALLEDPATTERN_SFrameUpdate, TA_CDLSTALLEDPATTERN_SFrameClose,
      4, TA_VIn_CDLSTALLEDPATTERN, 0, NULL, 1, TA_VOutIsInt_CDLSTALLEDPATTERN, 0, { -1, -1, -1 } },
-   { "CDLSTICKSANDWICH", TA_CDLSTICKSANDWICH_SFrameOpen, TA_CDLSTICKSANDWICH_SFrameFill, TA_CDLSTICKSANDWICH_SFrameClose,
+   { "CDLSTICKSANDWICH", TA_CDLSTICKSANDWICH_SFrameOpen, TA_CDLSTICKSANDWICH_SFrameFill, TA_CDLSTICKSANDWICH_SFrameUpdate, TA_CDLSTICKSANDWICH_SFrameClose,
      4, TA_VIn_CDLSTICKSANDWICH, 0, NULL, 1, TA_VOutIsInt_CDLSTICKSANDWICH, 0, { -1, -1, -1 } },
-   { "CDLTAKURI", TA_CDLTAKURI_SFrameOpen, TA_CDLTAKURI_SFrameFill, TA_CDLTAKURI_SFrameClose,
+   { "CDLTAKURI", TA_CDLTAKURI_SFrameOpen, TA_CDLTAKURI_SFrameFill, TA_CDLTAKURI_SFrameUpdate, TA_CDLTAKURI_SFrameClose,
      4, TA_VIn_CDLTAKURI, 0, NULL, 1, TA_VOutIsInt_CDLTAKURI, 0, { -1, -1, -1 } },
-   { "CDLTASUKIGAP", TA_CDLTASUKIGAP_SFrameOpen, TA_CDLTASUKIGAP_SFrameFill, TA_CDLTASUKIGAP_SFrameClose,
+   { "CDLTASUKIGAP", TA_CDLTASUKIGAP_SFrameOpen, TA_CDLTASUKIGAP_SFrameFill, TA_CDLTASUKIGAP_SFrameUpdate, TA_CDLTASUKIGAP_SFrameClose,
      4, TA_VIn_CDLTASUKIGAP, 0, NULL, 1, TA_VOutIsInt_CDLTASUKIGAP, 0, { -1, -1, -1 } },
-   { "CDLTHRUSTING", TA_CDLTHRUSTING_SFrameOpen, TA_CDLTHRUSTING_SFrameFill, TA_CDLTHRUSTING_SFrameClose,
+   { "CDLTHRUSTING", TA_CDLTHRUSTING_SFrameOpen, TA_CDLTHRUSTING_SFrameFill, TA_CDLTHRUSTING_SFrameUpdate, TA_CDLTHRUSTING_SFrameClose,
      4, TA_VIn_CDLTHRUSTING, 0, NULL, 1, TA_VOutIsInt_CDLTHRUSTING, 0, { -1, -1, -1 } },
-   { "CDLTRISTAR", TA_CDLTRISTAR_SFrameOpen, TA_CDLTRISTAR_SFrameFill, TA_CDLTRISTAR_SFrameClose,
+   { "CDLTRISTAR", TA_CDLTRISTAR_SFrameOpen, TA_CDLTRISTAR_SFrameFill, TA_CDLTRISTAR_SFrameUpdate, TA_CDLTRISTAR_SFrameClose,
      4, TA_VIn_CDLTRISTAR, 0, NULL, 1, TA_VOutIsInt_CDLTRISTAR, 0, { -1, -1, -1 } },
-   { "CDLUNIQUE3RIVER", TA_CDLUNIQUE3RIVER_SFrameOpen, TA_CDLUNIQUE3RIVER_SFrameFill, TA_CDLUNIQUE3RIVER_SFrameClose,
+   { "CDLUNIQUE3RIVER", TA_CDLUNIQUE3RIVER_SFrameOpen, TA_CDLUNIQUE3RIVER_SFrameFill, TA_CDLUNIQUE3RIVER_SFrameUpdate, TA_CDLUNIQUE3RIVER_SFrameClose,
      4, TA_VIn_CDLUNIQUE3RIVER, 0, NULL, 1, TA_VOutIsInt_CDLUNIQUE3RIVER, 0, { -1, -1, -1 } },
-   { "CDLUPSIDEGAP2CROWS", TA_CDLUPSIDEGAP2CROWS_SFrameOpen, TA_CDLUPSIDEGAP2CROWS_SFrameFill, TA_CDLUPSIDEGAP2CROWS_SFrameClose,
+   { "CDLUPSIDEGAP2CROWS", TA_CDLUPSIDEGAP2CROWS_SFrameOpen, TA_CDLUPSIDEGAP2CROWS_SFrameFill, TA_CDLUPSIDEGAP2CROWS_SFrameUpdate, TA_CDLUPSIDEGAP2CROWS_SFrameClose,
      4, TA_VIn_CDLUPSIDEGAP2CROWS, 0, NULL, 1, TA_VOutIsInt_CDLUPSIDEGAP2CROWS, 0, { -1, -1, -1 } },
-   { "CDLXSIDEGAP3METHODS", TA_CDLXSIDEGAP3METHODS_SFrameOpen, TA_CDLXSIDEGAP3METHODS_SFrameFill, TA_CDLXSIDEGAP3METHODS_SFrameClose,
+   { "CDLXSIDEGAP3METHODS", TA_CDLXSIDEGAP3METHODS_SFrameOpen, TA_CDLXSIDEGAP3METHODS_SFrameFill, TA_CDLXSIDEGAP3METHODS_SFrameUpdate, TA_CDLXSIDEGAP3METHODS_SFrameClose,
      4, TA_VIn_CDLXSIDEGAP3METHODS, 0, NULL, 1, TA_VOutIsInt_CDLXSIDEGAP3METHODS, 0, { -1, -1, -1 } },
-   { "CE", TA_CE_SFrameOpen, TA_CE_SFrameFill, TA_CE_SFrameClose,
+   { "CE", TA_CE_SFrameOpen, TA_CE_SFrameFill, TA_CE_SFrameUpdate, TA_CE_SFrameClose,
      3, TA_VIn_CE, 2, TA_VOpt_CE, 2, TA_VOutIsInt_CE, 0, { -1, -1, -1 } },
-   { "CEIL", TA_CEIL_SFrameOpen, TA_CEIL_SFrameFill, TA_CEIL_SFrameClose,
+   { "CEIL", TA_CEIL_SFrameOpen, TA_CEIL_SFrameFill, TA_CEIL_SFrameUpdate, TA_CEIL_SFrameClose,
      1, TA_VIn_CEIL, 0, NULL, 1, TA_VOutIsInt_CEIL, 0, { -1, -1, -1 } },
-   { "CG", TA_CG_SFrameOpen, TA_CG_SFrameFill, TA_CG_SFrameClose,
+   { "CG", TA_CG_SFrameOpen, TA_CG_SFrameFill, TA_CG_SFrameUpdate, TA_CG_SFrameClose,
      1, TA_VIn_CG, 1, TA_VOpt_CG, 1, TA_VOutIsInt_CG, 0, { -1, -1, -1 } },
-   { "CHOP", TA_CHOP_SFrameOpen, TA_CHOP_SFrameFill, TA_CHOP_SFrameClose,
+   { "CHOP", TA_CHOP_SFrameOpen, TA_CHOP_SFrameFill, TA_CHOP_SFrameUpdate, TA_CHOP_SFrameClose,
      3, TA_VIn_CHOP, 1, TA_VOpt_CHOP, 1, TA_VOutIsInt_CHOP, 0, { -1, -1, -1 } },
-   { "CHOPTR", TA_CHOPTR_SFrameOpen, TA_CHOPTR_SFrameFill, TA_CHOPTR_SFrameClose,
+   { "CHOPTR", TA_CHOPTR_SFrameOpen, TA_CHOPTR_SFrameFill, TA_CHOPTR_SFrameUpdate, TA_CHOPTR_SFrameClose,
      3, TA_VIn_CHOPTR, 1, TA_VOpt_CHOPTR, 1, TA_VOutIsInt_CHOPTR, 0, { -1, -1, -1 } },
-   { "CKSP", TA_CKSP_SFrameOpen, TA_CKSP_SFrameFill, TA_CKSP_SFrameClose,
+   { "CKSP", TA_CKSP_SFrameOpen, TA_CKSP_SFrameFill, TA_CKSP_SFrameUpdate, TA_CKSP_SFrameClose,
      3, TA_VIn_CKSP, 3, TA_VOpt_CKSP, 2, TA_VOutIsInt_CKSP, 0, { -1, -1, -1 } },
-   { "CMF", TA_CMF_SFrameOpen, TA_CMF_SFrameFill, TA_CMF_SFrameClose,
+   { "CMF", TA_CMF_SFrameOpen, TA_CMF_SFrameFill, TA_CMF_SFrameUpdate, TA_CMF_SFrameClose,
      4, TA_VIn_CMF, 1, TA_VOpt_CMF, 1, TA_VOutIsInt_CMF, 0, { -1, -1, -1 } },
-   { "CMO", TA_CMO_SFrameOpen, TA_CMO_SFrameFill, TA_CMO_SFrameClose,
+   { "CMO", TA_CMO_SFrameOpen, TA_CMO_SFrameFill, TA_CMO_SFrameUpdate, TA_CMO_SFrameClose,
      1, TA_VIn_CMO, 1, TA_VOpt_CMO, 1, TA_VOutIsInt_CMO, 0, { -1, -1, -1 } },
-   { "CMOU", TA_CMOU_SFrameOpen, TA_CMOU_SFrameFill, TA_CMOU_SFrameClose,
+   { "CMOU", TA_CMOU_SFrameOpen, TA_CMOU_SFrameFill, TA_CMOU_SFrameUpdate, TA_CMOU_SFrameClose,
      1, TA_VIn_CMOU, 1, TA_VOpt_CMOU, 1, TA_VOutIsInt_CMOU, 0, { -1, -1, -1 } },
-   { "COPPOCK", TA_COPPOCK_SFrameOpen, TA_COPPOCK_SFrameFill, TA_COPPOCK_SFrameClose,
+   { "COPPOCK", TA_COPPOCK_SFrameOpen, TA_COPPOCK_SFrameFill, TA_COPPOCK_SFrameUpdate, TA_COPPOCK_SFrameClose,
      1, TA_VIn_COPPOCK, 3, TA_VOpt_COPPOCK, 1, TA_VOutIsInt_COPPOCK, 0, { -1, -1, -1 } },
-   { "CORREL", TA_CORREL_SFrameOpen, TA_CORREL_SFrameFill, TA_CORREL_SFrameClose,
+   { "CORREL", TA_CORREL_SFrameOpen, TA_CORREL_SFrameFill, TA_CORREL_SFrameUpdate, TA_CORREL_SFrameClose,
      2, TA_VIn_CORREL, 1, TA_VOpt_CORREL, 1, TA_VOutIsInt_CORREL, 0, { -1, -1, -1 } },
-   { "COS", TA_COS_SFrameOpen, TA_COS_SFrameFill, TA_COS_SFrameClose,
+   { "COS", TA_COS_SFrameOpen, TA_COS_SFrameFill, TA_COS_SFrameUpdate, TA_COS_SFrameClose,
      1, TA_VIn_COS, 0, NULL, 1, TA_VOutIsInt_COS, 0, { -1, -1, -1 } },
-   { "COSH", TA_COSH_SFrameOpen, TA_COSH_SFrameFill, TA_COSH_SFrameClose,
+   { "COSH", TA_COSH_SFrameOpen, TA_COSH_SFrameFill, TA_COSH_SFrameUpdate, TA_COSH_SFrameClose,
      1, TA_VIn_COSH, 0, NULL, 1, TA_VOutIsInt_COSH, 0, { -1, -1, -1 } },
-   { "CPR", TA_CPR_SFrameOpen, TA_CPR_SFrameFill, TA_CPR_SFrameClose,
+   { "CPR", TA_CPR_SFrameOpen, TA_CPR_SFrameFill, TA_CPR_SFrameUpdate, TA_CPR_SFrameClose,
      3, TA_VIn_CPR, 0, NULL, 3, TA_VOutIsInt_CPR, 0, { -1, -1, -1 } },
-   { "CRSI", TA_CRSI_SFrameOpen, TA_CRSI_SFrameFill, TA_CRSI_SFrameClose,
+   { "CRSI", TA_CRSI_SFrameOpen, TA_CRSI_SFrameFill, TA_CRSI_SFrameUpdate, TA_CRSI_SFrameClose,
      1, TA_VIn_CRSI, 3, TA_VOpt_CRSI, 1, TA_VOutIsInt_CRSI, 0, { -1, -1, -1 } },
-   { "CTI", TA_CTI_SFrameOpen, TA_CTI_SFrameFill, TA_CTI_SFrameClose,
+   { "CTI", TA_CTI_SFrameOpen, TA_CTI_SFrameFill, TA_CTI_SFrameUpdate, TA_CTI_SFrameClose,
      1, TA_VIn_CTI, 1, TA_VOpt_CTI, 1, TA_VOutIsInt_CTI, 0, { -1, -1, -1 } },
-   { "CUMSUM", TA_CUMSUM_SFrameOpen, TA_CUMSUM_SFrameFill, TA_CUMSUM_SFrameClose,
+   { "CUMSUM", TA_CUMSUM_SFrameOpen, TA_CUMSUM_SFrameFill, TA_CUMSUM_SFrameUpdate, TA_CUMSUM_SFrameClose,
      1, TA_VIn_CUMSUM, 0, NULL, 1, TA_VOutIsInt_CUMSUM, 0, { -1, -1, -1 } },
-   { "CVI", TA_CVI_SFrameOpen, TA_CVI_SFrameFill, TA_CVI_SFrameClose,
+   { "CVI", TA_CVI_SFrameOpen, TA_CVI_SFrameFill, TA_CVI_SFrameUpdate, TA_CVI_SFrameClose,
      2, TA_VIn_CVI, 2, TA_VOpt_CVI, 1, TA_VOutIsInt_CVI, 0, { -1, -1, -1 } },
-   { "DEMA", TA_DEMA_SFrameOpen, TA_DEMA_SFrameFill, TA_DEMA_SFrameClose,
+   { "DEMA", TA_DEMA_SFrameOpen, TA_DEMA_SFrameFill, TA_DEMA_SFrameUpdate, TA_DEMA_SFrameClose,
      1, TA_VIn_DEMA, 1, TA_VOpt_DEMA, 1, TA_VOutIsInt_DEMA, 0, { -1, -1, -1 } },
-   { "DIV", TA_DIV_SFrameOpen, TA_DIV_SFrameFill, TA_DIV_SFrameClose,
+   { "DIV", TA_DIV_SFrameOpen, TA_DIV_SFrameFill, TA_DIV_SFrameUpdate, TA_DIV_SFrameClose,
      2, TA_VIn_DIV, 0, NULL, 1, TA_VOutIsInt_DIV, 0, { -1, -1, -1 } },
-   { "DONCHIAN", TA_DONCHIAN_SFrameOpen, TA_DONCHIAN_SFrameFill, TA_DONCHIAN_SFrameClose,
+   { "DONCHIAN", TA_DONCHIAN_SFrameOpen, TA_DONCHIAN_SFrameFill, TA_DONCHIAN_SFrameUpdate, TA_DONCHIAN_SFrameClose,
      2, TA_VIn_DONCHIAN, 1, TA_VOpt_DONCHIAN, 3, TA_VOutIsInt_DONCHIAN, 0, { -1, -1, -1 } },
-   { "DOSC", TA_DOSC_SFrameOpen, TA_DOSC_SFrameFill, TA_DOSC_SFrameClose,
+   { "DOSC", TA_DOSC_SFrameOpen, TA_DOSC_SFrameFill, TA_DOSC_SFrameUpdate, TA_DOSC_SFrameClose,
      1, TA_VIn_DOSC, 4, TA_VOpt_DOSC, 1, TA_VOutIsInt_DOSC, 0, { -1, -1, -1 } },
-   { "DPO", TA_DPO_SFrameOpen, TA_DPO_SFrameFill, TA_DPO_SFrameClose,
+   { "DPO", TA_DPO_SFrameOpen, TA_DPO_SFrameFill, TA_DPO_SFrameUpdate, TA_DPO_SFrameClose,
      1, TA_VIn_DPO, 1, TA_VOpt_DPO, 1, TA_VOutIsInt_DPO, 0, { -1, -1, -1 } },
-   { "DX", TA_DX_SFrameOpen, TA_DX_SFrameFill, TA_DX_SFrameClose,
+   { "DX", TA_DX_SFrameOpen, TA_DX_SFrameFill, TA_DX_SFrameUpdate, TA_DX_SFrameClose,
      3, TA_VIn_DX, 1, TA_VOpt_DX, 1, TA_VOutIsInt_DX, 0, { -1, -1, -1 } },
-   { "EFI", TA_EFI_SFrameOpen, TA_EFI_SFrameFill, TA_EFI_SFrameClose,
+   { "EFI", TA_EFI_SFrameOpen, TA_EFI_SFrameFill, TA_EFI_SFrameUpdate, TA_EFI_SFrameClose,
      2, TA_VIn_EFI, 1, TA_VOpt_EFI, 1, TA_VOutIsInt_EFI, 0, { -1, -1, -1 } },
-   { "EMA", TA_EMA_SFrameOpen, TA_EMA_SFrameFill, TA_EMA_SFrameClose,
+   { "EMA", TA_EMA_SFrameOpen, TA_EMA_SFrameFill, TA_EMA_SFrameUpdate, TA_EMA_SFrameClose,
      1, TA_VIn_EMA, 1, TA_VOpt_EMA, 1, TA_VOutIsInt_EMA, 0, { -1, -1, -1 } },
-   { "EMV", TA_EMV_SFrameOpen, TA_EMV_SFrameFill, TA_EMV_SFrameClose,
+   { "EMV", TA_EMV_SFrameOpen, TA_EMV_SFrameFill, TA_EMV_SFrameUpdate, TA_EMV_SFrameClose,
      3, TA_VIn_EMV, 2, TA_VOpt_EMV, 1, TA_VOutIsInt_EMV, 0, { -1, -1, -1 } },
-   { "ER", TA_ER_SFrameOpen, TA_ER_SFrameFill, TA_ER_SFrameClose,
+   { "ER", TA_ER_SFrameOpen, TA_ER_SFrameFill, TA_ER_SFrameUpdate, TA_ER_SFrameClose,
      1, TA_VIn_ER, 1, TA_VOpt_ER, 1, TA_VOutIsInt_ER, 0, { -1, -1, -1 } },
-   { "ERI", TA_ERI_SFrameOpen, TA_ERI_SFrameFill, TA_ERI_SFrameClose,
+   { "ERI", TA_ERI_SFrameOpen, TA_ERI_SFrameFill, TA_ERI_SFrameUpdate, TA_ERI_SFrameClose,
      3, TA_VIn_ERI, 1, TA_VOpt_ERI, 2, TA_VOutIsInt_ERI, 0, { -1, -1, -1 } },
-   { "EXP", TA_EXP_SFrameOpen, TA_EXP_SFrameFill, TA_EXP_SFrameClose,
+   { "EXP", TA_EXP_SFrameOpen, TA_EXP_SFrameFill, TA_EXP_SFrameUpdate, TA_EXP_SFrameClose,
      1, TA_VIn_EXP, 0, NULL, 1, TA_VOutIsInt_EXP, 0, { -1, -1, -1 } },
-   { "FISHER", TA_FISHER_SFrameOpen, TA_FISHER_SFrameFill, TA_FISHER_SFrameClose,
+   { "FISHER", TA_FISHER_SFrameOpen, TA_FISHER_SFrameFill, TA_FISHER_SFrameUpdate, TA_FISHER_SFrameClose,
      2, TA_VIn_FISHER, 1, TA_VOpt_FISHER, 2, TA_VOutIsInt_FISHER, 0, { -1, -1, -1 } },
-   { "FLOOR", TA_FLOOR_SFrameOpen, TA_FLOOR_SFrameFill, TA_FLOOR_SFrameClose,
+   { "FLOOR", TA_FLOOR_SFrameOpen, TA_FLOOR_SFrameFill, TA_FLOOR_SFrameUpdate, TA_FLOOR_SFrameClose,
      1, TA_VIn_FLOOR, 0, NULL, 1, TA_VOutIsInt_FLOOR, 0, { -1, -1, -1 } },
-   { "FOSC", TA_FOSC_SFrameOpen, TA_FOSC_SFrameFill, TA_FOSC_SFrameClose,
+   { "FOSC", TA_FOSC_SFrameOpen, TA_FOSC_SFrameFill, TA_FOSC_SFrameUpdate, TA_FOSC_SFrameClose,
      1, TA_VIn_FOSC, 1, TA_VOpt_FOSC, 1, TA_VOutIsInt_FOSC, 0, { -1, -1, -1 } },
-   { "FRACTAL", TA_FRACTAL_SFrameOpen, TA_FRACTAL_SFrameFill, TA_FRACTAL_SFrameClose,
+   { "FRACTAL", TA_FRACTAL_SFrameOpen, TA_FRACTAL_SFrameFill, TA_FRACTAL_SFrameUpdate, TA_FRACTAL_SFrameClose,
      2, TA_VIn_FRACTAL, 2, TA_VOpt_FRACTAL, 2, TA_VOutIsInt_FRACTAL, 0, { -1, -1, -1 } },
-   { "FRAMA", TA_FRAMA_SFrameOpen, TA_FRAMA_SFrameFill, TA_FRAMA_SFrameClose,
+   { "FRAMA", TA_FRAMA_SFrameOpen, TA_FRAMA_SFrameFill, TA_FRAMA_SFrameUpdate, TA_FRAMA_SFrameClose,
      2, TA_VIn_FRAMA, 1, TA_VOpt_FRAMA, 1, TA_VOutIsInt_FRAMA, 0, { -1, -1, -1 } },
-   { "GATOR", TA_GATOR_SFrameOpen, TA_GATOR_SFrameFill, TA_GATOR_SFrameClose,
+   { "GATOR", TA_GATOR_SFrameOpen, TA_GATOR_SFrameFill, TA_GATOR_SFrameUpdate, TA_GATOR_SFrameClose,
      2, TA_VIn_GATOR, 6, TA_VOpt_GATOR, 2, TA_VOutIsInt_GATOR, 1, { -1, -1, -1 } },
-   { "HA", TA_HA_SFrameOpen, TA_HA_SFrameFill, TA_HA_SFrameClose,
+   { "HA", TA_HA_SFrameOpen, TA_HA_SFrameFill, TA_HA_SFrameUpdate, TA_HA_SFrameClose,
      4, TA_VIn_HA, 0, NULL, 4, TA_VOutIsInt_HA, 0, { -1, -1, -1 } },
-   { "HMA", TA_HMA_SFrameOpen, TA_HMA_SFrameFill, TA_HMA_SFrameClose,
+   { "HMA", TA_HMA_SFrameOpen, TA_HMA_SFrameFill, TA_HMA_SFrameUpdate, TA_HMA_SFrameClose,
      1, TA_VIn_HMA, 1, TA_VOpt_HMA, 1, TA_VOutIsInt_HMA, 0, { -1, -1, -1 } },
-   { "HT_DCPERIOD", TA_HT_DCPERIOD_SFrameOpen, TA_HT_DCPERIOD_SFrameFill, TA_HT_DCPERIOD_SFrameClose,
+   { "HT_DCPERIOD", TA_HT_DCPERIOD_SFrameOpen, TA_HT_DCPERIOD_SFrameFill, TA_HT_DCPERIOD_SFrameUpdate, TA_HT_DCPERIOD_SFrameClose,
      1, TA_VIn_HT_DCPERIOD, 0, NULL, 1, TA_VOutIsInt_HT_DCPERIOD, 0, { -1, -1, -1 } },
-   { "HT_DCPHASE", TA_HT_DCPHASE_SFrameOpen, TA_HT_DCPHASE_SFrameFill, TA_HT_DCPHASE_SFrameClose,
+   { "HT_DCPHASE", TA_HT_DCPHASE_SFrameOpen, TA_HT_DCPHASE_SFrameFill, TA_HT_DCPHASE_SFrameUpdate, TA_HT_DCPHASE_SFrameClose,
      1, TA_VIn_HT_DCPHASE, 0, NULL, 1, TA_VOutIsInt_HT_DCPHASE, 0, { -1, -1, -1 } },
-   { "HT_PHASOR", TA_HT_PHASOR_SFrameOpen, TA_HT_PHASOR_SFrameFill, TA_HT_PHASOR_SFrameClose,
+   { "HT_PHASOR", TA_HT_PHASOR_SFrameOpen, TA_HT_PHASOR_SFrameFill, TA_HT_PHASOR_SFrameUpdate, TA_HT_PHASOR_SFrameClose,
      1, TA_VIn_HT_PHASOR, 0, NULL, 2, TA_VOutIsInt_HT_PHASOR, 0, { -1, -1, -1 } },
-   { "HT_SINE", TA_HT_SINE_SFrameOpen, TA_HT_SINE_SFrameFill, TA_HT_SINE_SFrameClose,
+   { "HT_SINE", TA_HT_SINE_SFrameOpen, TA_HT_SINE_SFrameFill, TA_HT_SINE_SFrameUpdate, TA_HT_SINE_SFrameClose,
      1, TA_VIn_HT_SINE, 0, NULL, 2, TA_VOutIsInt_HT_SINE, 0, { -1, -1, -1 } },
-   { "HT_TRENDLINE", TA_HT_TRENDLINE_SFrameOpen, TA_HT_TRENDLINE_SFrameFill, TA_HT_TRENDLINE_SFrameClose,
+   { "HT_TRENDLINE", TA_HT_TRENDLINE_SFrameOpen, TA_HT_TRENDLINE_SFrameFill, TA_HT_TRENDLINE_SFrameUpdate, TA_HT_TRENDLINE_SFrameClose,
      1, TA_VIn_HT_TRENDLINE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDLINE, 0, { -1, -1, -1 } },
-   { "HT_TRENDMODE", TA_HT_TRENDMODE_SFrameOpen, TA_HT_TRENDMODE_SFrameFill, TA_HT_TRENDMODE_SFrameClose,
+   { "HT_TRENDMODE", TA_HT_TRENDMODE_SFrameOpen, TA_HT_TRENDMODE_SFrameFill, TA_HT_TRENDMODE_SFrameUpdate, TA_HT_TRENDMODE_SFrameClose,
      1, TA_VIn_HT_TRENDMODE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDMODE, 0, { -1, -1, -1 } },
-   { "IBS", TA_IBS_SFrameOpen, TA_IBS_SFrameFill, TA_IBS_SFrameClose,
+   { "IBS", TA_IBS_SFrameOpen, TA_IBS_SFrameFill, TA_IBS_SFrameUpdate, TA_IBS_SFrameClose,
      3, TA_VIn_IBS, 0, NULL, 1, TA_VOutIsInt_IBS, 0, { -1, -1, -1 } },
-   { "ICHIMOKU", TA_ICHIMOKU_SFrameOpen, TA_ICHIMOKU_SFrameFill, TA_ICHIMOKU_SFrameClose,
+   { "ICHIMOKU", TA_ICHIMOKU_SFrameOpen, TA_ICHIMOKU_SFrameFill, TA_ICHIMOKU_SFrameUpdate, TA_ICHIMOKU_SFrameClose,
      2, TA_VIn_ICHIMOKU, 3, TA_VOpt_ICHIMOKU, 4, TA_VOutIsInt_ICHIMOKU, 0, { -1, -1, -1 } },
-   { "IMI", TA_IMI_SFrameOpen, TA_IMI_SFrameFill, TA_IMI_SFrameClose,
+   { "IMI", TA_IMI_SFrameOpen, TA_IMI_SFrameFill, TA_IMI_SFrameUpdate, TA_IMI_SFrameClose,
      2, TA_VIn_IMI, 1, TA_VOpt_IMI, 1, TA_VOutIsInt_IMI, 0, { -1, -1, -1 } },
-   { "KAMA", TA_KAMA_SFrameOpen, TA_KAMA_SFrameFill, TA_KAMA_SFrameClose,
+   { "KAMA", TA_KAMA_SFrameOpen, TA_KAMA_SFrameFill, TA_KAMA_SFrameUpdate, TA_KAMA_SFrameClose,
      1, TA_VIn_KAMA, 1, TA_VOpt_KAMA, 1, TA_VOutIsInt_KAMA, 0, { -1, -1, -1 } },
-   { "KC", TA_KC_SFrameOpen, TA_KC_SFrameFill, TA_KC_SFrameClose,
+   { "KC", TA_KC_SFrameOpen, TA_KC_SFrameFill, TA_KC_SFrameUpdate, TA_KC_SFrameClose,
      3, TA_VIn_KC, 3, TA_VOpt_KC, 3, TA_VOutIsInt_KC, 0, { -1, -1, -1 } },
-   { "KDJ", TA_KDJ_SFrameOpen, TA_KDJ_SFrameFill, TA_KDJ_SFrameClose,
+   { "KDJ", TA_KDJ_SFrameOpen, TA_KDJ_SFrameFill, TA_KDJ_SFrameUpdate, TA_KDJ_SFrameClose,
      3, TA_VIn_KDJ, 5, TA_VOpt_KDJ, 3, TA_VOutIsInt_KDJ, 0, { -1, -1, -1 } },
-   { "KST", TA_KST_SFrameOpen, TA_KST_SFrameFill, TA_KST_SFrameClose,
+   { "KST", TA_KST_SFrameOpen, TA_KST_SFrameFill, TA_KST_SFrameUpdate, TA_KST_SFrameClose,
      1, TA_VIn_KST, 9, TA_VOpt_KST, 2, TA_VOutIsInt_KST, 0, { -1, -1, -1 } },
-   { "KSTEXT", TA_KSTEXT_SFrameOpen, TA_KSTEXT_SFrameFill, TA_KSTEXT_SFrameClose,
+   { "KSTEXT", TA_KSTEXT_SFrameOpen, TA_KSTEXT_SFrameFill, TA_KSTEXT_SFrameUpdate, TA_KSTEXT_SFrameClose,
      1, TA_VIn_KSTEXT, 11, TA_VOpt_KSTEXT, 2, TA_VOutIsInt_KSTEXT, 0, { -1, -1, -1 } },
-   { "KURTOSIS", TA_KURTOSIS_SFrameOpen, TA_KURTOSIS_SFrameFill, TA_KURTOSIS_SFrameClose,
+   { "KURTOSIS", TA_KURTOSIS_SFrameOpen, TA_KURTOSIS_SFrameFill, TA_KURTOSIS_SFrameUpdate, TA_KURTOSIS_SFrameClose,
      1, TA_VIn_KURTOSIS, 1, TA_VOpt_KURTOSIS, 1, TA_VOutIsInt_KURTOSIS, 0, { -1, -1, -1 } },
-   { "KVO", TA_KVO_SFrameOpen, TA_KVO_SFrameFill, TA_KVO_SFrameClose,
+   { "KVO", TA_KVO_SFrameOpen, TA_KVO_SFrameFill, TA_KVO_SFrameUpdate, TA_KVO_SFrameClose,
      4, TA_VIn_KVO, 3, TA_VOpt_KVO, 2, TA_VOutIsInt_KVO, 0, { -1, -1, -1 } },
-   { "LINEARREG", TA_LINEARREG_SFrameOpen, TA_LINEARREG_SFrameFill, TA_LINEARREG_SFrameClose,
+   { "LINEARREG", TA_LINEARREG_SFrameOpen, TA_LINEARREG_SFrameFill, TA_LINEARREG_SFrameUpdate, TA_LINEARREG_SFrameClose,
      1, TA_VIn_LINEARREG, 1, TA_VOpt_LINEARREG, 1, TA_VOutIsInt_LINEARREG, 0, { -1, -1, -1 } },
-   { "LINEARREG_ANGLE", TA_LINEARREG_ANGLE_SFrameOpen, TA_LINEARREG_ANGLE_SFrameFill, TA_LINEARREG_ANGLE_SFrameClose,
+   { "LINEARREG_ANGLE", TA_LINEARREG_ANGLE_SFrameOpen, TA_LINEARREG_ANGLE_SFrameFill, TA_LINEARREG_ANGLE_SFrameUpdate, TA_LINEARREG_ANGLE_SFrameClose,
      1, TA_VIn_LINEARREG_ANGLE, 1, TA_VOpt_LINEARREG_ANGLE, 1, TA_VOutIsInt_LINEARREG_ANGLE, 0, { -1, -1, -1 } },
-   { "LINEARREG_INTERCEPT", TA_LINEARREG_INTERCEPT_SFrameOpen, TA_LINEARREG_INTERCEPT_SFrameFill, TA_LINEARREG_INTERCEPT_SFrameClose,
+   { "LINEARREG_INTERCEPT", TA_LINEARREG_INTERCEPT_SFrameOpen, TA_LINEARREG_INTERCEPT_SFrameFill, TA_LINEARREG_INTERCEPT_SFrameUpdate, TA_LINEARREG_INTERCEPT_SFrameClose,
      1, TA_VIn_LINEARREG_INTERCEPT, 1, TA_VOpt_LINEARREG_INTERCEPT, 1, TA_VOutIsInt_LINEARREG_INTERCEPT, 0, { -1, -1, -1 } },
-   { "LINEARREG_SLOPE", TA_LINEARREG_SLOPE_SFrameOpen, TA_LINEARREG_SLOPE_SFrameFill, TA_LINEARREG_SLOPE_SFrameClose,
+   { "LINEARREG_SLOPE", TA_LINEARREG_SLOPE_SFrameOpen, TA_LINEARREG_SLOPE_SFrameFill, TA_LINEARREG_SLOPE_SFrameUpdate, TA_LINEARREG_SLOPE_SFrameClose,
      1, TA_VIn_LINEARREG_SLOPE, 1, TA_VOpt_LINEARREG_SLOPE, 1, TA_VOutIsInt_LINEARREG_SLOPE, 0, { -1, -1, -1 } },
-   { "LN", TA_LN_SFrameOpen, TA_LN_SFrameFill, TA_LN_SFrameClose,
+   { "LN", TA_LN_SFrameOpen, TA_LN_SFrameFill, TA_LN_SFrameUpdate, TA_LN_SFrameClose,
      1, TA_VIn_LN, 0, NULL, 1, TA_VOutIsInt_LN, 0, { -1, -1, -1 } },
-   { "LOG10", TA_LOG10_SFrameOpen, TA_LOG10_SFrameFill, TA_LOG10_SFrameClose,
+   { "LOG10", TA_LOG10_SFrameOpen, TA_LOG10_SFrameFill, TA_LOG10_SFrameUpdate, TA_LOG10_SFrameClose,
      1, TA_VIn_LOG10, 0, NULL, 1, TA_VOutIsInt_LOG10, 0, { -1, -1, -1 } },
-   { "MA", TA_MA_SFrameOpen, TA_MA_SFrameFill, TA_MA_SFrameClose,
+   { "MA", TA_MA_SFrameOpen, TA_MA_SFrameFill, TA_MA_SFrameUpdate, TA_MA_SFrameClose,
      1, TA_VIn_MA, 2, TA_VOpt_MA, 1, TA_VOutIsInt_MA, 0, { -1, -1, -1 } },
-   { "MACD", TA_MACD_SFrameOpen, TA_MACD_SFrameFill, TA_MACD_SFrameClose,
+   { "MACD", TA_MACD_SFrameOpen, TA_MACD_SFrameFill, TA_MACD_SFrameUpdate, TA_MACD_SFrameClose,
      1, TA_VIn_MACD, 3, TA_VOpt_MACD, 3, TA_VOutIsInt_MACD, 0, { -1, -1, -1 } },
-   { "MACDEXT", TA_MACDEXT_SFrameOpen, TA_MACDEXT_SFrameFill, TA_MACDEXT_SFrameClose,
+   { "MACDEXT", TA_MACDEXT_SFrameOpen, TA_MACDEXT_SFrameFill, TA_MACDEXT_SFrameUpdate, TA_MACDEXT_SFrameClose,
      1, TA_VIn_MACDEXT, 6, TA_VOpt_MACDEXT, 3, TA_VOutIsInt_MACDEXT, 0, { -1, -1, -1 } },
-   { "MACDFIX", TA_MACDFIX_SFrameOpen, TA_MACDFIX_SFrameFill, TA_MACDFIX_SFrameClose,
+   { "MACDFIX", TA_MACDFIX_SFrameOpen, TA_MACDFIX_SFrameFill, TA_MACDFIX_SFrameUpdate, TA_MACDFIX_SFrameClose,
      1, TA_VIn_MACDFIX, 1, TA_VOpt_MACDFIX, 3, TA_VOutIsInt_MACDFIX, 0, { -1, -1, -1 } },
-   { "MACDV", TA_MACDV_SFrameOpen, TA_MACDV_SFrameFill, TA_MACDV_SFrameClose,
+   { "MACDV", TA_MACDV_SFrameOpen, TA_MACDV_SFrameFill, TA_MACDV_SFrameUpdate, TA_MACDV_SFrameClose,
      3, TA_VIn_MACDV, 3, TA_VOpt_MACDV, 3, TA_VOutIsInt_MACDV, 0, { -1, -1, -1 } },
-   { "MAENV", TA_MAENV_SFrameOpen, TA_MAENV_SFrameFill, TA_MAENV_SFrameClose,
+   { "MAENV", TA_MAENV_SFrameOpen, TA_MAENV_SFrameFill, TA_MAENV_SFrameUpdate, TA_MAENV_SFrameClose,
      1, TA_VIn_MAENV, 4, TA_VOpt_MAENV, 3, TA_VOutIsInt_MAENV, 0, { -1, -1, -1 } },
-   { "MAMA", TA_MAMA_SFrameOpen, TA_MAMA_SFrameFill, TA_MAMA_SFrameClose,
+   { "MAMA", TA_MAMA_SFrameOpen, TA_MAMA_SFrameFill, TA_MAMA_SFrameUpdate, TA_MAMA_SFrameClose,
      1, TA_VIn_MAMA, 2, TA_VOpt_MAMA, 2, TA_VOutIsInt_MAMA, 0, { -1, -1, -1 } },
-   { "MARKETFI", TA_MARKETFI_SFrameOpen, TA_MARKETFI_SFrameFill, TA_MARKETFI_SFrameClose,
+   { "MARKETFI", TA_MARKETFI_SFrameOpen, TA_MARKETFI_SFrameFill, TA_MARKETFI_SFrameUpdate, TA_MARKETFI_SFrameClose,
      3, TA_VIn_MARKETFI, 0, NULL, 1, TA_VOutIsInt_MARKETFI, 0, { -1, -1, -1 } },
-   { "MASSI", TA_MASSI_SFrameOpen, TA_MASSI_SFrameFill, TA_MASSI_SFrameClose,
+   { "MASSI", TA_MASSI_SFrameOpen, TA_MASSI_SFrameFill, TA_MASSI_SFrameUpdate, TA_MASSI_SFrameClose,
      2, TA_VIn_MASSI, 2, TA_VOpt_MASSI, 1, TA_VOutIsInt_MASSI, 0, { -1, -1, -1 } },
-   { "MAVP", TA_MAVP_SFrameOpen, TA_MAVP_SFrameFill, TA_MAVP_SFrameClose,
+   { "MAVP", TA_MAVP_SFrameOpen, TA_MAVP_SFrameFill, TA_MAVP_SFrameUpdate, TA_MAVP_SFrameClose,
      2, TA_VIn_MAVP, 3, TA_VOpt_MAVP, 1, TA_VOutIsInt_MAVP, 0, { 1, 0, 1 } },
-   { "MAX", TA_MAX_SFrameOpen, TA_MAX_SFrameFill, TA_MAX_SFrameClose,
+   { "MAX", TA_MAX_SFrameOpen, TA_MAX_SFrameFill, TA_MAX_SFrameUpdate, TA_MAX_SFrameClose,
      1, TA_VIn_MAX, 1, TA_VOpt_MAX, 1, TA_VOutIsInt_MAX, 0, { -1, -1, -1 } },
-   { "MAXINDEX", TA_MAXINDEX_SFrameOpen, TA_MAXINDEX_SFrameFill, TA_MAXINDEX_SFrameClose,
+   { "MAXINDEX", TA_MAXINDEX_SFrameOpen, TA_MAXINDEX_SFrameFill, TA_MAXINDEX_SFrameUpdate, TA_MAXINDEX_SFrameClose,
      1, TA_VIn_MAXINDEX, 1, TA_VOpt_MAXINDEX, 1, TA_VOutIsInt_MAXINDEX, 0, { -1, -1, -1 } },
-   { "MCGD", TA_MCGD_SFrameOpen, TA_MCGD_SFrameFill, TA_MCGD_SFrameClose,
+   { "MCGD", TA_MCGD_SFrameOpen, TA_MCGD_SFrameFill, TA_MCGD_SFrameUpdate, TA_MCGD_SFrameClose,
      1, TA_VIn_MCGD, 1, TA_VOpt_MCGD, 1, TA_VOutIsInt_MCGD, 0, { -1, -1, -1 } },
-   { "MEDIAN", TA_MEDIAN_SFrameOpen, TA_MEDIAN_SFrameFill, TA_MEDIAN_SFrameClose,
+   { "MEDIAN", TA_MEDIAN_SFrameOpen, TA_MEDIAN_SFrameFill, TA_MEDIAN_SFrameUpdate, TA_MEDIAN_SFrameClose,
      1, TA_VIn_MEDIAN, 1, TA_VOpt_MEDIAN, 1, TA_VOutIsInt_MEDIAN, 0, { -1, -1, -1 } },
-   { "MEDPRICE", TA_MEDPRICE_SFrameOpen, TA_MEDPRICE_SFrameFill, TA_MEDPRICE_SFrameClose,
+   { "MEDPRICE", TA_MEDPRICE_SFrameOpen, TA_MEDPRICE_SFrameFill, TA_MEDPRICE_SFrameUpdate, TA_MEDPRICE_SFrameClose,
      2, TA_VIn_MEDPRICE, 0, NULL, 1, TA_VOutIsInt_MEDPRICE, 0, { -1, -1, -1 } },
-   { "MFI", TA_MFI_SFrameOpen, TA_MFI_SFrameFill, TA_MFI_SFrameClose,
+   { "MFI", TA_MFI_SFrameOpen, TA_MFI_SFrameFill, TA_MFI_SFrameUpdate, TA_MFI_SFrameClose,
      4, TA_VIn_MFI, 1, TA_VOpt_MFI, 1, TA_VOutIsInt_MFI, 0, { -1, -1, -1 } },
-   { "MIDPOINT", TA_MIDPOINT_SFrameOpen, TA_MIDPOINT_SFrameFill, TA_MIDPOINT_SFrameClose,
+   { "MIDPOINT", TA_MIDPOINT_SFrameOpen, TA_MIDPOINT_SFrameFill, TA_MIDPOINT_SFrameUpdate, TA_MIDPOINT_SFrameClose,
      1, TA_VIn_MIDPOINT, 1, TA_VOpt_MIDPOINT, 1, TA_VOutIsInt_MIDPOINT, 0, { -1, -1, -1 } },
-   { "MIDPRICE", TA_MIDPRICE_SFrameOpen, TA_MIDPRICE_SFrameFill, TA_MIDPRICE_SFrameClose,
+   { "MIDPRICE", TA_MIDPRICE_SFrameOpen, TA_MIDPRICE_SFrameFill, TA_MIDPRICE_SFrameUpdate, TA_MIDPRICE_SFrameClose,
      2, TA_VIn_MIDPRICE, 1, TA_VOpt_MIDPRICE, 1, TA_VOutIsInt_MIDPRICE, 0, { -1, -1, -1 } },
-   { "MIN", TA_MIN_SFrameOpen, TA_MIN_SFrameFill, TA_MIN_SFrameClose,
+   { "MIN", TA_MIN_SFrameOpen, TA_MIN_SFrameFill, TA_MIN_SFrameUpdate, TA_MIN_SFrameClose,
      1, TA_VIn_MIN, 1, TA_VOpt_MIN, 1, TA_VOutIsInt_MIN, 0, { -1, -1, -1 } },
-   { "MININDEX", TA_MININDEX_SFrameOpen, TA_MININDEX_SFrameFill, TA_MININDEX_SFrameClose,
+   { "MININDEX", TA_MININDEX_SFrameOpen, TA_MININDEX_SFrameFill, TA_MININDEX_SFrameUpdate, TA_MININDEX_SFrameClose,
      1, TA_VIn_MININDEX, 1, TA_VOpt_MININDEX, 1, TA_VOutIsInt_MININDEX, 0, { -1, -1, -1 } },
-   { "MINMAX", TA_MINMAX_SFrameOpen, TA_MINMAX_SFrameFill, TA_MINMAX_SFrameClose,
+   { "MINMAX", TA_MINMAX_SFrameOpen, TA_MINMAX_SFrameFill, TA_MINMAX_SFrameUpdate, TA_MINMAX_SFrameClose,
      1, TA_VIn_MINMAX, 1, TA_VOpt_MINMAX, 2, TA_VOutIsInt_MINMAX, 0, { -1, -1, -1 } },
-   { "MINMAXINDEX", TA_MINMAXINDEX_SFrameOpen, TA_MINMAXINDEX_SFrameFill, TA_MINMAXINDEX_SFrameClose,
+   { "MINMAXINDEX", TA_MINMAXINDEX_SFrameOpen, TA_MINMAXINDEX_SFrameFill, TA_MINMAXINDEX_SFrameUpdate, TA_MINMAXINDEX_SFrameClose,
      1, TA_VIn_MINMAXINDEX, 1, TA_VOpt_MINMAXINDEX, 2, TA_VOutIsInt_MINMAXINDEX, 0, { -1, -1, -1 } },
-   { "MINUS_DI", TA_MINUS_DI_SFrameOpen, TA_MINUS_DI_SFrameFill, TA_MINUS_DI_SFrameClose,
+   { "MINUS_DI", TA_MINUS_DI_SFrameOpen, TA_MINUS_DI_SFrameFill, TA_MINUS_DI_SFrameUpdate, TA_MINUS_DI_SFrameClose,
      3, TA_VIn_MINUS_DI, 1, TA_VOpt_MINUS_DI, 1, TA_VOutIsInt_MINUS_DI, 0, { -1, -1, -1 } },
-   { "MINUS_DM", TA_MINUS_DM_SFrameOpen, TA_MINUS_DM_SFrameFill, TA_MINUS_DM_SFrameClose,
+   { "MINUS_DM", TA_MINUS_DM_SFrameOpen, TA_MINUS_DM_SFrameFill, TA_MINUS_DM_SFrameUpdate, TA_MINUS_DM_SFrameClose,
      2, TA_VIn_MINUS_DM, 1, TA_VOpt_MINUS_DM, 1, TA_VOutIsInt_MINUS_DM, 0, { -1, -1, -1 } },
-   { "MOM", TA_MOM_SFrameOpen, TA_MOM_SFrameFill, TA_MOM_SFrameClose,
+   { "MOM", TA_MOM_SFrameOpen, TA_MOM_SFrameFill, TA_MOM_SFrameUpdate, TA_MOM_SFrameClose,
      1, TA_VIn_MOM, 1, TA_VOpt_MOM, 1, TA_VOutIsInt_MOM, 0, { -1, -1, -1 } },
-   { "MULT", TA_MULT_SFrameOpen, TA_MULT_SFrameFill, TA_MULT_SFrameClose,
+   { "MULT", TA_MULT_SFrameOpen, TA_MULT_SFrameFill, TA_MULT_SFrameUpdate, TA_MULT_SFrameClose,
      2, TA_VIn_MULT, 0, NULL, 1, TA_VOutIsInt_MULT, 0, { -1, -1, -1 } },
-   { "NATR", TA_NATR_SFrameOpen, TA_NATR_SFrameFill, TA_NATR_SFrameClose,
+   { "NATR", TA_NATR_SFrameOpen, TA_NATR_SFrameFill, TA_NATR_SFrameUpdate, TA_NATR_SFrameClose,
      3, TA_VIn_NATR, 1, TA_VOpt_NATR, 1, TA_VOutIsInt_NATR, 0, { -1, -1, -1 } },
-   { "NVI", TA_NVI_SFrameOpen, TA_NVI_SFrameFill, TA_NVI_SFrameClose,
+   { "NVI", TA_NVI_SFrameOpen, TA_NVI_SFrameFill, TA_NVI_SFrameUpdate, TA_NVI_SFrameClose,
      2, TA_VIn_NVI, 0, NULL, 1, TA_VOutIsInt_NVI, 0, { -1, -1, -1 } },
-   { "OBV", TA_OBV_SFrameOpen, TA_OBV_SFrameFill, TA_OBV_SFrameClose,
+   { "OBV", TA_OBV_SFrameOpen, TA_OBV_SFrameFill, TA_OBV_SFrameUpdate, TA_OBV_SFrameClose,
      2, TA_VIn_OBV, 0, NULL, 1, TA_VOutIsInt_OBV, 0, { -1, -1, -1 } },
-   { "PERCENTB", TA_PERCENTB_SFrameOpen, TA_PERCENTB_SFrameFill, TA_PERCENTB_SFrameClose,
+   { "PERCENTB", TA_PERCENTB_SFrameOpen, TA_PERCENTB_SFrameFill, TA_PERCENTB_SFrameUpdate, TA_PERCENTB_SFrameClose,
      1, TA_VIn_PERCENTB, 4, TA_VOpt_PERCENTB, 1, TA_VOutIsInt_PERCENTB, 0, { -1, -1, -1 } },
-   { "PERCENTILE", TA_PERCENTILE_SFrameOpen, TA_PERCENTILE_SFrameFill, TA_PERCENTILE_SFrameClose,
+   { "PERCENTILE", TA_PERCENTILE_SFrameOpen, TA_PERCENTILE_SFrameFill, TA_PERCENTILE_SFrameUpdate, TA_PERCENTILE_SFrameClose,
      1, TA_VIn_PERCENTILE, 2, TA_VOpt_PERCENTILE, 1, TA_VOutIsInt_PERCENTILE, 0, { -1, -1, -1 } },
-   { "PERCENTRANK", TA_PERCENTRANK_SFrameOpen, TA_PERCENTRANK_SFrameFill, TA_PERCENTRANK_SFrameClose,
+   { "PERCENTRANK", TA_PERCENTRANK_SFrameOpen, TA_PERCENTRANK_SFrameFill, TA_PERCENTRANK_SFrameUpdate, TA_PERCENTRANK_SFrameClose,
      1, TA_VIn_PERCENTRANK, 1, TA_VOpt_PERCENTRANK, 1, TA_VOutIsInt_PERCENTRANK, 0, { -1, -1, -1 } },
-   { "PLUS_DI", TA_PLUS_DI_SFrameOpen, TA_PLUS_DI_SFrameFill, TA_PLUS_DI_SFrameClose,
+   { "PLUS_DI", TA_PLUS_DI_SFrameOpen, TA_PLUS_DI_SFrameFill, TA_PLUS_DI_SFrameUpdate, TA_PLUS_DI_SFrameClose,
      3, TA_VIn_PLUS_DI, 1, TA_VOpt_PLUS_DI, 1, TA_VOutIsInt_PLUS_DI, 0, { -1, -1, -1 } },
-   { "PLUS_DM", TA_PLUS_DM_SFrameOpen, TA_PLUS_DM_SFrameFill, TA_PLUS_DM_SFrameClose,
+   { "PLUS_DM", TA_PLUS_DM_SFrameOpen, TA_PLUS_DM_SFrameFill, TA_PLUS_DM_SFrameUpdate, TA_PLUS_DM_SFrameClose,
      2, TA_VIn_PLUS_DM, 1, TA_VOpt_PLUS_DM, 1, TA_VOutIsInt_PLUS_DM, 0, { -1, -1, -1 } },
-   { "PPO", TA_PPO_SFrameOpen, TA_PPO_SFrameFill, TA_PPO_SFrameClose,
+   { "PPO", TA_PPO_SFrameOpen, TA_PPO_SFrameFill, TA_PPO_SFrameUpdate, TA_PPO_SFrameClose,
      1, TA_VIn_PPO, 3, TA_VOpt_PPO, 1, TA_VOutIsInt_PPO, 0, { -1, -1, -1 } },
-   { "PSO", TA_PSO_SFrameOpen, TA_PSO_SFrameFill, TA_PSO_SFrameClose,
+   { "PSO", TA_PSO_SFrameOpen, TA_PSO_SFrameFill, TA_PSO_SFrameUpdate, TA_PSO_SFrameClose,
      3, TA_VIn_PSO, 2, TA_VOpt_PSO, 1, TA_VOutIsInt_PSO, 0, { -1, -1, -1 } },
-   { "PSY", TA_PSY_SFrameOpen, TA_PSY_SFrameFill, TA_PSY_SFrameClose,
+   { "PSY", TA_PSY_SFrameOpen, TA_PSY_SFrameFill, TA_PSY_SFrameUpdate, TA_PSY_SFrameClose,
      1, TA_VIn_PSY, 1, TA_VOpt_PSY, 1, TA_VOutIsInt_PSY, 0, { -1, -1, -1 } },
-   { "PVI", TA_PVI_SFrameOpen, TA_PVI_SFrameFill, TA_PVI_SFrameClose,
+   { "PVI", TA_PVI_SFrameOpen, TA_PVI_SFrameFill, TA_PVI_SFrameUpdate, TA_PVI_SFrameClose,
      2, TA_VIn_PVI, 0, NULL, 1, TA_VOutIsInt_PVI, 0, { -1, -1, -1 } },
-   { "PVO", TA_PVO_SFrameOpen, TA_PVO_SFrameFill, TA_PVO_SFrameClose,
+   { "PVO", TA_PVO_SFrameOpen, TA_PVO_SFrameFill, TA_PVO_SFrameUpdate, TA_PVO_SFrameClose,
      1, TA_VIn_PVO, 3, TA_VOpt_PVO, 1, TA_VOutIsInt_PVO, 0, { -1, -1, -1 } },
-   { "PVT", TA_PVT_SFrameOpen, TA_PVT_SFrameFill, TA_PVT_SFrameClose,
+   { "PVT", TA_PVT_SFrameOpen, TA_PVT_SFrameFill, TA_PVT_SFrameUpdate, TA_PVT_SFrameClose,
      2, TA_VIn_PVT, 0, NULL, 1, TA_VOutIsInt_PVT, 0, { -1, -1, -1 } },
-   { "QSTICK", TA_QSTICK_SFrameOpen, TA_QSTICK_SFrameFill, TA_QSTICK_SFrameClose,
+   { "QSTICK", TA_QSTICK_SFrameOpen, TA_QSTICK_SFrameFill, TA_QSTICK_SFrameUpdate, TA_QSTICK_SFrameClose,
      2, TA_VIn_QSTICK, 1, TA_VOpt_QSTICK, 1, TA_VOutIsInt_QSTICK, 0, { -1, -1, -1 } },
-   { "RMA", TA_RMA_SFrameOpen, TA_RMA_SFrameFill, TA_RMA_SFrameClose,
+   { "RMA", TA_RMA_SFrameOpen, TA_RMA_SFrameFill, TA_RMA_SFrameUpdate, TA_RMA_SFrameClose,
      1, TA_VIn_RMA, 1, TA_VOpt_RMA, 1, TA_VOutIsInt_RMA, 0, { -1, -1, -1 } },
-   { "ROC", TA_ROC_SFrameOpen, TA_ROC_SFrameFill, TA_ROC_SFrameClose,
+   { "ROC", TA_ROC_SFrameOpen, TA_ROC_SFrameFill, TA_ROC_SFrameUpdate, TA_ROC_SFrameClose,
      1, TA_VIn_ROC, 1, TA_VOpt_ROC, 1, TA_VOutIsInt_ROC, 0, { -1, -1, -1 } },
-   { "ROCP", TA_ROCP_SFrameOpen, TA_ROCP_SFrameFill, TA_ROCP_SFrameClose,
+   { "ROCP", TA_ROCP_SFrameOpen, TA_ROCP_SFrameFill, TA_ROCP_SFrameUpdate, TA_ROCP_SFrameClose,
      1, TA_VIn_ROCP, 1, TA_VOpt_ROCP, 1, TA_VOutIsInt_ROCP, 0, { -1, -1, -1 } },
-   { "ROCR", TA_ROCR_SFrameOpen, TA_ROCR_SFrameFill, TA_ROCR_SFrameClose,
+   { "ROCR", TA_ROCR_SFrameOpen, TA_ROCR_SFrameFill, TA_ROCR_SFrameUpdate, TA_ROCR_SFrameClose,
      1, TA_VIn_ROCR, 1, TA_VOpt_ROCR, 1, TA_VOutIsInt_ROCR, 0, { -1, -1, -1 } },
-   { "ROCR100", TA_ROCR100_SFrameOpen, TA_ROCR100_SFrameFill, TA_ROCR100_SFrameClose,
+   { "ROCR100", TA_ROCR100_SFrameOpen, TA_ROCR100_SFrameFill, TA_ROCR100_SFrameUpdate, TA_ROCR100_SFrameClose,
      1, TA_VIn_ROCR100, 1, TA_VOpt_ROCR100, 1, TA_VOutIsInt_ROCR100, 0, { -1, -1, -1 } },
-   { "ROGERSSATCHELL", TA_ROGERSSATCHELL_SFrameOpen, TA_ROGERSSATCHELL_SFrameFill, TA_ROGERSSATCHELL_SFrameClose,
+   { "ROGERSSATCHELL", TA_ROGERSSATCHELL_SFrameOpen, TA_ROGERSSATCHELL_SFrameFill, TA_ROGERSSATCHELL_SFrameUpdate, TA_ROGERSSATCHELL_SFrameClose,
      4, TA_VIn_ROGERSSATCHELL, 2, TA_VOpt_ROGERSSATCHELL, 1, TA_VOutIsInt_ROGERSSATCHELL, 0, { -1, -1, -1 } },
-   { "RSI", TA_RSI_SFrameOpen, TA_RSI_SFrameFill, TA_RSI_SFrameClose,
+   { "RSI", TA_RSI_SFrameOpen, TA_RSI_SFrameFill, TA_RSI_SFrameUpdate, TA_RSI_SFrameClose,
      1, TA_VIn_RSI, 1, TA_VOpt_RSI, 1, TA_VOutIsInt_RSI, 0, { -1, -1, -1 } },
-   { "RVI", TA_RVI_SFrameOpen, TA_RVI_SFrameFill, TA_RVI_SFrameClose,
+   { "RVI", TA_RVI_SFrameOpen, TA_RVI_SFrameFill, TA_RVI_SFrameUpdate, TA_RVI_SFrameClose,
      1, TA_VIn_RVI, 2, TA_VOpt_RVI, 1, TA_VOutIsInt_RVI, 0, { -1, -1, -1 } },
-   { "RVIR", TA_RVIR_SFrameOpen, TA_RVIR_SFrameFill, TA_RVIR_SFrameClose,
+   { "RVIR", TA_RVIR_SFrameOpen, TA_RVIR_SFrameFill, TA_RVIR_SFrameUpdate, TA_RVIR_SFrameClose,
      2, TA_VIn_RVIR, 2, TA_VOpt_RVIR, 1, TA_VOutIsInt_RVIR, 0, { -1, -1, -1 } },
-   { "RVOL", TA_RVOL_SFrameOpen, TA_RVOL_SFrameFill, TA_RVOL_SFrameClose,
+   { "RVOL", TA_RVOL_SFrameOpen, TA_RVOL_SFrameFill, TA_RVOL_SFrameUpdate, TA_RVOL_SFrameClose,
      1, TA_VIn_RVOL, 1, TA_VOpt_RVOL, 1, TA_VOutIsInt_RVOL, 0, { -1, -1, -1 } },
-   { "SAR", TA_SAR_SFrameOpen, TA_SAR_SFrameFill, TA_SAR_SFrameClose,
+   { "SAR", TA_SAR_SFrameOpen, TA_SAR_SFrameFill, TA_SAR_SFrameUpdate, TA_SAR_SFrameClose,
      2, TA_VIn_SAR, 2, TA_VOpt_SAR, 1, TA_VOutIsInt_SAR, 0, { -1, -1, -1 } },
-   { "SAREXT", TA_SAREXT_SFrameOpen, TA_SAREXT_SFrameFill, TA_SAREXT_SFrameClose,
+   { "SAREXT", TA_SAREXT_SFrameOpen, TA_SAREXT_SFrameFill, TA_SAREXT_SFrameUpdate, TA_SAREXT_SFrameClose,
      2, TA_VIn_SAREXT, 8, TA_VOpt_SAREXT, 1, TA_VOutIsInt_SAREXT, 0, { -1, -1, -1 } },
-   { "SHARPE", TA_SHARPE_SFrameOpen, TA_SHARPE_SFrameFill, TA_SHARPE_SFrameClose,
+   { "SHARPE", TA_SHARPE_SFrameOpen, TA_SHARPE_SFrameFill, TA_SHARPE_SFrameUpdate, TA_SHARPE_SFrameClose,
      1, TA_VIn_SHARPE, 3, TA_VOpt_SHARPE, 1, TA_VOutIsInt_SHARPE, 0, { -1, -1, -1 } },
-   { "SI", TA_SI_SFrameOpen, TA_SI_SFrameFill, TA_SI_SFrameClose,
+   { "SI", TA_SI_SFrameOpen, TA_SI_SFrameFill, TA_SI_SFrameUpdate, TA_SI_SFrameClose,
      4, TA_VIn_SI, 1, TA_VOpt_SI, 1, TA_VOutIsInt_SI, 0, { -1, -1, -1 } },
-   { "SIN", TA_SIN_SFrameOpen, TA_SIN_SFrameFill, TA_SIN_SFrameClose,
+   { "SIN", TA_SIN_SFrameOpen, TA_SIN_SFrameFill, TA_SIN_SFrameUpdate, TA_SIN_SFrameClose,
      1, TA_VIn_SIN, 0, NULL, 1, TA_VOutIsInt_SIN, 0, { -1, -1, -1 } },
-   { "SINH", TA_SINH_SFrameOpen, TA_SINH_SFrameFill, TA_SINH_SFrameClose,
+   { "SINH", TA_SINH_SFrameOpen, TA_SINH_SFrameFill, TA_SINH_SFrameUpdate, TA_SINH_SFrameClose,
      1, TA_VIn_SINH, 0, NULL, 1, TA_VOutIsInt_SINH, 0, { -1, -1, -1 } },
-   { "SKEW", TA_SKEW_SFrameOpen, TA_SKEW_SFrameFill, TA_SKEW_SFrameClose,
+   { "SKEW", TA_SKEW_SFrameOpen, TA_SKEW_SFrameFill, TA_SKEW_SFrameUpdate, TA_SKEW_SFrameClose,
      1, TA_VIn_SKEW, 1, TA_VOpt_SKEW, 1, TA_VOutIsInt_SKEW, 0, { -1, -1, -1 } },
-   { "SMA", TA_SMA_SFrameOpen, TA_SMA_SFrameFill, TA_SMA_SFrameClose,
+   { "SMA", TA_SMA_SFrameOpen, TA_SMA_SFrameFill, TA_SMA_SFrameUpdate, TA_SMA_SFrameClose,
      1, TA_VIn_SMA, 1, TA_VOpt_SMA, 1, TA_VOutIsInt_SMA, 0, { -1, -1, -1 } },
-   { "SMI", TA_SMI_SFrameOpen, TA_SMI_SFrameFill, TA_SMI_SFrameClose,
+   { "SMI", TA_SMI_SFrameOpen, TA_SMI_SFrameFill, TA_SMI_SFrameUpdate, TA_SMI_SFrameClose,
      3, TA_VIn_SMI, 4, TA_VOpt_SMI, 2, TA_VOutIsInt_SMI, 0, { -1, -1, -1 } },
-   { "SORTINO", TA_SORTINO_SFrameOpen, TA_SORTINO_SFrameFill, TA_SORTINO_SFrameClose,
+   { "SORTINO", TA_SORTINO_SFrameOpen, TA_SORTINO_SFrameFill, TA_SORTINO_SFrameUpdate, TA_SORTINO_SFrameClose,
      1, TA_VIn_SORTINO, 3, TA_VOpt_SORTINO, 1, TA_VOutIsInt_SORTINO, 0, { -1, -1, -1 } },
-   { "SQRT", TA_SQRT_SFrameOpen, TA_SQRT_SFrameFill, TA_SQRT_SFrameClose,
+   { "SQRT", TA_SQRT_SFrameOpen, TA_SQRT_SFrameFill, TA_SQRT_SFrameUpdate, TA_SQRT_SFrameClose,
      1, TA_VIn_SQRT, 0, NULL, 1, TA_VOutIsInt_SQRT, 0, { -1, -1, -1 } },
-   { "SQZMOM", TA_SQZMOM_SFrameOpen, TA_SQZMOM_SFrameFill, TA_SQZMOM_SFrameClose,
+   { "SQZMOM", TA_SQZMOM_SFrameOpen, TA_SQZMOM_SFrameFill, TA_SQZMOM_SFrameUpdate, TA_SQZMOM_SFrameClose,
      3, TA_VIn_SQZMOM, 6, TA_VOpt_SQZMOM, 2, TA_VOutIsInt_SQZMOM, 0, { -1, -1, -1 } },
-   { "SSF", TA_SSF_SFrameOpen, TA_SSF_SFrameFill, TA_SSF_SFrameClose,
+   { "SSF", TA_SSF_SFrameOpen, TA_SSF_SFrameFill, TA_SSF_SFrameUpdate, TA_SSF_SFrameClose,
      1, TA_VIn_SSF, 1, TA_VOpt_SSF, 1, TA_VOutIsInt_SSF, 0, { -1, -1, -1 } },
-   { "STC", TA_STC_SFrameOpen, TA_STC_SFrameFill, TA_STC_SFrameClose,
+   { "STC", TA_STC_SFrameOpen, TA_STC_SFrameFill, TA_STC_SFrameUpdate, TA_STC_SFrameClose,
      1, TA_VIn_STC, 3, TA_VOpt_STC, 1, TA_VOutIsInt_STC, 0, { -1, -1, -1 } },
-   { "STDDEV", TA_STDDEV_SFrameOpen, TA_STDDEV_SFrameFill, TA_STDDEV_SFrameClose,
+   { "STDDEV", TA_STDDEV_SFrameOpen, TA_STDDEV_SFrameFill, TA_STDDEV_SFrameUpdate, TA_STDDEV_SFrameClose,
      1, TA_VIn_STDDEV, 2, TA_VOpt_STDDEV, 1, TA_VOutIsInt_STDDEV, 0, { -1, -1, -1 } },
-   { "STOCH", TA_STOCH_SFrameOpen, TA_STOCH_SFrameFill, TA_STOCH_SFrameClose,
+   { "STOCH", TA_STOCH_SFrameOpen, TA_STOCH_SFrameFill, TA_STOCH_SFrameUpdate, TA_STOCH_SFrameClose,
      3, TA_VIn_STOCH, 5, TA_VOpt_STOCH, 2, TA_VOutIsInt_STOCH, 0, { -1, -1, -1 } },
-   { "STOCHF", TA_STOCHF_SFrameOpen, TA_STOCHF_SFrameFill, TA_STOCHF_SFrameClose,
+   { "STOCHF", TA_STOCHF_SFrameOpen, TA_STOCHF_SFrameFill, TA_STOCHF_SFrameUpdate, TA_STOCHF_SFrameClose,
      3, TA_VIn_STOCHF, 3, TA_VOpt_STOCHF, 2, TA_VOutIsInt_STOCHF, 0, { -1, -1, -1 } },
-   { "STOCHRSI", TA_STOCHRSI_SFrameOpen, TA_STOCHRSI_SFrameFill, TA_STOCHRSI_SFrameClose,
+   { "STOCHRSI", TA_STOCHRSI_SFrameOpen, TA_STOCHRSI_SFrameFill, TA_STOCHRSI_SFrameUpdate, TA_STOCHRSI_SFrameClose,
      1, TA_VIn_STOCHRSI, 4, TA_VOpt_STOCHRSI, 2, TA_VOutIsInt_STOCHRSI, 0, { -1, -1, -1 } },
-   { "SUB", TA_SUB_SFrameOpen, TA_SUB_SFrameFill, TA_SUB_SFrameClose,
+   { "SUB", TA_SUB_SFrameOpen, TA_SUB_SFrameFill, TA_SUB_SFrameUpdate, TA_SUB_SFrameClose,
      2, TA_VIn_SUB, 0, NULL, 1, TA_VOutIsInt_SUB, 0, { -1, -1, -1 } },
-   { "SUM", TA_SUM_SFrameOpen, TA_SUM_SFrameFill, TA_SUM_SFrameClose,
+   { "SUM", TA_SUM_SFrameOpen, TA_SUM_SFrameFill, TA_SUM_SFrameUpdate, TA_SUM_SFrameClose,
      1, TA_VIn_SUM, 1, TA_VOpt_SUM, 1, TA_VOutIsInt_SUM, 0, { -1, -1, -1 } },
-   { "SUPERTREND", TA_SUPERTREND_SFrameOpen, TA_SUPERTREND_SFrameFill, TA_SUPERTREND_SFrameClose,
+   { "SUPERTREND", TA_SUPERTREND_SFrameOpen, TA_SUPERTREND_SFrameFill, TA_SUPERTREND_SFrameUpdate, TA_SUPERTREND_SFrameClose,
      3, TA_VIn_SUPERTREND, 2, TA_VOpt_SUPERTREND, 2, TA_VOutIsInt_SUPERTREND, 0, { -1, -1, -1 } },
-   { "SWAK_2PHP", TA_SWAK_2PHP_SFrameOpen, TA_SWAK_2PHP_SFrameFill, TA_SWAK_2PHP_SFrameClose,
+   { "SWAK_2PHP", TA_SWAK_2PHP_SFrameOpen, TA_SWAK_2PHP_SFrameFill, TA_SWAK_2PHP_SFrameUpdate, TA_SWAK_2PHP_SFrameClose,
      1, TA_VIn_SWAK_2PHP, 1, TA_VOpt_SWAK_2PHP, 1, TA_VOutIsInt_SWAK_2PHP, 0, { -1, -1, -1 } },
-   { "SWAK_BP", TA_SWAK_BP_SFrameOpen, TA_SWAK_BP_SFrameFill, TA_SWAK_BP_SFrameClose,
+   { "SWAK_BP", TA_SWAK_BP_SFrameOpen, TA_SWAK_BP_SFrameFill, TA_SWAK_BP_SFrameUpdate, TA_SWAK_BP_SFrameClose,
      1, TA_VIn_SWAK_BP, 2, TA_VOpt_SWAK_BP, 1, TA_VOutIsInt_SWAK_BP, 0, { -1, -1, -1 } },
-   { "SWAK_BUTTER", TA_SWAK_BUTTER_SFrameOpen, TA_SWAK_BUTTER_SFrameFill, TA_SWAK_BUTTER_SFrameClose,
+   { "SWAK_BUTTER", TA_SWAK_BUTTER_SFrameOpen, TA_SWAK_BUTTER_SFrameFill, TA_SWAK_BUTTER_SFrameUpdate, TA_SWAK_BUTTER_SFrameClose,
      1, TA_VIn_SWAK_BUTTER, 1, TA_VOpt_SWAK_BUTTER, 1, TA_VOutIsInt_SWAK_BUTTER, 0, { -1, -1, -1 } },
-   { "SWAK_GAUSS", TA_SWAK_GAUSS_SFrameOpen, TA_SWAK_GAUSS_SFrameFill, TA_SWAK_GAUSS_SFrameClose,
+   { "SWAK_GAUSS", TA_SWAK_GAUSS_SFrameOpen, TA_SWAK_GAUSS_SFrameFill, TA_SWAK_GAUSS_SFrameUpdate, TA_SWAK_GAUSS_SFrameClose,
      1, TA_VIn_SWAK_GAUSS, 1, TA_VOpt_SWAK_GAUSS, 1, TA_VOutIsInt_SWAK_GAUSS, 0, { -1, -1, -1 } },
-   { "SWAK_HP", TA_SWAK_HP_SFrameOpen, TA_SWAK_HP_SFrameFill, TA_SWAK_HP_SFrameClose,
+   { "SWAK_HP", TA_SWAK_HP_SFrameOpen, TA_SWAK_HP_SFrameFill, TA_SWAK_HP_SFrameUpdate, TA_SWAK_HP_SFrameClose,
      1, TA_VIn_SWAK_HP, 1, TA_VOpt_SWAK_HP, 1, TA_VOutIsInt_SWAK_HP, 0, { -1, -1, -1 } },
-   { "T3", TA_T3_SFrameOpen, TA_T3_SFrameFill, TA_T3_SFrameClose,
+   { "T3", TA_T3_SFrameOpen, TA_T3_SFrameFill, TA_T3_SFrameUpdate, TA_T3_SFrameClose,
      1, TA_VIn_T3, 2, TA_VOpt_T3, 1, TA_VOutIsInt_T3, 0, { -1, -1, -1 } },
-   { "TAN", TA_TAN_SFrameOpen, TA_TAN_SFrameFill, TA_TAN_SFrameClose,
+   { "TAN", TA_TAN_SFrameOpen, TA_TAN_SFrameFill, TA_TAN_SFrameUpdate, TA_TAN_SFrameClose,
      1, TA_VIn_TAN, 0, NULL, 1, TA_VOutIsInt_TAN, 0, { -1, -1, -1 } },
-   { "TANH", TA_TANH_SFrameOpen, TA_TANH_SFrameFill, TA_TANH_SFrameClose,
+   { "TANH", TA_TANH_SFrameOpen, TA_TANH_SFrameFill, TA_TANH_SFrameUpdate, TA_TANH_SFrameClose,
      1, TA_VIn_TANH, 0, NULL, 1, TA_VOutIsInt_TANH, 0, { -1, -1, -1 } },
-   { "TEMA", TA_TEMA_SFrameOpen, TA_TEMA_SFrameFill, TA_TEMA_SFrameClose,
+   { "TEMA", TA_TEMA_SFrameOpen, TA_TEMA_SFrameFill, TA_TEMA_SFrameUpdate, TA_TEMA_SFrameClose,
      1, TA_VIn_TEMA, 1, TA_VOpt_TEMA, 1, TA_VOutIsInt_TEMA, 0, { -1, -1, -1 } },
-   { "TRANGE", TA_TRANGE_SFrameOpen, TA_TRANGE_SFrameFill, TA_TRANGE_SFrameClose,
+   { "TRANGE", TA_TRANGE_SFrameOpen, TA_TRANGE_SFrameFill, TA_TRANGE_SFrameUpdate, TA_TRANGE_SFrameClose,
      3, TA_VIn_TRANGE, 0, NULL, 1, TA_VOutIsInt_TRANGE, 0, { -1, -1, -1 } },
-   { "TRIMA", TA_TRIMA_SFrameOpen, TA_TRIMA_SFrameFill, TA_TRIMA_SFrameClose,
+   { "TRIMA", TA_TRIMA_SFrameOpen, TA_TRIMA_SFrameFill, TA_TRIMA_SFrameUpdate, TA_TRIMA_SFrameClose,
      1, TA_VIn_TRIMA, 1, TA_VOpt_TRIMA, 1, TA_VOutIsInt_TRIMA, 0, { -1, -1, -1 } },
-   { "TRIX", TA_TRIX_SFrameOpen, TA_TRIX_SFrameFill, TA_TRIX_SFrameClose,
+   { "TRIX", TA_TRIX_SFrameOpen, TA_TRIX_SFrameFill, TA_TRIX_SFrameUpdate, TA_TRIX_SFrameClose,
      1, TA_VIn_TRIX, 1, TA_VOpt_TRIX, 1, TA_VOutIsInt_TRIX, 0, { -1, -1, -1 } },
-   { "TSF", TA_TSF_SFrameOpen, TA_TSF_SFrameFill, TA_TSF_SFrameClose,
+   { "TSF", TA_TSF_SFrameOpen, TA_TSF_SFrameFill, TA_TSF_SFrameUpdate, TA_TSF_SFrameClose,
      1, TA_VIn_TSF, 1, TA_VOpt_TSF, 1, TA_VOutIsInt_TSF, 0, { -1, -1, -1 } },
-   { "TSI", TA_TSI_SFrameOpen, TA_TSI_SFrameFill, TA_TSI_SFrameClose,
+   { "TSI", TA_TSI_SFrameOpen, TA_TSI_SFrameFill, TA_TSI_SFrameUpdate, TA_TSI_SFrameClose,
      1, TA_VIn_TSI, 2, TA_VOpt_TSI, 1, TA_VOutIsInt_TSI, 0, { -1, -1, -1 } },
-   { "TYPPRICE", TA_TYPPRICE_SFrameOpen, TA_TYPPRICE_SFrameFill, TA_TYPPRICE_SFrameClose,
+   { "TYPPRICE", TA_TYPPRICE_SFrameOpen, TA_TYPPRICE_SFrameFill, TA_TYPPRICE_SFrameUpdate, TA_TYPPRICE_SFrameClose,
      3, TA_VIn_TYPPRICE, 0, NULL, 1, TA_VOutIsInt_TYPPRICE, 0, { -1, -1, -1 } },
-   { "ULCER", TA_ULCER_SFrameOpen, TA_ULCER_SFrameFill, TA_ULCER_SFrameClose,
+   { "ULCER", TA_ULCER_SFrameOpen, TA_ULCER_SFrameFill, TA_ULCER_SFrameUpdate, TA_ULCER_SFrameClose,
      1, TA_VIn_ULCER, 1, TA_VOpt_ULCER, 1, TA_VOutIsInt_ULCER, 0, { -1, -1, -1 } },
-   { "ULCER_ROLL", TA_ULCER_ROLL_SFrameOpen, TA_ULCER_ROLL_SFrameFill, TA_ULCER_ROLL_SFrameClose,
+   { "ULCER_ROLL", TA_ULCER_ROLL_SFrameOpen, TA_ULCER_ROLL_SFrameFill, TA_ULCER_ROLL_SFrameUpdate, TA_ULCER_ROLL_SFrameClose,
      1, TA_VIn_ULCER_ROLL, 1, TA_VOpt_ULCER_ROLL, 1, TA_VOutIsInt_ULCER_ROLL, 0, { -1, -1, -1 } },
-   { "ULTOSC", TA_ULTOSC_SFrameOpen, TA_ULTOSC_SFrameFill, TA_ULTOSC_SFrameClose,
+   { "ULTOSC", TA_ULTOSC_SFrameOpen, TA_ULTOSC_SFrameFill, TA_ULTOSC_SFrameUpdate, TA_ULTOSC_SFrameClose,
      3, TA_VIn_ULTOSC, 3, TA_VOpt_ULTOSC, 1, TA_VOutIsInt_ULTOSC, 0, { -1, -1, -1 } },
-   { "VAR", TA_VAR_SFrameOpen, TA_VAR_SFrameFill, TA_VAR_SFrameClose,
+   { "VAR", TA_VAR_SFrameOpen, TA_VAR_SFrameFill, TA_VAR_SFrameUpdate, TA_VAR_SFrameClose,
      1, TA_VIn_VAR, 2, TA_VOpt_VAR, 1, TA_VOutIsInt_VAR, 0, { -1, -1, -1 } },
-   { "VHF", TA_VHF_SFrameOpen, TA_VHF_SFrameFill, TA_VHF_SFrameClose,
+   { "VHF", TA_VHF_SFrameOpen, TA_VHF_SFrameFill, TA_VHF_SFrameUpdate, TA_VHF_SFrameClose,
      1, TA_VIn_VHF, 1, TA_VOpt_VHF, 1, TA_VOutIsInt_VHF, 0, { -1, -1, -1 } },
-   { "VIDYA", TA_VIDYA_SFrameOpen, TA_VIDYA_SFrameFill, TA_VIDYA_SFrameClose,
+   { "VIDYA", TA_VIDYA_SFrameOpen, TA_VIDYA_SFrameFill, TA_VIDYA_SFrameUpdate, TA_VIDYA_SFrameClose,
      1, TA_VIn_VIDYA, 2, TA_VOpt_VIDYA, 1, TA_VOutIsInt_VIDYA, 0, { -1, -1, -1 } },
-   { "VORTEX", TA_VORTEX_SFrameOpen, TA_VORTEX_SFrameFill, TA_VORTEX_SFrameClose,
+   { "VORTEX", TA_VORTEX_SFrameOpen, TA_VORTEX_SFrameFill, TA_VORTEX_SFrameUpdate, TA_VORTEX_SFrameClose,
      3, TA_VIn_VORTEX, 1, TA_VOpt_VORTEX, 2, TA_VOutIsInt_VORTEX, 0, { -1, -1, -1 } },
-   { "VWAP", TA_VWAP_SFrameOpen, TA_VWAP_SFrameFill, TA_VWAP_SFrameClose,
+   { "VWAP", TA_VWAP_SFrameOpen, TA_VWAP_SFrameFill, TA_VWAP_SFrameUpdate, TA_VWAP_SFrameClose,
      4, TA_VIn_VWAP, 0, NULL, 1, TA_VOutIsInt_VWAP, 0, { -1, -1, -1 } },
-   { "VWMA", TA_VWMA_SFrameOpen, TA_VWMA_SFrameFill, TA_VWMA_SFrameClose,
+   { "VWMA", TA_VWMA_SFrameOpen, TA_VWMA_SFrameFill, TA_VWMA_SFrameUpdate, TA_VWMA_SFrameClose,
      2, TA_VIn_VWMA, 1, TA_VOpt_VWMA, 1, TA_VOutIsInt_VWMA, 0, { -1, -1, -1 } },
-   { "WAD", TA_WAD_SFrameOpen, TA_WAD_SFrameFill, TA_WAD_SFrameClose,
+   { "WAD", TA_WAD_SFrameOpen, TA_WAD_SFrameFill, TA_WAD_SFrameUpdate, TA_WAD_SFrameClose,
      3, TA_VIn_WAD, 0, NULL, 1, TA_VOutIsInt_WAD, 0, { -1, -1, -1 } },
-   { "WAVETREND", TA_WAVETREND_SFrameOpen, TA_WAVETREND_SFrameFill, TA_WAVETREND_SFrameClose,
+   { "WAVETREND", TA_WAVETREND_SFrameOpen, TA_WAVETREND_SFrameFill, TA_WAVETREND_SFrameUpdate, TA_WAVETREND_SFrameClose,
      3, TA_VIn_WAVETREND, 3, TA_VOpt_WAVETREND, 2, TA_VOutIsInt_WAVETREND, 0, { -1, -1, -1 } },
-   { "WCLPRICE", TA_WCLPRICE_SFrameOpen, TA_WCLPRICE_SFrameFill, TA_WCLPRICE_SFrameClose,
+   { "WCLPRICE", TA_WCLPRICE_SFrameOpen, TA_WCLPRICE_SFrameFill, TA_WCLPRICE_SFrameUpdate, TA_WCLPRICE_SFrameClose,
      3, TA_VIn_WCLPRICE, 0, NULL, 1, TA_VOutIsInt_WCLPRICE, 0, { -1, -1, -1 } },
-   { "WILLR", TA_WILLR_SFrameOpen, TA_WILLR_SFrameFill, TA_WILLR_SFrameClose,
+   { "WILLR", TA_WILLR_SFrameOpen, TA_WILLR_SFrameFill, TA_WILLR_SFrameUpdate, TA_WILLR_SFrameClose,
      3, TA_VIn_WILLR, 1, TA_VOpt_WILLR, 1, TA_VOutIsInt_WILLR, 0, { -1, -1, -1 } },
-   { "WMA", TA_WMA_SFrameOpen, TA_WMA_SFrameFill, TA_WMA_SFrameClose,
+   { "WMA", TA_WMA_SFrameOpen, TA_WMA_SFrameFill, TA_WMA_SFrameUpdate, TA_WMA_SFrameClose,
      1, TA_VIn_WMA, 1, TA_VOpt_WMA, 1, TA_VOutIsInt_WMA, 0, { -1, -1, -1 } },
-   { "ZIGZAG", TA_ZIGZAG_SFrameOpen, TA_ZIGZAG_SFrameFill, TA_ZIGZAG_SFrameClose,
+   { "ZIGZAG", TA_ZIGZAG_SFrameOpen, TA_ZIGZAG_SFrameFill, TA_ZIGZAG_SFrameUpdate, TA_ZIGZAG_SFrameClose,
      2, TA_VIn_ZIGZAG, 2, TA_VOpt_ZIGZAG, 3, TA_VOutIsInt_ZIGZAG, 0, { -1, -1, -1 } },
-   { "ZLEMA", TA_ZLEMA_SFrameOpen, TA_ZLEMA_SFrameFill, TA_ZLEMA_SFrameClose,
+   { "ZLEMA", TA_ZLEMA_SFrameOpen, TA_ZLEMA_SFrameFill, TA_ZLEMA_SFrameUpdate, TA_ZLEMA_SFrameClose,
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0, { -1, -1, -1 } },
 };
 

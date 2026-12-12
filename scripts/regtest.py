@@ -177,9 +177,10 @@ def main():
         print("=== Building ta_regtest + ta_bench ===")
         subprocess.run(["cmake", "--build", ".", "--target",
                         "ensure_ta_regtest_in_bin", "ta_bench", "ta_bench_direct",
+                        "ta_bench_api",
                         "-j", jobs],
                        check=True, cwd=build_dir)
-        for name in ("ta_bench", "ta_bench_direct"):
+        for name in ("ta_bench", "ta_bench_direct", "ta_bench_api"):
             src = os.path.join(build_dir, "bin", name)
             dst = os.path.join(bin_dir, name)
             if os.path.exists(src):
