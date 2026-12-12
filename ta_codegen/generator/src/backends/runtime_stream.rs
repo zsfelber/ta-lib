@@ -1,3 +1,4 @@
+use super::price_bundle::{self, Grouped};
 use crate::ir::{FuncDef, OptInput, Output, ParamType};
 use std::collections::HashSet;
 use std::fmt::Write;
@@ -223,8 +224,9 @@ pub fn generate_runtime_stream_c_with_config<'a>(
         writeln!(out, "    if (!holder || !out_beg_idx || !out_nb_element || !out_ptrs || !out_stream) return TA_BAD_PARAM;").unwrap();
         writeln!(out, "    *out_stream = NULL;").unwrap();
 
+        let input_slots = holder_input_indices(&func.inputs);
         for (i, inp) in func.inputs.iter().enumerate() {
-            emit_input_extract(&mut out, i, inp);
+            emit_input_extract(&mut out, i, input_slots[i], inp);
         }
         for (oi, opt) in func.optional_inputs.iter().enumerate() {
             emit_opt_extract(&mut out, oi, opt);
@@ -401,6 +403,21 @@ fn is_runtime_stream_supported(func: &FuncDef) -> bool {
     !func.outputs.is_empty() && func.streaming
 }
 
+fn holder_input_indices(inputs: &[crate::ir::Input]) -> Vec<usize> {
+    let mut result = Vec::with_capacity(inputs.len());
+    // Expanded price components share one abstract holder slot.
+    for (holder_index, grouped) in price_bundle::group(inputs).into_iter().enumerate() {
+        match grouped {
+            Grouped::Single(_) => result.push(holder_index),
+            Grouped::Price(bundle) => {
+                result.resize(result.len() + bundle.len(), holder_index);
+            }
+        }
+    }
+    assert_eq!(result.len(), inputs.len());
+    result
+}
+
 fn is_price_input(inp: &crate::ir::Input) -> bool {
     matches!(inp.param_type, ParamType::Price(_)) || inp.price.is_some()
 }
@@ -452,7 +469,7 @@ fn price_bar_expr(comp: crate::ir::PriceComponent) -> &'static str {
     }
 }
 
-fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
+fn emit_input_extract(out: &mut String, idx: usize, holder_idx: usize, inp: &crate::ir::Input) {
     if is_price_input(inp) {
         writeln!(
             out,
@@ -462,7 +479,7 @@ fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
         writeln!(out, "    const int *in_{idx}_ivol = NULL;").unwrap();
         writeln!(
             out,
-            "    TA_RetCode input_rc_{idx} = rt_get_input_price_ptr(holder, {idx}u, &in_{idx}_open, &in_{idx}_high, &in_{idx}_low, &in_{idx}_close, &in_{idx}_vol, &in_{idx}_ivol);"
+            "    TA_RetCode input_rc_{idx} = rt_get_input_price_ptr(holder, {holder_idx}u, &in_{idx}_open, &in_{idx}_high, &in_{idx}_low, &in_{idx}_close, &in_{idx}_vol, &in_{idx}_ivol);"
         )
         .unwrap();
         writeln!(
@@ -477,7 +494,7 @@ fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
                 writeln!(out, "    const int *in_{idx} = NULL;").unwrap();
                 writeln!(
                     out,
-                    "    TA_RetCode input_rc_{idx} = rt_get_input_int_ptr(holder, {idx}u, &in_{idx});"
+                    "    TA_RetCode input_rc_{idx} = rt_get_input_int_ptr(holder, {holder_idx}u, &in_{idx});"
                 )
                 .unwrap();
                 writeln!(
@@ -490,7 +507,7 @@ fn emit_input_extract(out: &mut String, idx: usize, inp: &crate::ir::Input) {
                 writeln!(out, "    const double *in_{idx} = NULL;").unwrap();
                 writeln!(
                     out,
-                    "    TA_RetCode input_rc_{idx} = rt_get_input_real_ptr(holder, {idx}u, &in_{idx});"
+                    "    TA_RetCode input_rc_{idx} = rt_get_input_real_ptr(holder, {holder_idx}u, &in_{idx});"
                 )
                 .unwrap();
                 writeln!(
@@ -611,6 +628,24 @@ mod tests {
         assert!(generated.contains("input_rc_0 = rt_get_input_real_ptr(holder, 0u, &in_0)"));
         assert!(generated.contains("opt_rc_0 = rt_get_opt_int(holder, 0u, &opt_0)"));
         assert!(!generated.contains("(void)h; (void)idx;"));
+    }
+
+    #[test]
+    fn runtime_stream_maps_price_components_to_one_holder_input() {
+        let atr = load_func("atr");
+        let generated =
+            generate_runtime_stream_c_with_config(&[atr], &RuntimeStreamConfig::default());
+
+        assert_eq!(
+            generated
+                .matches("rt_get_input_price_ptr(holder, 0u")
+                .count(),
+            3
+        );
+        assert!(!generated.contains("rt_get_input_price_ptr(holder, 1u"));
+        assert!(
+            generated.contains("TA_ATR_OpenAndFill(&raw_stream, in_0_high, in_1_low, in_2_close")
+        );
     }
 
     #[test]

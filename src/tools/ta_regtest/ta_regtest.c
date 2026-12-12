@@ -1171,6 +1171,9 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST_LBL_NOSV( test_func_open_contract,
             "STREAM,OPEN,REJECT,CONTRACT",
             "Open rejection write contract" );
+   DO_TEST_LBL_NOSV( test_func_runtime_stream,
+            "RUNTIME,STREAM,OPEN_AND_FILL,UPDATE,SPLIT",
+            "Runtime stream split-fill equivalence" );
    DO_TEST_LBL_NOSV( test_func_unstable_shift,
             "UNSTABLE,LOOKBACK,SHIFT",
             "Unstable period shift" );

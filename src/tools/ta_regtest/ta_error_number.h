@@ -657,6 +657,10 @@ typedef enum
   TA_SIGN_PROBE                = 1743,
   TA_SIGN_PROBE_VACUOUS        = 1744,
 
+  /* Runtime stream full-fill versus prefix-fill followed by updates. */
+  TA_RUNTIME_STREAM_CALL_FAILED = 1745,
+  TA_RUNTIME_STREAM_MISMATCH    = 1746,
+
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,
   TA_TEST_FAIL_BUG1359452_2  = 2001,

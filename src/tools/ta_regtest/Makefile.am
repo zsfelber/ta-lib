@@ -55,6 +55,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_flat_decay.c \
 	ta_test_func/test_stream_finite.c \
 	ta_test_func/test_open_contract.c \
+	ta_test_func/test_runtime_stream.c \
 	ta_test_func/test_composite1.c \
 	ta_test_func/test_composite2.c \
 	ta_test_func/test_marketfi.c \

@@ -172,11 +172,6 @@ custom project validation cli command:
 
 clear; RUSTC="$(rustup which rustc --toolchain 1.97.0)" rustup.cargo run -- stream-census   --backend=c   --root-dir=$HOME/dev/mt_signals_research/cpp-data-layer/ta_root   --dependency-root-dir=$HOME/dev/ta-lib   --symbol-prefix=my   --table-prefix=MY
 
-streamed   ASYM_DT_BBANDS TC composed(-) producer=loopless subs=3 inter=2
-streamed   ASYM_DT_STDDEV TC composed(-) producer=loopless subs=3 inter=2
 
-2 functions: 0 derive T1, 0 derive T2, 0 derive T3, 0 derive T4, 2 derive TC dispatch, 0 declaration mismatch(es)
-
-
-AI task instructions to fix these errors:
- #attachment:README-DEVS.md issuing README-DEVS.md "custom project validation cli command" leads to the error dump you find it right after the command in README-DEVS.md.  Fix my source files in cpp-data-layer/ta_root ( #attachment:ta_root ) , the .md+.yaml+.c triplets within asym_dt_... dirs. There are plenty of correct examples in ta-lib/ta_codegen/input ( #attachment:ta_codegen ) like var,ma,stddev,bbands etc which are generated succesfully (parts of ta-lib 0.8.4 release). My source files in ta_root are intended to be implemented in the same style, and these are detrended deviation+detrended bands indicators.  Do not change my code significantly, it should be quite a minor tweak, I applied the coding style of ta-lib/ta_codegen closely and the general mathematical logic is very efficient this way. Don't make it complicated, do not add extra validations, they aren't required eg because .yaml and architecture guarantee valid parameter/buffer inputs.  The validation error is throws by streaming.rs ( #attachment:streaming.rs ), so you can examine the cause here efficiently. Do not change anything but my indicator sources.
+a unit test for streaming api connection:
+/home/zsfelber/dev/ta-lib/build/Imported_Kit-Debug/bin/ta_regtest --function=RUNTIME
