@@ -1037,23 +1037,154 @@ TA_LIB_API TA_RetCode TA_SUPERTREND_UpdateMany( TA_SUPERTREND_Stream *stream, co
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSupertrend ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outTrend ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_SUPERTREND_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outSupertrend[i], &outTrend[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSupertrend) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSupertrend ? (uintptr_t)outSupertrend - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSupertrend < (size_t)nbBars * sizeof(*outSupertrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outTrend ? (uintptr_t)outTrend - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSupertrend ? (uintptr_t)outSupertrend - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSupertrend < (size_t)nbBars * sizeof(*outSupertrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outTrend ? (uintptr_t)outTrend - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outSupertrend ? (uintptr_t)outSupertrend - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outSupertrend < (size_t)nbBars * sizeof(*outSupertrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outTrend ? (uintptr_t)outTrend - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outSupertrend <= (uintptr_t)outTrend ? (uintptr_t)outTrend - (uintptr_t)outSupertrend < (size_t)nbBars * sizeof(*outSupertrend) : (uintptr_t)outSupertrend - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SUPERTREND_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outSupertrend, outTrend );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_SUPERTREND_UpdateManyInternal( struct TA_SUPERTREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSupertrend[], int outTrend[] )
 {
-   return TA_SUPERTREND_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outSupertrend, outTrend );
+   struct TA_SUPERTREND_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outSupertrend;
+   int bulk_state_cur_outTrend;
+   double bulk_state_finalLower;
+   double bulk_state_finalUpper;
+   int bulk_state_isUptrend;
+   double bulk_state_lag1_inClose;
+   double bulk_state_prevATR;
+   double bulk_state_prevClose;
+   double bulk_state_wAlpha;
+   double bulk_state_wBeta;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outSupertrend = outSupertrend;
+   int *bulk_output_outTrend = outTrend;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outSupertrend = sp->cur_outSupertrend;
+   bulk_state_cur_outTrend = sp->cur_outTrend;
+   bulk_state_finalLower = sp->finalLower;
+   bulk_state_finalUpper = sp->finalUpper;
+   bulk_state_isUptrend = sp->isUptrend;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_prevATR = sp->prevATR;
+   bulk_state_prevClose = sp->prevClose;
+   bulk_state_wAlpha = sp->wAlpha;
+   bulk_state_wBeta = sp->wBeta;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outSupertrend = &bulk_output_outSupertrend[i];
+      int *outTrend = &bulk_output_outTrend[i];
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double medianPrice;
+      double band;
+      double basicUpper;
+      double basicLower;
+      double closeToday;
+      tempLT = inLow;
+      tempHT = inHigh;
+      tempCY = bulk_state_lag1_inClose;
+      greatest = tempHT - tempLT;
+      /* val1 */
+      val2 = fabs(tempCY - tempHT);
+      if( val2 > greatest )
+      {
+         greatest = val2;
+      }
+      val3 = fabs(tempCY - tempLT);
+      if( val3 > greatest )
+      {
+         greatest = val3;
+      }
+      bulk_state_prevATR = fma(bulk_state_wBeta, bulk_state_prevATR, bulk_state_wAlpha * greatest);
+      medianPrice = (tempHT + tempLT) / 2.0;
+      band = sp->optInMultiplier * bulk_state_prevATR;
+      basicUpper = medianPrice + band;
+      basicLower = medianPrice - band;
+      /* Each band ratchets toward price and is released only by a close on its
+       * far side. Nothing keeps the two ordered -- each is released by its own
+       * condition, so the lower one can end up above the upper one -- and where
+       * that happens a flip puts the emitted band on the far side of the close.
+       * The line is therefore NOT monotone within a trend, and the flag does not
+       * always say which side of the line price is on; both read as invariants
+       * and neither is one.
+       */
+      if( basicUpper < bulk_state_finalUpper || bulk_state_prevClose > bulk_state_finalUpper )
+      {
+         bulk_state_finalUpper = basicUpper;
+      }
+      if( basicLower > bulk_state_finalLower || bulk_state_prevClose < bulk_state_finalLower )
+      {
+         bulk_state_finalLower = basicLower;
+      }
+      closeToday = inClose;
+      /* The trend is carried in its own variable rather than recovered by
+       * comparing the previous output against the previous bands. The two
+       * carried bands do coincide on some bars -- always on a bar with no true
+       * range, and on some of them at a multiplier of zero -- and there that
+       * comparison cannot tell them apart, so it would silently lose the
+       * hysteresis on exactly the flat input a corpus of real prices lacks.
+       */
+      if( bulk_state_isUptrend )
+      {
+         if( closeToday < bulk_state_finalLower )
+         {
+            bulk_state_isUptrend = 0;
+         }
+      } else if( closeToday > bulk_state_finalUpper )
+      {
+         bulk_state_isUptrend = 1;
+      }
+      if( bulk_state_isUptrend )
+      {
+         *outSupertrend= bulk_state_finalLower;
+         *outTrend= 1;
+      } else
+      {
+         *outSupertrend= bulk_state_finalUpper;
+         *outTrend= -1;
+      }
+      bulk_state_prevClose = closeToday;
+      bulk_state_cur_outSupertrend = *outSupertrend;
+      bulk_state_cur_outTrend = *outTrend;
+      bulk_state_lag1_inClose = inClose;
+   }
+   sp->cur_outSupertrend = bulk_state_cur_outSupertrend;
+   sp->cur_outTrend = bulk_state_cur_outTrend;
+   sp->finalLower = bulk_state_finalLower;
+   sp->finalUpper = bulk_state_finalUpper;
+   sp->isUptrend = bulk_state_isUptrend;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->prevATR = bulk_state_prevATR;
+   sp->prevClose = bulk_state_prevClose;
+   sp->wAlpha = bulk_state_wAlpha;
+   sp->wBeta = bulk_state_wBeta;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SUPERTREND_Value( const TA_SUPERTREND_Stream *stream, double *outSupertrend, int *outTrend )
@@ -1093,21 +1224,5 @@ TA_LIB_API TA_RetCode TA_SUPERTREND_Clone( const TA_SUPERTREND_Stream *stream, T
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SUPERTREND_PackState( const struct TA_SUPERTREND_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_SUPERTREND_UnpackState( struct TA_SUPERTREND_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

@@ -558,23 +558,93 @@ TA_LIB_API TA_RetCode TA_ASI_UpdateMany( TA_ASI_Stream *stream, const double inO
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_ASI_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ASI_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_ASI_UpdateManyInternal( struct TA_ASI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_ASI_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outReal );
+   struct TA_ASI_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_prevBody;
+   double bulk_state_prevClose;
+   double bulk_state_sum;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_prevBody = sp->prevBody;
+   bulk_state_prevClose = sp->prevClose;
+   bulk_state_sum = sp->sum;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double body;
+      double n;
+      double up;
+      double dn;
+      double rg;
+      double k;
+      double r;
+      double swing;
+      tempOpen = inOpen;
+      tempHigh = inHigh;
+      tempLow = inLow;
+      tempClose = inClose;
+      body = tempClose - tempOpen;
+      n = tempClose - bulk_state_prevClose;
+      n += 0.5 * body;
+      n += 0.25 * bulk_state_prevBody;
+      up = fabs(tempHigh - bulk_state_prevClose);
+      dn = fabs(tempLow - bulk_state_prevClose);
+      rg = fabs(tempHigh - tempLow);
+      k = max(up,dn);
+      r = max(up - 0.5 * dn,dn - 0.5 * up);
+      r = max(r,rg);
+      r += 0.25 * fabs(bulk_state_prevBody);
+      if( r == 0.0 )
+      {
+         swing = 0.0;
+      } else
+      {
+         swing = 50.0 * (n / r) * (k / sp->optInLimitMove);
+      }
+      bulk_state_sum += swing;
+      *outReal= bulk_state_sum;
+      bulk_state_prevClose = tempClose;
+      bulk_state_prevBody = body;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->prevBody = bulk_state_prevBody;
+   sp->prevClose = bulk_state_prevClose;
+   sp->sum = bulk_state_sum;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ASI_Value( const TA_ASI_Stream *stream, double *outReal )
@@ -613,21 +683,5 @@ TA_LIB_API TA_RetCode TA_ASI_Clone( const TA_ASI_Stream *stream, TA_ASI_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ASI_PackState( const struct TA_ASI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_ASI_UnpackState( struct TA_ASI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

@@ -443,23 +443,78 @@ TA_LIB_API TA_RetCode TA_CDLENGULFING_UpdateMany( TA_CDLENGULFING_Stream *stream
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CDLENGULFING_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CDLENGULFING_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
 }
 
 TA_RetCode TA_CDLENGULFING_UpdateManyInternal( struct TA_CDLENGULFING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
 {
-   return TA_CDLENGULFING_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+   struct TA_CDLENGULFING_Stream *sp = stream;
+   int i;
+   int bulk_state_cur_outInteger;
+   double bulk_state_lag1_inClose;
+   double bulk_state_lag1_inOpen;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   int *bulk_output_outInteger = outInteger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outInteger = sp->cur_outInteger;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lag1_inOpen = sp->lag1_inOpen;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      int *outInteger = &bulk_output_outInteger[i];
+      if( (((inClose >= inOpen) ? 1 : -1) == 1 &&
+           ((bulk_state_lag1_inClose >= bulk_state_lag1_inOpen) ? 1 : -1) == -1 && /* white engulfs black */
+           ((inClose >= bulk_state_lag1_inOpen &&
+             inOpen < bulk_state_lag1_inClose) ||
+            (inClose > bulk_state_lag1_inOpen &&
+             inOpen <= bulk_state_lag1_inClose))) ||
+          (((inClose >= inOpen) ? 1 : -1) == -1 &&
+           ((bulk_state_lag1_inClose >= bulk_state_lag1_inOpen) ? 1 : -1) == 1 &&  /* black engulfs white */
+           ((inOpen >= bulk_state_lag1_inClose &&
+             inClose < bulk_state_lag1_inOpen) ||
+            (inOpen > bulk_state_lag1_inClose &&
+             inClose <= bulk_state_lag1_inOpen))) )
+      {
+         if( inOpen != bulk_state_lag1_inClose && inClose != bulk_state_lag1_inOpen )
+         {
+            *outInteger= ((inClose >= inOpen) ? 1 : -1) * 100;
+         } else
+         {
+            *outInteger= ((inClose >= inOpen) ? 1 : -1) * 80;
+         }
+      } else
+      {
+         *outInteger= 0;
+      }
+      bulk_state_cur_outInteger = *outInteger;
+      bulk_state_lag1_inOpen = inOpen;
+      bulk_state_lag1_inClose = inClose;
+   }
+   sp->cur_outInteger = bulk_state_cur_outInteger;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lag1_inOpen = bulk_state_lag1_inOpen;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CDLENGULFING_Value( const TA_CDLENGULFING_Stream *stream, int *outInteger )
@@ -498,21 +553,5 @@ TA_LIB_API TA_RetCode TA_CDLENGULFING_Clone( const TA_CDLENGULFING_Stream *strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CDLENGULFING_PackState( const struct TA_CDLENGULFING_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_CDLENGULFING_UnpackState( struct TA_CDLENGULFING_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

@@ -668,20 +668,63 @@ TA_LIB_API TA_RetCode TA_CMO_UpdateMany( TA_CMO_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_CMO_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CMO_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_CMO_UpdateManyInternal( struct TA_CMO_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_CMO_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_CMO_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_invPeriod;
+   double bulk_state_prevGain;
+   double bulk_state_prevLoss;
+   double bulk_state_prevValue;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_prevGain = sp->prevGain;
+   bulk_state_prevLoss = sp->prevLoss;
+   bulk_state_prevValue = sp->prevValue;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double gainDelta;
+      double tempValue1;
+      double tempValue2;
+      tempValue1 = inReal;
+      tempValue2 = tempValue1 - bulk_state_prevValue;
+      bulk_state_prevValue = tempValue1;
+      gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+      bulk_state_prevGain += gainDelta * bulk_state_invPeriod - bulk_state_prevGain * bulk_state_invPeriod;
+      bulk_state_prevLoss += (gainDelta - tempValue2) * bulk_state_invPeriod - bulk_state_prevLoss * bulk_state_invPeriod;
+      tempValue1 = bulk_state_prevGain + bulk_state_prevLoss;
+      if( tempValue1 >= 2.2250738585072014e-308 )
+      {
+         *outReal= 100.0 * ((bulk_state_prevGain - bulk_state_prevLoss) / tempValue1);
+      } else
+      {
+         *outReal= 0.0;
+      }
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->prevGain = bulk_state_prevGain;
+   sp->prevLoss = bulk_state_prevLoss;
+   sp->prevValue = bulk_state_prevValue;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CMO_Value( const TA_CMO_Stream *stream, double *outReal )
@@ -720,21 +763,5 @@ TA_LIB_API TA_RetCode TA_CMO_Clone( const TA_CMO_Stream *stream, TA_CMO_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CMO_PackState( const struct TA_CMO_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_CMO_UnpackState( struct TA_CMO_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

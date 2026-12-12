@@ -1095,20 +1095,169 @@ TA_LIB_API TA_RetCode TA_COPPOCK_UpdateMany( TA_COPPOCK_Stream *stream, const do
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_COPPOCK_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_COPPOCK_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_COPPOCK_UpdateManyInternal( struct TA_COPPOCK_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_COPPOCK_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_COPPOCK_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_cur_outReal;
+   double bulk_state_divider;
+   int bulk_state_maxIdx_sRing;
+   double bulk_state_periodSub;
+   double bulk_state_periodSum;
+   int bulk_state_ringCap_roc1Idx;
+   int bulk_state_ringCap_roc2Idx;
+   int bulk_state_ringPos_roc1Idx;
+   int bulk_state_ringPos_roc2Idx;
+   int bulk_state_ringSize;
+   int bulk_state_sRing_Idx;
+   double bulk_state_trailingValue;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_divider = sp->divider;
+   bulk_state_maxIdx_sRing = sp->maxIdx_sRing;
+   bulk_state_periodSub = sp->periodSub;
+   bulk_state_periodSum = sp->periodSum;
+   bulk_state_ringCap_roc1Idx = sp->ringCap_roc1Idx;
+   bulk_state_ringCap_roc2Idx = sp->ringCap_roc2Idx;
+   bulk_state_ringPos_roc1Idx = sp->ringPos_roc1Idx;
+   bulk_state_ringPos_roc2Idx = sp->ringPos_roc2Idx;
+   bulk_state_ringSize = sp->ringSize;
+   bulk_state_sRing_Idx = sp->sRing_Idx;
+   bulk_state_trailingValue = sp->trailingValue;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      int q;
+      int rw;
+      int ringWalk;
+      double tempReal;
+      double tempReal2;
+      double base1;
+      double base2;
+      double roc1;
+      double roc2;
+      int ringPosL_roc1Idx;
+      int ringPosL_roc2Idx;
+      int ringCapL_roc1Idx;
+      int ringCapL_roc2Idx;
+      double periodSum;
+      double periodSub;
+      periodSum = bulk_state_periodSum;
+      periodSub = bulk_state_periodSub;
+      base1 = sp->ring_roc1Idx_inReal[bulk_state_ringPos_roc1Idx];
+      base2 = sp->ring_roc2Idx_inReal[bulk_state_ringPos_roc2Idx];
+      roc1 = (base1 != 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
+      roc2 = (base2 != 0.0) ? (inReal / base2 - 1.0) * 100.0 : 0.0;
+      tempReal = roc1 + roc2;
+      periodSub += tempReal;
+      periodSub -= bulk_state_trailingValue;
+      periodSum += tempReal * sp->optInWMAPeriod;
+      /* Re-anchor every 8*w bars: rebuild both totals from the window
+       * itself -- TA_WMA's #254 fix, same single trigger, same interval.
+       * The window lives in the ring (w-1 prior S values, sRing_Idx the
+       * oldest) plus the current bar's tempReal at weight w.
+       */
+      bulk_state_barsSinceReseed -= 1;
+      if( bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = 8 * sp->optInWMAPeriod;
+         periodSub = (double)0.0;
+         periodSum = (double)0.0;
+         rw = 1;
+         ringWalk = bulk_state_sRing_Idx;
+         for( q = 0; q < bulk_state_ringSize; q += 1 )
+         {
+            tempReal2 = sp->cb_sRing[ringWalk];
+            periodSub += tempReal2;
+            periodSum += tempReal2 * rw;
+            rw += 1;
+            ringWalk += 1;
+            if( ringWalk >= bulk_state_ringSize )
+            {
+               ringWalk = 0;
+            }
+         }
+         periodSub += tempReal;
+         periodSum += tempReal * sp->optInWMAPeriod;
+      }
+      /* Read the expiring S value BEFORE overwriting its slot with the
+       * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
+       * "save the trailing value before the store" rule.
+       */
+      bulk_state_trailingValue = sp->cb_sRing[bulk_state_sRing_Idx];
+      sp->cb_sRing[bulk_state_sRing_Idx] = tempReal;
+      bulk_state_sRing_Idx = bulk_state_sRing_Idx + 1;
+      if( bulk_state_sRing_Idx > bulk_state_maxIdx_sRing )
+      {
+         bulk_state_sRing_Idx = 0;
+      }
+      /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
+       * and TA_WMA ships an exact copy fast path, but the recurrence here is
+       * off by a whole term at w == 1 -- ringSize clamps to 1, so the
+       * read-before-write ring hands back the wrong trailing value. Deleting
+       * this arm moves TA_SREF bar 16 at (1,11,14) from -11.311839169954585
+       * to -6.4591709868291103.
+       */
+      if( sp->optInWMAPeriod == 1 )
+      {
+         *outReal= tempReal;
+      } else
+      {
+         *outReal= periodSum / bulk_state_divider;
+      }
+      periodSum -= periodSub;
+      bulk_state_cur_outReal = *outReal;
+      ringCapL_roc1Idx = bulk_state_ringCap_roc1Idx;
+      ringPosL_roc1Idx = bulk_state_ringPos_roc1Idx;
+      sp->ring_roc1Idx_inReal[ringPosL_roc1Idx] = inReal;
+      ringPosL_roc1Idx = ringPosL_roc1Idx + 1;
+      if( ringPosL_roc1Idx >= ringCapL_roc1Idx )
+      {
+         ringPosL_roc1Idx = 0;
+      }
+      bulk_state_ringPos_roc1Idx = ringPosL_roc1Idx;
+      ringCapL_roc2Idx = bulk_state_ringCap_roc2Idx;
+      ringPosL_roc2Idx = bulk_state_ringPos_roc2Idx;
+      sp->ring_roc2Idx_inReal[ringPosL_roc2Idx] = inReal;
+      ringPosL_roc2Idx = ringPosL_roc2Idx + 1;
+      if( ringPosL_roc2Idx >= ringCapL_roc2Idx )
+      {
+         ringPosL_roc2Idx = 0;
+      }
+      bulk_state_ringPos_roc2Idx = ringPosL_roc2Idx;
+      bulk_state_periodSum = periodSum;
+      bulk_state_periodSub = periodSub;
+   }
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->divider = bulk_state_divider;
+   sp->maxIdx_sRing = bulk_state_maxIdx_sRing;
+   sp->periodSub = bulk_state_periodSub;
+   sp->periodSum = bulk_state_periodSum;
+   sp->ringCap_roc1Idx = bulk_state_ringCap_roc1Idx;
+   sp->ringCap_roc2Idx = bulk_state_ringCap_roc2Idx;
+   sp->ringPos_roc1Idx = bulk_state_ringPos_roc1Idx;
+   sp->ringPos_roc2Idx = bulk_state_ringPos_roc2Idx;
+   sp->ringSize = bulk_state_ringSize;
+   sp->sRing_Idx = bulk_state_sRing_Idx;
+   sp->trailingValue = bulk_state_trailingValue;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_COPPOCK_Value( const TA_COPPOCK_Stream *stream, double *outReal )
@@ -1165,65 +1314,5 @@ TA_LIB_API TA_RetCode TA_COPPOCK_Clone( const TA_COPPOCK_Stream *stream, TA_COPP
      memcpy( sp->cb_sRing, stream->cb_sRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_COPPOCK_PackState( const struct TA_COPPOCK_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_roc1Idx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_roc1Idx > 0 ? sp->ringCap_roc1Idx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_roc1Idx_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->ring_roc2Idx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_roc2Idx > 0 ? sp->ringCap_roc2Idx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_roc2Idx_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->cb_sRing )
-   {
-      size_t count = (size_t)(sp->cbSize_sRing);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_sRing, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_COPPOCK_UnpackState( struct TA_COPPOCK_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_roc1Idx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_roc1Idx > 0 ? sp->ringCap_roc1Idx : 1) * sizeof(double);
-      memcpy( sp->ring_roc1Idx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_roc2Idx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_roc2Idx > 0 ? sp->ringCap_roc2Idx : 1) * sizeof(double);
-      memcpy( sp->ring_roc2Idx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_sRing )
-   {
-      size_t bytes = (size_t)(sp->cbSize_sRing) * sizeof(double);
-      memcpy( sp->cb_sRing, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

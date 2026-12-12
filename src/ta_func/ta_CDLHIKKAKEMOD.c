@@ -1736,23 +1736,152 @@ TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_UpdateMany( TA_CDLHIKKAKEMOD_Stream *stre
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CDLHIKKAKEMOD_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CDLHIKKAKEMOD_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
 }
 
 TA_RetCode TA_CDLHIKKAKEMOD_UpdateManyInternal( struct TA_CDLHIKKAKEMOD_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
 {
-   return TA_CDLHIKKAKEMOD_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+   struct TA_CDLHIKKAKEMOD_Stream *sp = stream;
+   int i;
+   double bulk_state_NearPeriodTotal;
+   int bulk_state_cur_outInteger;
+   double bulk_state_lag1_inClose;
+   double bulk_state_lag1_inHigh;
+   double bulk_state_lag1_inLow;
+   double bulk_state_lag1_inOpen;
+   double bulk_state_lag2_inClose;
+   double bulk_state_lag2_inHigh;
+   double bulk_state_lag2_inLow;
+   double bulk_state_lag2_inOpen;
+   double bulk_state_lag3_inHigh;
+   double bulk_state_lag3_inLow;
+   int bulk_state_patternCount;
+   double bulk_state_patternHigh;
+   double bulk_state_patternLow;
+   int bulk_state_patternResult;
+   int bulk_state_ringCap_NearTrailingIdx;
+   int bulk_state_ringLag_NearTrailingIdx;
+   int bulk_state_ringPos_NearTrailingIdx;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   int *bulk_output_outInteger = outInteger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_NearPeriodTotal = sp->NearPeriodTotal;
+   bulk_state_cur_outInteger = sp->cur_outInteger;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lag1_inHigh = sp->lag1_inHigh;
+   bulk_state_lag1_inLow = sp->lag1_inLow;
+   bulk_state_lag1_inOpen = sp->lag1_inOpen;
+   bulk_state_lag2_inClose = sp->lag2_inClose;
+   bulk_state_lag2_inHigh = sp->lag2_inHigh;
+   bulk_state_lag2_inLow = sp->lag2_inLow;
+   bulk_state_lag2_inOpen = sp->lag2_inOpen;
+   bulk_state_lag3_inHigh = sp->lag3_inHigh;
+   bulk_state_lag3_inLow = sp->lag3_inLow;
+   bulk_state_patternCount = sp->patternCount;
+   bulk_state_patternHigh = sp->patternHigh;
+   bulk_state_patternLow = sp->patternLow;
+   bulk_state_patternResult = sp->patternResult;
+   bulk_state_ringCap_NearTrailingIdx = sp->ringCap_NearTrailingIdx;
+   bulk_state_ringLag_NearTrailingIdx = sp->ringLag_NearTrailingIdx;
+   bulk_state_ringPos_NearTrailingIdx = sp->ringPos_NearTrailingIdx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      int *outInteger = &bulk_output_outInteger[i];
+      int ringPosL_NearTrailingIdx;
+      sp->ring_NearTrailingIdx_derived[bulk_state_ringPos_NearTrailingIdx] = TA_STREAM_CANDLERANGE(Near,inOpen,inHigh,inLow,inClose);
+      if( bulk_state_lag2_inHigh < bulk_state_lag3_inHigh &&
+          bulk_state_lag2_inLow > bulk_state_lag3_inLow &&   /* 2nd: lower high and higher low than 1st */
+          bulk_state_lag1_inHigh < bulk_state_lag2_inHigh &&
+          bulk_state_lag1_inLow > bulk_state_lag2_inLow &&   /* 3rd: lower high and higher low than 2nd */
+          ((inHigh < bulk_state_lag1_inHigh &&
+            inLow < bulk_state_lag1_inLow &&          /* (bull) 4th: lower high and lower low */
+            bulk_state_lag2_inClose <= bulk_state_lag2_inLow + TA_STREAM_CANDLEAVERAGE(Near,bulk_state_NearPeriodTotal,bulk_state_lag2_inOpen,bulk_state_lag2_inHigh,bulk_state_lag2_inLow,bulk_state_lag2_inClose)) || /* (bull) 2nd: close near the low */
+           (inHigh > bulk_state_lag1_inHigh &&
+            inLow > bulk_state_lag1_inLow &&          /* (bear) 4th: higher high and higher low */
+            bulk_state_lag2_inClose >= bulk_state_lag2_inHigh - TA_STREAM_CANDLEAVERAGE(Near,bulk_state_NearPeriodTotal,bulk_state_lag2_inOpen,bulk_state_lag2_inHigh,bulk_state_lag2_inLow,bulk_state_lag2_inClose))) ) /* (bull) 2nd: close near the top */
+      {
+         bulk_state_patternResult = 100 * ((inHigh < bulk_state_lag1_inHigh) ? 1 : -1);
+         bulk_state_patternHigh = bulk_state_lag1_inHigh;
+         bulk_state_patternLow = bulk_state_lag1_inLow;
+         bulk_state_patternCount = 4;
+         *outInteger= bulk_state_patternResult;
+      } else if( bulk_state_patternCount > 0 &&
+          ((bulk_state_patternResult > 0 &&      /* search for confirmation if modified hikkake was no more than 3 bars ago */
+            inClose > bulk_state_patternHigh) || /* close higher than the high of 3rd */
+           (bulk_state_patternResult < 0 &&
+            inClose < bulk_state_patternLow)) )  /* close lower than the low of 3rd */
+      {
+         *outInteger= bulk_state_patternResult + 100 * ((bulk_state_patternResult > 0) ? 1 : -1);
+         bulk_state_patternCount = 0;
+      } else
+      {
+         *outInteger= 0;
+      }
+      bulk_state_NearPeriodTotal += TA_STREAM_CANDLERANGE(Near,bulk_state_lag2_inOpen,bulk_state_lag2_inHigh,bulk_state_lag2_inLow,bulk_state_lag2_inClose) - sp->ring_NearTrailingIdx_derived[(bulk_state_ringPos_NearTrailingIdx + bulk_state_ringCap_NearTrailingIdx - bulk_state_ringLag_NearTrailingIdx - 2) % bulk_state_ringCap_NearTrailingIdx];
+      if( bulk_state_patternCount > 0 )
+      {
+         bulk_state_patternCount -= 1;
+      }
+      bulk_state_cur_outInteger = *outInteger;
+      bulk_state_lag2_inOpen = bulk_state_lag1_inOpen;
+      bulk_state_lag1_inOpen = inOpen;
+      bulk_state_lag3_inHigh = bulk_state_lag2_inHigh;
+      bulk_state_lag2_inHigh = bulk_state_lag1_inHigh;
+      bulk_state_lag1_inHigh = inHigh;
+      bulk_state_lag3_inLow = bulk_state_lag2_inLow;
+      bulk_state_lag2_inLow = bulk_state_lag1_inLow;
+      bulk_state_lag1_inLow = inLow;
+      bulk_state_lag2_inClose = bulk_state_lag1_inClose;
+      bulk_state_lag1_inClose = inClose;
+      ringPosL_NearTrailingIdx = bulk_state_ringPos_NearTrailingIdx;
+      ringPosL_NearTrailingIdx = ringPosL_NearTrailingIdx + 1;
+      if( ringPosL_NearTrailingIdx >= bulk_state_ringCap_NearTrailingIdx )
+      {
+         ringPosL_NearTrailingIdx = 0;
+      }
+      bulk_state_ringPos_NearTrailingIdx = ringPosL_NearTrailingIdx;
+   }
+   sp->NearPeriodTotal = bulk_state_NearPeriodTotal;
+   sp->cur_outInteger = bulk_state_cur_outInteger;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lag1_inHigh = bulk_state_lag1_inHigh;
+   sp->lag1_inLow = bulk_state_lag1_inLow;
+   sp->lag1_inOpen = bulk_state_lag1_inOpen;
+   sp->lag2_inClose = bulk_state_lag2_inClose;
+   sp->lag2_inHigh = bulk_state_lag2_inHigh;
+   sp->lag2_inLow = bulk_state_lag2_inLow;
+   sp->lag2_inOpen = bulk_state_lag2_inOpen;
+   sp->lag3_inHigh = bulk_state_lag3_inHigh;
+   sp->lag3_inLow = bulk_state_lag3_inLow;
+   sp->patternCount = bulk_state_patternCount;
+   sp->patternHigh = bulk_state_patternHigh;
+   sp->patternLow = bulk_state_patternLow;
+   sp->patternResult = bulk_state_patternResult;
+   sp->ringCap_NearTrailingIdx = bulk_state_ringCap_NearTrailingIdx;
+   sp->ringLag_NearTrailingIdx = bulk_state_ringLag_NearTrailingIdx;
+   sp->ringPos_NearTrailingIdx = bulk_state_ringPos_NearTrailingIdx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_Value( const TA_CDLHIKKAKEMOD_Stream *stream, int *outInteger )
@@ -1797,35 +1926,5 @@ TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_Clone( const TA_CDLHIKKAKEMOD_Stream *str
      memcpy( sp->ring_NearTrailingIdx_derived, stream->ring_NearTrailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CDLHIKKAKEMOD_PackState( const struct TA_CDLHIKKAKEMOD_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_NearTrailingIdx_derived )
-   {
-      size_t count = (size_t)(sp->ringCap_NearTrailingIdx > 0 ? sp->ringCap_NearTrailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_NearTrailingIdx_derived, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CDLHIKKAKEMOD_UnpackState( struct TA_CDLHIKKAKEMOD_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_NearTrailingIdx_derived )
-   {
-      size_t bytes = (size_t)(sp->ringCap_NearTrailingIdx > 0 ? sp->ringCap_NearTrailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_NearTrailingIdx_derived, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

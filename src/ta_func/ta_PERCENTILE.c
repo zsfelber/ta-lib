@@ -3306,20 +3306,608 @@ TA_LIB_API TA_RetCode TA_PERCENTILE_UpdateMany( TA_PERCENTILE_Stream *stream, co
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_PERCENTILE_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_PERCENTILE_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_PERCENTILE_UpdateManyInternal( struct TA_PERCENTILE_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_PERCENTILE_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_PERCENTILE_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_dPrev;
+   int bulk_state_head;
+   int bulk_state_hiRank;
+   double bulk_state_hiV;
+   double bulk_state_last;
+   int bulk_state_layout;
+   int bulk_state_lim;
+   int bulk_state_loRank;
+   double bulk_state_loV;
+   int bulk_state_lookbackTotal;
+   int bulk_state_maxIdx_ring;
+   int bulk_state_pendDel;
+   double bulk_state_pendNew;
+   double bulk_state_pendOld;
+   int bulk_state_pendPos;
+   int bulk_state_rank;
+   int bulk_state_ring_Idx;
+   int bulk_state_run;
+   int bulk_state_runLen;
+   int bulk_state_saving;
+   int bulk_state_tail;
+   int bulk_state_trend;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_dPrev = sp->dPrev;
+   bulk_state_head = sp->head;
+   bulk_state_hiRank = sp->hiRank;
+   bulk_state_hiV = sp->hiV;
+   bulk_state_last = sp->last;
+   bulk_state_layout = sp->layout;
+   bulk_state_lim = sp->lim;
+   bulk_state_loRank = sp->loRank;
+   bulk_state_loV = sp->loV;
+   bulk_state_lookbackTotal = sp->lookbackTotal;
+   bulk_state_maxIdx_ring = sp->maxIdx_ring;
+   bulk_state_pendDel = sp->pendDel;
+   bulk_state_pendNew = sp->pendNew;
+   bulk_state_pendOld = sp->pendOld;
+   bulk_state_pendPos = sp->pendPos;
+   bulk_state_rank = sp->rank;
+   bulk_state_ring_Idx = sp->ring_Idx;
+   bulk_state_run = sp->run;
+   bulk_state_runLen = sp->runLen;
+   bulk_state_saving = sp->saving;
+   bulk_state_tail = sp->tail;
+   bulk_state_trend = sp->trend;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double newValue;
+      double oldValue;
+      double result;
+      double held;
+      double cur;
+      double nxt;
+      double nx2;
+      double ins;
+      double in2;
+      double res;
+      double prv;
+      int j;
+      int k;
+      int e;
+      int dnStep;
+      int same;
+      int jh;
+      int jl;
+      int gain;
+      int pp;
+      int hiSlot;
+      int loSlot;
+      int pos;
+      int del;
+      int dp;
+      int dq;
+      int len;
+      int half;
+      int o2;
+      int o3;
+      int t1;
+      int t2;
+      int t3;
+      int u1;
+      int u2;
+      int u3;
+      int freeSlot;
+      int maxSlot;
+      int nextSlot;
+      int bp;
+      int bq;
+      int q1;
+      int q2;
+      int q3;
+      int p1;
+      int p2;
+      int p3;
+      int sP;
+      int sQ;
+      int slot;
+      int cnt;
+      int dn;
+      int seg;
+      int room;
+      double pendNew;
+      double pendOld;
+      pendNew = bulk_state_pendNew;
+      pendOld = bulk_state_pendOld;
+      newValue = inReal;
+      /* The full window is the retained values with newValue inserted after
+       * its equals, so its rank-th value is newValue clamped to the retained
+       * values of rank rank-1 (loV) and rank (hiV).
+       */
+      result = newValue;
+      if( bulk_state_rank <= bulk_state_lookbackTotal )
+      {
+         result = (result < bulk_state_hiV) ? result : bulk_state_hiV;
+      }
+      if( bulk_state_rank > 1 )
+      {
+         result = (result < bulk_state_loV) ? bulk_state_loV : result;
+      }
+      *outReal= result;
+      sp->cb_ring[bulk_state_ring_Idx] = newValue;
+      bulk_state_ring_Idx = bulk_state_ring_Idx + 1;
+      if( bulk_state_ring_Idx > bulk_state_maxIdx_ring )
+      {
+         bulk_state_ring_Idx = 0;
+      }
+      oldValue = sp->cb_ring[bulk_state_ring_Idx];
+      if( bulk_state_lookbackTotal < 32 )
+      {
+         if( bulk_state_lookbackTotal == 1 )
+         {
+            sp->cb_sorted[0] = newValue;
+            bulk_state_hiV = newValue;
+            bulk_state_loV = newValue;
+         } else
+         {
+            /* 0/1 arithmetic, not conditional assignments: gcc threads those
+             * into a branch on newValue < last, a coin flip on random data.
+             * run starts at -1 so the first step cannot count twice.
+             */
+            dnStep = (newValue < bulk_state_last) ? 1 : 0;
+            same = (dnStep == bulk_state_dPrev) ? 1 : 0;
+            bulk_state_run = (bulk_state_run + 1) * same;
+            bulk_state_dPrev = dnStep;
+            bulk_state_last = newValue;
+            if( bulk_state_run >= bulk_state_lim )
+            {
+               /* The ring is then the sorted order, from its oldest slot on
+                * a rising run and from its newest on a falling one, which
+                * must be strict: read newest first, equal values would come
+                * out in reverse age order. sorted is left stale until the
+                * run breaks.
+                */
+               bulk_state_run = bulk_state_lim;
+               if( dnStep == 0 )
+               {
+                  bulk_state_trend = 1;
+                  jh = bulk_state_ring_Idx + bulk_state_rank;
+                  if( jh >= sp->optInTimePeriod )
+                  {
+                     jh -= sp->optInTimePeriod;
+                  }
+                  jl = (jh == 0) ? bulk_state_lookbackTotal : jh - 1;
+               } else
+               {
+                  bulk_state_trend = 2;
+                  jh = bulk_state_ring_Idx + (sp->optInTimePeriod - bulk_state_rank);
+                  if( jh >= sp->optInTimePeriod )
+                  {
+                     jh -= sp->optInTimePeriod;
+                  }
+                  jl = (jh == bulk_state_lookbackTotal) ? 0 : jh + 1;
+               }
+               if( bulk_state_rank <= bulk_state_lookbackTotal )
+               {
+                  bulk_state_hiV = sp->cb_ring[jh];
+               }
+               if( bulk_state_rank > 1 )
+               {
+                  bulk_state_loV = sp->cb_ring[jl];
+               }
+            } else
+            {
+               if( bulk_state_trend != 0 )
+               {
+                  if( bulk_state_trend == 1 )
+                  {
+                     j = bulk_state_ring_Idx;
+                     k = 0;
+                     while( k < bulk_state_lookbackTotal )
+                     {
+                        sp->cb_sorted[k] = sp->cb_ring[j];
+                        j = (j == bulk_state_lookbackTotal) ? 0 : j + 1;
+                        k += 1;
+                     }
+                  } else
+                  {
+                     j = bulk_state_ring_Idx + bulk_state_lookbackTotal - 1;
+                     if( j >= sp->optInTimePeriod )
+                     {
+                        j -= sp->optInTimePeriod;
+                     }
+                     k = 0;
+                     while( k < bulk_state_lookbackTotal )
+                     {
+                        sp->cb_sorted[k] = sp->cb_ring[j];
+                        j = (j == 0) ? bulk_state_lookbackTotal : j - 1;
+                        k += 1;
+                     }
+                  }
+                  bulk_state_trend = 0;
+               }
+               /* With D the retained values less oldValue, slot k becomes
+                * max(D[k-1], min(newValue, D[k])). The spare slot stands in
+                * for D past the end.
+                */
+               sp->cb_sorted[bulk_state_lookbackTotal] = newValue;
+               cur = sp->cb_sorted[0];
+               prv = (newValue < cur) ? newValue : cur;
+               k = 0;
+               do
+               {
+                  nxt = sp->cb_sorted[k + 1];
+                  nx2 = sp->cb_sorted[k + 2];
+                  ins = (cur < oldValue) ? cur : nxt;
+                  in2 = (nxt < oldValue) ? nxt : nx2;
+                  res = (newValue < ins) ? newValue : ins;
+                  sp->cb_sorted[k] = (prv > res) ? prv : res;
+                  res = (newValue < in2) ? newValue : in2;
+                  sp->cb_sorted[k + 1] = (ins > res) ? ins : res;
+                  prv = in2;
+                  cur = nx2;
+                  k += 2;
+               } while( k < bulk_state_tail );
+               sp->cb_sorted[bulk_state_tail] = (prv > newValue) ? prv : newValue;
+               if( bulk_state_rank <= bulk_state_lookbackTotal )
+               {
+                  bulk_state_hiV = sp->cb_sorted[bulk_state_hiRank];
+               }
+               if( bulk_state_rank > 1 )
+               {
+                  bulk_state_loV = sp->cb_sorted[bulk_state_loRank];
+               }
+            }
+         }
+      } else
+      {
+         if( bulk_state_layout != 0 )
+         {
+            if( bulk_state_layout == 2 )
+            {
+               if( bulk_state_pendDel < bulk_state_pendPos )
+               {
+                  for( k = bulk_state_pendDel; k < bulk_state_pendPos - 1; k += 1 )
+                  {
+                     sp->cb_sorted[k] = sp->cb_sorted[k + 1];
+                  }
+                  sp->cb_sorted[bulk_state_pendPos - 1] = pendNew;
+               } else
+               {
+                  for( k = bulk_state_pendDel; k > bulk_state_pendPos; k -= 1 )
+                  {
+                     sp->cb_sorted[k] = sp->cb_sorted[k - 1];
+                  }
+                  sp->cb_sorted[bulk_state_pendPos] = pendNew;
+               }
+               bulk_state_layout = 1;
+            }
+            freeSlot = (bulk_state_head == 0) ? bulk_state_lookbackTotal : bulk_state_head - 1;
+            maxSlot = (freeSlot == 0) ? bulk_state_lookbackTotal : freeSlot - 1;
+            nextSlot = (maxSlot == 0) ? bulk_state_lookbackTotal : maxSlot - 1;
+            /* A new value tied with the minimum belongs after it, so only a
+             * strictly smaller one may take the front.
+             */
+            if( newValue >= sp->cb_sorted[maxSlot] && oldValue <= sp->cb_sorted[bulk_state_head] )
+            {
+               sp->cb_sorted[freeSlot] = newValue;
+               bulk_state_head = (bulk_state_head == bulk_state_lookbackTotal) ? 0 : bulk_state_head + 1;
+            } else if( newValue < sp->cb_sorted[bulk_state_head] && oldValue > sp->cb_sorted[nextSlot] )
+            {
+               sp->cb_sorted[freeSlot] = newValue;
+               bulk_state_head = freeSlot;
+            } else if( bulk_state_saving > 0 || bulk_state_lookbackTotal >= 2048 )
+            {
+               /* pos = retained values <= newValue, del = retained values <
+                * oldValue, both searched from the free slot as rank -1.
+                */
+               bp = freeSlot;
+               bq = bp;
+               len = sp->optInTimePeriod;
+               while( len > 2 )
+               {
+                  half = (len + 3) / 4;
+                  o3 = len - half;
+                  o2 = half + half;
+                  q1 = (bp < sp->optInTimePeriod - half) ? bp + half : bp + half - sp->optInTimePeriod;
+                  q2 = (bp < sp->optInTimePeriod - o2) ? bp + o2 : bp + o2 - sp->optInTimePeriod;
+                  q3 = (bp < sp->optInTimePeriod - o3) ? bp + o3 : bp + o3 - sp->optInTimePeriod;
+                  p1 = (bq < sp->optInTimePeriod - half) ? bq + half : bq + half - sp->optInTimePeriod;
+                  p2 = (bq < sp->optInTimePeriod - o2) ? bq + o2 : bq + o2 - sp->optInTimePeriod;
+                  p3 = (bq < sp->optInTimePeriod - o3) ? bq + o3 : bq + o3 - sp->optInTimePeriod;
+                  bp = (sp->cb_sorted[q1] <= newValue) ? q1 : bp;
+                  bp = (sp->cb_sorted[q2] <= newValue) ? q2 : bp;
+                  bp = (sp->cb_sorted[q3] <= newValue) ? q3 : bp;
+                  bq = (sp->cb_sorted[p1] < oldValue) ? p1 : bq;
+                  bq = (sp->cb_sorted[p2] < oldValue) ? p2 : bq;
+                  bq = (sp->cb_sorted[p3] < oldValue) ? p3 : bq;
+                  len = half;
+               }
+               if( len > 1 )
+               {
+                  sP = (bp < bulk_state_lookbackTotal) ? bp + 1 : 0;
+                  sQ = (bq < bulk_state_lookbackTotal) ? bq + 1 : 0;
+                  bp = (sp->cb_sorted[sP] <= newValue) ? sP : bp;
+                  bq = (sp->cb_sorted[sQ] < oldValue) ? sQ : bq;
+               }
+               pos = (bp >= freeSlot) ? bp - freeSlot : bp + sp->optInTimePeriod - freeSlot;
+               del = (bq >= freeSlot) ? bq - freeSlot : bq + sp->optInTimePeriod - freeSlot;
+               gain = (del < pos) ? pos - 1 - del : del - pos;
+               seg = bulk_state_lookbackTotal + bulk_state_lookbackTotal / 4 * 3;
+               bulk_state_saving = (bulk_state_saving + gain + gain > seg) ? bulk_state_saving + gain + gain - seg : 0;
+               bulk_state_saving = (bulk_state_saving < bulk_state_lookbackTotal * 16) ? bulk_state_saving : bulk_state_lookbackTotal * 16;
+               /* The hole left by oldValue travels to newValue's place the
+                * shorter way round; going through the free slot moves head
+                * by one.
+                */
+               slot = bulk_state_head + del;
+               if( slot >= sp->optInTimePeriod )
+               {
+                  slot -= sp->optInTimePeriod;
+               }
+               if( del < pos )
+               {
+                  cnt = pos - 1 - del;
+                  dn = 1;
+               } else
+               {
+                  cnt = del - pos;
+                  dn = 0;
+               }
+               if( cnt + cnt > bulk_state_lookbackTotal )
+               {
+                  cnt = bulk_state_lookbackTotal - cnt;
+                  dn = 1 - dn;
+                  if( dn == 1 )
+                  {
+                     bulk_state_head = freeSlot;
+                  } else
+                  {
+                     bulk_state_head = (bulk_state_head == bulk_state_lookbackTotal) ? 0 : bulk_state_head + 1;
+                  }
+               }
+               if( dn == 1 )
+               {
+                  room = bulk_state_lookbackTotal - slot;
+                  if( cnt <= room )
+                  {
+                     e = slot + cnt;
+                     for( k = slot; k < e; k += 1 )
+                     {
+                        sp->cb_sorted[k] = sp->cb_sorted[k + 1];
+                     }
+                     slot = e;
+                  } else
+                  {
+                     for( k = slot; k < bulk_state_lookbackTotal; k += 1 )
+                     {
+                        sp->cb_sorted[k] = sp->cb_sorted[k + 1];
+                     }
+                     sp->cb_sorted[bulk_state_lookbackTotal] = sp->cb_sorted[0];
+                     e = cnt - room - 1;
+                     for( k = 0; k < e; k += 1 )
+                     {
+                        sp->cb_sorted[k] = sp->cb_sorted[k + 1];
+                     }
+                     slot = e;
+                  }
+               } else if( cnt <= slot )
+               {
+                  e = slot - cnt;
+                  for( k = slot; k > e; k -= 1 )
+                  {
+                     sp->cb_sorted[k] = sp->cb_sorted[k - 1];
+                  }
+                  slot = e;
+               } else
+               {
+                  for( k = slot; k > 0; k -= 1 )
+                  {
+                     sp->cb_sorted[k] = sp->cb_sorted[k - 1];
+                  }
+                  sp->cb_sorted[0] = sp->cb_sorted[bulk_state_lookbackTotal];
+                  e = bulk_state_lookbackTotal - (cnt - slot - 1);
+                  for( k = bulk_state_lookbackTotal; k > e; k -= 1 )
+                  {
+                     sp->cb_sorted[k] = sp->cb_sorted[k - 1];
+                  }
+                  slot = e;
+               }
+               sp->cb_sorted[slot] = newValue;
+            } else
+            {
+               /* Back to layout 0: rotate head to slot 0 by three
+                * reversals, then carry an empty pending update.
+                */
+               if( bulk_state_head != 0 )
+               {
+                  k = 0;
+                  e = bulk_state_head - 1;
+                  while( k < e )
+                  {
+                     held = sp->cb_sorted[k];
+                     sp->cb_sorted[k] = sp->cb_sorted[e];
+                     sp->cb_sorted[e] = held;
+                     k += 1;
+                     e -= 1;
+                  }
+                  k = bulk_state_head;
+                  e = bulk_state_lookbackTotal;
+                  while( k < e )
+                  {
+                     held = sp->cb_sorted[k];
+                     sp->cb_sorted[k] = sp->cb_sorted[e];
+                     sp->cb_sorted[e] = held;
+                     k += 1;
+                     e -= 1;
+                  }
+                  k = 0;
+                  e = bulk_state_lookbackTotal;
+                  while( k < e )
+                  {
+                     held = sp->cb_sorted[k];
+                     sp->cb_sorted[k] = sp->cb_sorted[e];
+                     sp->cb_sorted[e] = held;
+                     k += 1;
+                     e -= 1;
+                  }
+                  bulk_state_head = 0;
+               }
+               pendNew = sp->cb_sorted[0];
+               pendOld = pendNew;
+               bulk_state_pendDel = 0;
+               bulk_state_pendPos = 1;
+               sp->cb_sorted[bulk_state_lookbackTotal] = pendNew;
+               bulk_state_layout = 0;
+               bulk_state_runLen = 0;
+            }
+         }
+         if( bulk_state_layout == 0 )
+         {
+            /* Branchless four-way search of the lagging array, no wrap. */
+            pos = 0;
+            del = 0;
+            len = sp->optInTimePeriod;
+            while( len > 2 )
+            {
+               half = (len + 3) / 4;
+               o3 = len - half;
+               o2 = half + half;
+               t1 = pos + half;
+               t2 = pos + o2;
+               t3 = pos + o3;
+               u1 = del + half;
+               u2 = del + o2;
+               u3 = del + o3;
+               pos = (sp->cb_sorted[t1 - 1] <= newValue) ? t1 : pos;
+               pos = (sp->cb_sorted[t2 - 1] <= newValue) ? t2 : pos;
+               pos = (sp->cb_sorted[t3 - 1] <= newValue) ? t3 : pos;
+               del = (sp->cb_sorted[u1 - 1] < oldValue) ? u1 : del;
+               del = (sp->cb_sorted[u2 - 1] < oldValue) ? u2 : del;
+               del = (sp->cb_sorted[u3 - 1] < oldValue) ? u3 : del;
+               len = half;
+            }
+            /* Increments, not selects: gcc turns the select into a jump. */
+            if( len > 1 )
+            {
+               pos += (sp->cb_sorted[pos] <= newValue) ? 1 : 0;
+               del += (sp->cb_sorted[del] < oldValue) ? 1 : 0;
+            }
+            pos += (pendNew <= newValue) ? 1 : 0;
+            del += (pendNew < oldValue) ? 1 : 0;
+            dp = (pendOld <= newValue) ? 1 : 0;
+            dq = (pendOld < oldValue) ? 1 : 0;
+            /* Clamped although exact for finite input: a NaN makes the counts
+             * disagree with the corrections, and they index the shift below.
+             */
+            pos = (pos > dp) ? pos - dp : 0;
+            del = (del > dq) ? del - dq : 0;
+            pos = (pos < bulk_state_lookbackTotal) ? pos : bulk_state_lookbackTotal;
+            del = (del < bulk_state_lookbackTotal) ? del : bulk_state_lookbackTotal;
+            if( bulk_state_pendDel < bulk_state_pendPos )
+            {
+               for( k = bulk_state_pendDel; k < bulk_state_pendPos - 1; k += 1 )
+               {
+                  sp->cb_sorted[k] = sp->cb_sorted[k + 1];
+               }
+               sp->cb_sorted[bulk_state_pendPos - 1] = pendNew;
+            } else
+            {
+               for( k = bulk_state_pendDel; k > bulk_state_pendPos; k -= 1 )
+               {
+                  sp->cb_sorted[k] = sp->cb_sorted[k - 1];
+               }
+               sp->cb_sorted[bulk_state_pendPos] = pendNew;
+            }
+            sp->cb_sorted[bulk_state_lookbackTotal] = newValue;
+            bulk_state_pendPos = pos;
+            bulk_state_pendDel = del;
+            pendNew = newValue;
+            pendOld = oldValue;
+            /* Leave for the ring after four bars that each add a new extreme
+             * as the opposite one departs, or, from 300 values, while the
+             * shift the ring would save keeps exceeding 3/4 of the window.
+             */
+            bulk_state_runLen = (pos == del + bulk_state_lookbackTotal || del == pos + bulk_state_lookbackTotal - 1) ? bulk_state_runLen + 1 : 0;
+            if( bulk_state_lookbackTotal >= 300 )
+            {
+               gain = (del < pos) ? pos - 1 - del : del - pos;
+               seg = bulk_state_lookbackTotal + bulk_state_lookbackTotal / 4 * 3;
+               bulk_state_saving = (bulk_state_saving + gain + gain > seg) ? bulk_state_saving + gain + gain - seg : 0;
+            }
+            if( bulk_state_runLen >= 4 || bulk_state_saving > bulk_state_lookbackTotal * 8 )
+            {
+               bulk_state_layout = 2;
+            }
+         }
+         if( bulk_state_layout != 1 )
+         {
+            pp = (bulk_state_pendDel < bulk_state_pendPos) ? bulk_state_pendPos - 1 : bulk_state_pendPos;
+            hiSlot = (bulk_state_hiRank > pp) ? bulk_state_hiRank - 1 : bulk_state_hiRank;
+            hiSlot += (hiSlot >= bulk_state_pendDel) ? 1 : 0;
+            hiSlot = (bulk_state_hiRank == pp) ? bulk_state_lookbackTotal : hiSlot;
+            loSlot = (bulk_state_loRank > pp) ? bulk_state_loRank - 1 : bulk_state_loRank;
+            loSlot += (loSlot >= bulk_state_pendDel) ? 1 : 0;
+            loSlot = (bulk_state_loRank == pp) ? bulk_state_lookbackTotal : loSlot;
+         } else
+         {
+            hiSlot = bulk_state_head + bulk_state_hiRank;
+            if( hiSlot >= sp->optInTimePeriod )
+            {
+               hiSlot -= sp->optInTimePeriod;
+            }
+            loSlot = (hiSlot == 0) ? bulk_state_lookbackTotal : hiSlot - 1;
+         }
+         if( bulk_state_rank <= bulk_state_lookbackTotal )
+         {
+            bulk_state_hiV = sp->cb_sorted[hiSlot];
+         }
+         if( bulk_state_rank > 1 )
+         {
+            bulk_state_loV = sp->cb_sorted[loSlot];
+         }
+      }
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_pendNew = pendNew;
+      bulk_state_pendOld = pendOld;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->dPrev = bulk_state_dPrev;
+   sp->head = bulk_state_head;
+   sp->hiRank = bulk_state_hiRank;
+   sp->hiV = bulk_state_hiV;
+   sp->last = bulk_state_last;
+   sp->layout = bulk_state_layout;
+   sp->lim = bulk_state_lim;
+   sp->loRank = bulk_state_loRank;
+   sp->loV = bulk_state_loV;
+   sp->lookbackTotal = bulk_state_lookbackTotal;
+   sp->maxIdx_ring = bulk_state_maxIdx_ring;
+   sp->pendDel = bulk_state_pendDel;
+   sp->pendNew = bulk_state_pendNew;
+   sp->pendOld = bulk_state_pendOld;
+   sp->pendPos = bulk_state_pendPos;
+   sp->rank = bulk_state_rank;
+   sp->ring_Idx = bulk_state_ring_Idx;
+   sp->run = bulk_state_run;
+   sp->runLen = bulk_state_runLen;
+   sp->saving = bulk_state_saving;
+   sp->tail = bulk_state_tail;
+   sp->trend = bulk_state_trend;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_PERCENTILE_Value( const TA_PERCENTILE_Stream *stream, double *outReal )
@@ -3370,50 +3958,5 @@ TA_LIB_API TA_RetCode TA_PERCENTILE_Clone( const TA_PERCENTILE_Stream *stream, T
      memcpy( sp->cb_sorted, stream->cb_sorted, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_PERCENTILE_PackState( const struct TA_PERCENTILE_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_ring )
-   {
-      size_t count = (size_t)(sp->cbSize_ring);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_ring, bytes );
-      used += bytes;
-   }
-   if( sp->cb_sorted )
-   {
-      size_t count = (size_t)(sp->cbSize_sorted);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_sorted, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_PERCENTILE_UnpackState( struct TA_PERCENTILE_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_ring )
-   {
-      size_t bytes = (size_t)(sp->cbSize_ring) * sizeof(double);
-      memcpy( sp->cb_ring, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_sorted )
-   {
-      size_t bytes = (size_t)(sp->cbSize_sorted) * sizeof(double);
-      memcpy( sp->cb_sorted, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

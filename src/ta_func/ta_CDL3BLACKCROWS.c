@@ -1369,23 +1369,161 @@ TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_UpdateMany( TA_CDL3BLACKCROWS_Stream *st
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CDL3BLACKCROWS_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CDL3BLACKCROWS_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
 }
 
 TA_RetCode TA_CDL3BLACKCROWS_UpdateManyInternal( struct TA_CDL3BLACKCROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
 {
-   return TA_CDL3BLACKCROWS_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+   struct TA_CDL3BLACKCROWS_Stream *sp = stream;
+   int i;
+   int bulk_state_cur_outInteger;
+   double bulk_state_lag1_inClose;
+   double bulk_state_lag1_inHigh;
+   double bulk_state_lag1_inLow;
+   double bulk_state_lag1_inOpen;
+   double bulk_state_lag2_inClose;
+   double bulk_state_lag2_inHigh;
+   double bulk_state_lag2_inLow;
+   double bulk_state_lag2_inOpen;
+   double bulk_state_lag3_inClose;
+   double bulk_state_lag3_inHigh;
+   double bulk_state_lag3_inOpen;
+   double bulk_state_range1;
+   double bulk_state_range2;
+   int bulk_state_ringCap_ShadowVeryShortTrailingIdx;
+   int bulk_state_ringPos_ShadowVeryShortTrailingIdx;
+   double bulk_state_trailRange1;
+   double bulk_state_trailRange2;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   int *bulk_output_outInteger = outInteger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outInteger = sp->cur_outInteger;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lag1_inHigh = sp->lag1_inHigh;
+   bulk_state_lag1_inLow = sp->lag1_inLow;
+   bulk_state_lag1_inOpen = sp->lag1_inOpen;
+   bulk_state_lag2_inClose = sp->lag2_inClose;
+   bulk_state_lag2_inHigh = sp->lag2_inHigh;
+   bulk_state_lag2_inLow = sp->lag2_inLow;
+   bulk_state_lag2_inOpen = sp->lag2_inOpen;
+   bulk_state_lag3_inClose = sp->lag3_inClose;
+   bulk_state_lag3_inHigh = sp->lag3_inHigh;
+   bulk_state_lag3_inOpen = sp->lag3_inOpen;
+   bulk_state_range1 = sp->range1;
+   bulk_state_range2 = sp->range2;
+   bulk_state_ringCap_ShadowVeryShortTrailingIdx = sp->ringCap_ShadowVeryShortTrailingIdx;
+   bulk_state_ringPos_ShadowVeryShortTrailingIdx = sp->ringPos_ShadowVeryShortTrailingIdx;
+   bulk_state_trailRange1 = sp->trailRange1;
+   bulk_state_trailRange2 = sp->trailRange2;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      int *outInteger = &bulk_output_outInteger[i];
+      double range0;
+      double trailRange0;
+      int ringPosL_ShadowVeryShortTrailingIdx;
+      if( bulk_state_ringCap_ShadowVeryShortTrailingIdx == 0 )
+      {
+         sp->ring_ShadowVeryShortTrailingIdx_derived[0] = TA_STREAM_CANDLERANGE(ShadowVeryShort,inOpen,inHigh,inLow,inClose);
+      }
+      if( ((bulk_state_lag3_inClose >= bulk_state_lag3_inOpen) ? 1 : -1) == 1 &&  /* white */
+          ((bulk_state_lag2_inClose >= bulk_state_lag2_inOpen) ? 1 : -1) == -1 && /* 1st black */
+          ((bulk_state_lag1_inClose >= bulk_state_lag1_inOpen) ? 1 : -1) == -1 )  /* 2nd black */
+      {
+         if( ((inClose >= inOpen) ? 1 : -1) == -1 && /* 3rd black */
+             bulk_state_lag1_inOpen < bulk_state_lag2_inOpen &&
+             bulk_state_lag1_inOpen > bulk_state_lag2_inClose &&   /* 2nd black opens within 1st black's rb */
+             inOpen < bulk_state_lag1_inOpen &&
+             inOpen > bulk_state_lag1_inClose &&            /* 3rd black opens within 2nd black's rb */
+             bulk_state_lag3_inHigh > bulk_state_lag2_inClose &&   /* 1st black closes under prior candle's high */
+             bulk_state_lag2_inClose > bulk_state_lag1_inClose &&  /* three declining */
+             bulk_state_lag1_inClose > inClose &&           /* three declining */
+             (TA_COLOR_MIN(bulk_state_lag2_inClose, bulk_state_lag2_inOpen) - bulk_state_lag2_inLow) < TA_STREAM_CANDLEAVERAGE(ShadowVeryShort,sp->ShadowVeryShortPeriodTotal[2],bulk_state_lag2_inOpen,bulk_state_lag2_inHigh,bulk_state_lag2_inLow,bulk_state_lag2_inClose) && /* very short lower shadow */
+             (TA_COLOR_MIN(bulk_state_lag1_inClose, bulk_state_lag1_inOpen) - bulk_state_lag1_inLow) < TA_STREAM_CANDLEAVERAGE(ShadowVeryShort,sp->ShadowVeryShortPeriodTotal[1],bulk_state_lag1_inOpen,bulk_state_lag1_inHigh,bulk_state_lag1_inLow,bulk_state_lag1_inClose) && /* very short lower shadow */
+             (TA_COLOR_MIN(inClose, inOpen) - inLow) < TA_STREAM_CANDLEAVERAGE(ShadowVeryShort,sp->ShadowVeryShortPeriodTotal[0],inOpen,inHigh,inLow,inClose) ) /* very short lower shadow */
+         {
+            *outInteger= -100;
+         } else
+         {
+            *outInteger= 0;
+         }
+      } else
+      {
+         *outInteger= 0;
+      }
+      /* add the current range and subtract the first range: this is done after the pattern recognition
+       * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+       */
+      /* A bar's ranges for i-1 and i-2 are the ones computed one and two bars ago. */
+      range0 = TA_STREAM_CANDLERANGE(ShadowVeryShort,inOpen,inHigh,inLow,inClose);
+      trailRange0 = sp->ring_ShadowVeryShortTrailingIdx_derived[bulk_state_ringPos_ShadowVeryShortTrailingIdx];
+      sp->ShadowVeryShortPeriodTotal[2] = sp->ShadowVeryShortPeriodTotal[2] + (bulk_state_range2 - bulk_state_trailRange2);
+      sp->ShadowVeryShortPeriodTotal[1] = sp->ShadowVeryShortPeriodTotal[1] + (bulk_state_range1 - bulk_state_trailRange1);
+      sp->ShadowVeryShortPeriodTotal[0] = sp->ShadowVeryShortPeriodTotal[0] + (range0 - trailRange0);
+      bulk_state_range2 = bulk_state_range1;
+      bulk_state_range1 = range0;
+      bulk_state_trailRange2 = bulk_state_trailRange1;
+      bulk_state_trailRange1 = trailRange0;
+      bulk_state_cur_outInteger = *outInteger;
+      bulk_state_lag3_inOpen = bulk_state_lag2_inOpen;
+      bulk_state_lag2_inOpen = bulk_state_lag1_inOpen;
+      bulk_state_lag1_inOpen = inOpen;
+      bulk_state_lag3_inHigh = bulk_state_lag2_inHigh;
+      bulk_state_lag2_inHigh = bulk_state_lag1_inHigh;
+      bulk_state_lag1_inHigh = inHigh;
+      bulk_state_lag2_inLow = bulk_state_lag1_inLow;
+      bulk_state_lag1_inLow = inLow;
+      bulk_state_lag3_inClose = bulk_state_lag2_inClose;
+      bulk_state_lag2_inClose = bulk_state_lag1_inClose;
+      bulk_state_lag1_inClose = inClose;
+      ringPosL_ShadowVeryShortTrailingIdx = bulk_state_ringPos_ShadowVeryShortTrailingIdx;
+      sp->ring_ShadowVeryShortTrailingIdx_derived[ringPosL_ShadowVeryShortTrailingIdx] = range0;
+      ringPosL_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx + 1;
+      if( ringPosL_ShadowVeryShortTrailingIdx >= bulk_state_ringCap_ShadowVeryShortTrailingIdx )
+      {
+         ringPosL_ShadowVeryShortTrailingIdx = 0;
+      }
+      bulk_state_ringPos_ShadowVeryShortTrailingIdx = ringPosL_ShadowVeryShortTrailingIdx;
+   }
+   sp->cur_outInteger = bulk_state_cur_outInteger;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lag1_inHigh = bulk_state_lag1_inHigh;
+   sp->lag1_inLow = bulk_state_lag1_inLow;
+   sp->lag1_inOpen = bulk_state_lag1_inOpen;
+   sp->lag2_inClose = bulk_state_lag2_inClose;
+   sp->lag2_inHigh = bulk_state_lag2_inHigh;
+   sp->lag2_inLow = bulk_state_lag2_inLow;
+   sp->lag2_inOpen = bulk_state_lag2_inOpen;
+   sp->lag3_inClose = bulk_state_lag3_inClose;
+   sp->lag3_inHigh = bulk_state_lag3_inHigh;
+   sp->lag3_inOpen = bulk_state_lag3_inOpen;
+   sp->range1 = bulk_state_range1;
+   sp->range2 = bulk_state_range2;
+   sp->ringCap_ShadowVeryShortTrailingIdx = bulk_state_ringCap_ShadowVeryShortTrailingIdx;
+   sp->ringPos_ShadowVeryShortTrailingIdx = bulk_state_ringPos_ShadowVeryShortTrailingIdx;
+   sp->trailRange1 = bulk_state_trailRange1;
+   sp->trailRange2 = bulk_state_trailRange2;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_Value( const TA_CDL3BLACKCROWS_Stream *stream, int *outInteger )
@@ -1430,35 +1568,5 @@ TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_Clone( const TA_CDL3BLACKCROWS_Stream *s
      memcpy( sp->ring_ShadowVeryShortTrailingIdx_derived, stream->ring_ShadowVeryShortTrailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CDL3BLACKCROWS_PackState( const struct TA_CDL3BLACKCROWS_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_ShadowVeryShortTrailingIdx_derived )
-   {
-      size_t count = (size_t)(sp->ringCap_ShadowVeryShortTrailingIdx > 0 ? sp->ringCap_ShadowVeryShortTrailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_ShadowVeryShortTrailingIdx_derived, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CDL3BLACKCROWS_UnpackState( struct TA_CDL3BLACKCROWS_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_ShadowVeryShortTrailingIdx_derived )
-   {
-      size_t bytes = (size_t)(sp->ringCap_ShadowVeryShortTrailingIdx > 0 ? sp->ringCap_ShadowVeryShortTrailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_ShadowVeryShortTrailingIdx_derived, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

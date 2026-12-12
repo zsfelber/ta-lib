@@ -707,22 +707,81 @@ TA_LIB_API TA_RetCode TA_EMV_UpdateMany( TA_EMV_Stream *stream, const double inH
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_EMV_StepImpl( stream, inHigh[i], inLow[i], inVolume[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_EMV_UpdateManyInternal( stream, inHigh, inLow, inVolume, nbBars, outReal );
 }
 
 TA_RetCode TA_EMV_UpdateManyInternal( struct TA_EMV_Stream *stream, const double inHigh[], const double inLow[], const double inVolume[], int nbBars, double outReal[] )
 {
-   return TA_EMV_UpdateMany( stream, inHigh, inLow, inVolume, nbBars, outReal );
+   struct TA_EMV_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_maxIdx_rawBuffer;
+   double bulk_state_periodTotal;
+   double bulk_state_prevMid;
+   int bulk_state_rawBuffer_Idx;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_maxIdx_rawBuffer = sp->maxIdx_rawBuffer;
+   bulk_state_periodTotal = sp->periodTotal;
+   bulk_state_prevMid = sp->prevMid;
+   bulk_state_rawBuffer_Idx = sp->rawBuffer_Idx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inVolume = bulk_input_inVolume[i];
+      double *outReal = &bulk_output_outReal[i];
+      double mid;
+      double range;
+      double boxRatio;
+      double raw;
+      double tempReal;
+      mid = (inHigh + inLow) / 2.0;
+      range = inHigh - inLow;
+      raw = 0.0;
+      if( range != 0.0 )
+      {
+         boxRatio = inVolume / sp->optInVolumeDivisor / range;
+         if( boxRatio != 0.0 )
+         {
+            raw = (mid - bulk_state_prevMid) / boxRatio;
+         }
+      }
+      bulk_state_prevMid = mid;
+      sp->cb_rawBuffer[bulk_state_rawBuffer_Idx] = raw;
+      bulk_state_periodTotal += raw;
+      tempReal = bulk_state_periodTotal;
+      bulk_state_rawBuffer_Idx = bulk_state_rawBuffer_Idx + 1;
+      if( bulk_state_rawBuffer_Idx > bulk_state_maxIdx_rawBuffer )
+      {
+         bulk_state_rawBuffer_Idx = 0;
+      }
+      bulk_state_periodTotal -= sp->cb_rawBuffer[bulk_state_rawBuffer_Idx];
+      *outReal= tempReal / (double)sp->optInTimePeriod;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->maxIdx_rawBuffer = bulk_state_maxIdx_rawBuffer;
+   sp->periodTotal = bulk_state_periodTotal;
+   sp->prevMid = bulk_state_prevMid;
+   sp->rawBuffer_Idx = bulk_state_rawBuffer_Idx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_EMV_Value( const TA_EMV_Stream *stream, double *outReal )
@@ -767,35 +826,5 @@ TA_LIB_API TA_RetCode TA_EMV_Clone( const TA_EMV_Stream *stream, TA_EMV_Stream *
      memcpy( sp->cb_rawBuffer, stream->cb_rawBuffer, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_EMV_PackState( const struct TA_EMV_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_rawBuffer )
-   {
-      size_t count = (size_t)(sp->cbSize_rawBuffer);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_rawBuffer, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_EMV_UnpackState( struct TA_EMV_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_rawBuffer )
-   {
-      size_t bytes = (size_t)(sp->cbSize_rawBuffer) * sizeof(double);
-      memcpy( sp->cb_rawBuffer, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

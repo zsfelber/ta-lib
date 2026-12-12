@@ -366,21 +366,56 @@ TA_LIB_API TA_RetCode TA_PVT_UpdateMany( TA_PVT_Stream *stream, const double inC
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_PVT_StepImpl( stream, inClose[i], inVolume[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inClose[i] ) && TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_PVT_UpdateManyInternal( stream, inClose, inVolume, nbBars, outReal );
 }
 
 TA_RetCode TA_PVT_UpdateManyInternal( struct TA_PVT_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] )
 {
-   return TA_PVT_UpdateMany( stream, inClose, inVolume, nbBars, outReal );
+   struct TA_PVT_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_prevClose;
+   double bulk_state_prevPVT;
+   const double *bulk_input_inClose = inClose;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_prevClose = sp->prevClose;
+   bulk_state_prevPVT = sp->prevPVT;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inClose = bulk_input_inClose[i];
+      double inVolume = bulk_input_inVolume[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempClose;
+      tempClose = inClose;
+      /* Exact test, never an epsilon band: a band carries the quote unit and
+       * would zero the indicator for every instrument priced under it (#253).
+       * A zero previous close contributes nothing rather than Inf/NaN (#112).
+       */
+      if( bulk_state_prevClose != 0.0 )
+      {
+         bulk_state_prevPVT += (tempClose - bulk_state_prevClose) / bulk_state_prevClose * inVolume;
+      }
+      *outReal= bulk_state_prevPVT;
+      bulk_state_prevClose = tempClose;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->prevClose = bulk_state_prevClose;
+   sp->prevPVT = bulk_state_prevPVT;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_PVT_Value( const TA_PVT_Stream *stream, double *outReal )
@@ -419,21 +454,5 @@ TA_LIB_API TA_RetCode TA_PVT_Clone( const TA_PVT_Stream *stream, TA_PVT_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_PVT_PackState( const struct TA_PVT_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_PVT_UnpackState( struct TA_PVT_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

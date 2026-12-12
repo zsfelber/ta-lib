@@ -748,23 +748,91 @@ TA_LIB_API TA_RetCode TA_ERI_UpdateMany( TA_ERI_Stream *stream, const double inH
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outBullPower ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outBearPower ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_ERI_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outBullPower[i], &outBearPower[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outBullPower) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outBearPower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outBullPower ? (uintptr_t)outBullPower - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outBullPower < (size_t)nbBars * sizeof(*outBullPower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outBearPower ? (uintptr_t)outBearPower - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outBearPower < (size_t)nbBars * sizeof(*outBearPower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outBullPower ? (uintptr_t)outBullPower - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outBullPower < (size_t)nbBars * sizeof(*outBullPower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outBearPower ? (uintptr_t)outBearPower - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outBearPower < (size_t)nbBars * sizeof(*outBearPower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outBullPower ? (uintptr_t)outBullPower - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outBullPower < (size_t)nbBars * sizeof(*outBullPower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outBearPower ? (uintptr_t)outBearPower - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outBearPower < (size_t)nbBars * sizeof(*outBearPower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outBullPower <= (uintptr_t)outBearPower ? (uintptr_t)outBearPower - (uintptr_t)outBullPower < (size_t)nbBars * sizeof(*outBullPower) : (uintptr_t)outBullPower - (uintptr_t)outBearPower < (size_t)nbBars * sizeof(*outBearPower) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ERI_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outBullPower, outBearPower );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_ERI_UpdateManyInternal( struct TA_ERI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outBullPower[], double outBearPower[] )
 {
-   return TA_ERI_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outBullPower, outBearPower );
+   struct TA_ERI_Stream *sp = stream;
+   int i;
+   double bulk_state_beta;
+   double bulk_state_cur_outBearPower;
+   double bulk_state_cur_outBullPower;
+   double bulk_state_k;
+   double bulk_state_prevMA;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outBullPower = outBullPower;
+   double *bulk_output_outBearPower = outBearPower;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_beta = sp->beta;
+   bulk_state_cur_outBearPower = sp->cur_outBearPower;
+   bulk_state_cur_outBullPower = sp->cur_outBullPower;
+   bulk_state_k = sp->k;
+   bulk_state_prevMA = sp->prevMA;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outBullPower = &bulk_output_outBullPower[i];
+      double *outBearPower = &bulk_output_outBearPower[i];
+      if( sp->optInTimePeriod == 1 )
+      {
+         double tempReal;
+         double tempHT;
+         double tempLT;
+
+         tempHT = inHigh;
+         tempLT = inLow;
+         tempReal = inClose;
+         *outBullPower= tempHT - tempReal;
+         *outBearPower= tempLT - tempReal;
+         bulk_state_cur_outBullPower = *outBullPower;
+         bulk_state_cur_outBearPower = *outBearPower;
+      }
+      else
+      {
+         double tempHT;
+         double tempLT;
+         double prevMA;
+
+         prevMA = bulk_state_prevMA;
+         prevMA = fma(bulk_state_beta, prevMA, bulk_state_k * inClose);
+         tempHT = inHigh;
+         tempLT = inLow;
+         *outBullPower= tempHT - prevMA;
+         *outBearPower= tempLT - prevMA;
+         bulk_state_cur_outBullPower = *outBullPower;
+         bulk_state_cur_outBearPower = *outBearPower;
+         bulk_state_prevMA = prevMA;
+      }
+   }
+   sp->beta = bulk_state_beta;
+   sp->cur_outBearPower = bulk_state_cur_outBearPower;
+   sp->cur_outBullPower = bulk_state_cur_outBullPower;
+   sp->k = bulk_state_k;
+   sp->prevMA = bulk_state_prevMA;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ERI_Value( const TA_ERI_Stream *stream, double *outBullPower, double *outBearPower )
@@ -804,21 +872,5 @@ TA_LIB_API TA_RetCode TA_ERI_Clone( const TA_ERI_Stream *stream, TA_ERI_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ERI_PackState( const struct TA_ERI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_ERI_UnpackState( struct TA_ERI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

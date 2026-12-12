@@ -1225,20 +1225,175 @@ TA_LIB_API TA_RetCode TA_MEDIAN_UpdateMany( TA_MEDIAN_Stream *stream, const doub
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_MEDIAN_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MEDIAN_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_MEDIAN_UpdateManyInternal( struct TA_MEDIAN_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_MEDIAN_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_MEDIAN_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_lookbackTotal;
+   int bulk_state_lowerIdx;
+   int bulk_state_maxIdx_ring;
+   int bulk_state_ring_Idx;
+   int bulk_state_upperIdx;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_lookbackTotal = sp->lookbackTotal;
+   bulk_state_lowerIdx = sp->lowerIdx;
+   bulk_state_maxIdx_ring = sp->maxIdx_ring;
+   bulk_state_ring_Idx = sp->ring_Idx;
+   bulk_state_upperIdx = sp->upperIdx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int j;
+      int pos;
+      int lo;
+      int hi;
+      int mid;
+      newValue = inReal;
+      /* pos counts the retained values <= newValue, so the full window is
+       * sorted[0..pos-1], newValue, sorted[pos..].
+       */
+      if( bulk_state_lookbackTotal < 128 )
+      {
+         pos = 0;
+         while( pos < bulk_state_lookbackTotal && sp->cb_sorted[pos] <= newValue )
+         {
+            pos += 1;
+         }
+      } else
+      {
+         lo = 0;
+         hi = bulk_state_lookbackTotal;
+         while( lo < hi )
+         {
+            mid = (lo + hi) / 2;
+            if( sp->cb_sorted[mid] <= newValue )
+            {
+               lo = mid + 1;
+            } else
+            {
+               hi = mid;
+            }
+         }
+         pos = lo;
+      }
+      if( bulk_state_lowerIdx < pos )
+      {
+         lower = sp->cb_sorted[bulk_state_lowerIdx];
+      } else if( bulk_state_lowerIdx == pos )
+      {
+         lower = newValue;
+      } else
+      {
+         lower = sp->cb_sorted[bulk_state_lowerIdx - 1];
+      }
+      if( bulk_state_upperIdx < pos )
+      {
+         upper = sp->cb_sorted[bulk_state_upperIdx];
+      } else if( bulk_state_upperIdx == pos )
+      {
+         upper = newValue;
+      } else
+      {
+         upper = sp->cb_sorted[bulk_state_upperIdx - 1];
+      }
+      /* At odd n both reads are one value; averaging it would overflow above
+       * DBL_MAX/2.
+       */
+      if( bulk_state_lowerIdx == bulk_state_upperIdx )
+      {
+         result = lower;
+      } else
+      {
+         result = (lower + upper) / 2.0;
+      }
+      *outReal= result;
+      sp->cb_ring[bulk_state_ring_Idx] = newValue;
+      bulk_state_ring_Idx = bulk_state_ring_Idx + 1;
+      if( bulk_state_ring_Idx > bulk_state_maxIdx_ring )
+      {
+         bulk_state_ring_Idx = 0;
+      }
+      oldValue = sp->cb_ring[bulk_state_ring_Idx];
+      /* j is the first retained value >= oldValue. Keep every run of equal
+       * values in age order (newValue goes after its equals, as above): the
+       * oldest of a run is then the departing value bit for bit, which is what
+       * keeps -0.0 and 0.0 apart. Inserting before the equals instead changes
+       * no value but flips the sign of some zero outputs.
+       */
+      if( bulk_state_lookbackTotal < 128 )
+      {
+         j = 0;
+         while( j < bulk_state_lookbackTotal && sp->cb_sorted[j] < oldValue )
+         {
+            j += 1;
+         }
+      } else
+      {
+         lo = 0;
+         hi = bulk_state_lookbackTotal;
+         while( lo < hi )
+         {
+            mid = (lo + hi) / 2;
+            if( sp->cb_sorted[mid] < oldValue )
+            {
+               lo = mid + 1;
+            } else
+            {
+               hi = mid;
+            }
+         }
+         j = lo;
+      }
+      /* Evict oldValue and place newValue with one shift of the slots between
+       * them.
+       */
+      if( j < pos )
+      {
+         while( j < pos - 1 )
+         {
+            sp->cb_sorted[j] = sp->cb_sorted[j + 1];
+            j += 1;
+         }
+         sp->cb_sorted[pos - 1] = newValue;
+      } else
+      {
+         while( j > pos )
+         {
+            sp->cb_sorted[j] = sp->cb_sorted[j - 1];
+            j -= 1;
+         }
+         sp->cb_sorted[pos] = newValue;
+      }
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->lookbackTotal = bulk_state_lookbackTotal;
+   sp->lowerIdx = bulk_state_lowerIdx;
+   sp->maxIdx_ring = bulk_state_maxIdx_ring;
+   sp->ring_Idx = bulk_state_ring_Idx;
+   sp->upperIdx = bulk_state_upperIdx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MEDIAN_Value( const TA_MEDIAN_Stream *stream, double *outReal )
@@ -1289,50 +1444,5 @@ TA_LIB_API TA_RetCode TA_MEDIAN_Clone( const TA_MEDIAN_Stream *stream, TA_MEDIAN
      memcpy( sp->cb_sorted, stream->cb_sorted, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MEDIAN_PackState( const struct TA_MEDIAN_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_ring )
-   {
-      size_t count = (size_t)(sp->cbSize_ring);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_ring, bytes );
-      used += bytes;
-   }
-   if( sp->cb_sorted )
-   {
-      size_t count = (size_t)(sp->cbSize_sorted);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_sorted, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_MEDIAN_UnpackState( struct TA_MEDIAN_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_ring )
-   {
-      size_t bytes = (size_t)(sp->cbSize_ring) * sizeof(double);
-      memcpy( sp->cb_ring, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_sorted )
-   {
-      size_t bytes = (size_t)(sp->cbSize_sorted) * sizeof(double);
-      memcpy( sp->cb_sorted, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

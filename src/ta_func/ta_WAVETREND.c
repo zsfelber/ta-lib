@@ -1398,23 +1398,134 @@ TA_LIB_API TA_RetCode TA_WAVETREND_UpdateMany( TA_WAVETREND_Stream *stream, cons
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outWT1 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outWT2 ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_WAVETREND_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outWT1[i], &outWT2[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outWT1) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outWT2) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outWT1 ? (uintptr_t)outWT1 - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outWT1 < (size_t)nbBars * sizeof(*outWT1) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outWT2 ? (uintptr_t)outWT2 - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outWT2 < (size_t)nbBars * sizeof(*outWT2) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outWT1 ? (uintptr_t)outWT1 - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outWT1 < (size_t)nbBars * sizeof(*outWT1) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outWT2 ? (uintptr_t)outWT2 - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outWT2 < (size_t)nbBars * sizeof(*outWT2) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outWT1 ? (uintptr_t)outWT1 - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outWT1 < (size_t)nbBars * sizeof(*outWT1) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outWT2 ? (uintptr_t)outWT2 - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outWT2 < (size_t)nbBars * sizeof(*outWT2) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outWT1 <= (uintptr_t)outWT2 ? (uintptr_t)outWT2 - (uintptr_t)outWT1 < (size_t)nbBars * sizeof(*outWT1) : (uintptr_t)outWT1 - (uintptr_t)outWT2 < (size_t)nbBars * sizeof(*outWT2) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_WAVETREND_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outWT1, outWT2 );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_WAVETREND_UpdateManyInternal( struct TA_WAVETREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outWT1[], double outWT2[] )
 {
-   return TA_WAVETREND_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outWT1, outWT2 );
+   struct TA_WAVETREND_Stream *sp = stream;
+   int i;
+   double bulk_state_beta1;
+   double bulk_state_beta2;
+   double bulk_state_cur_outWT1;
+   double bulk_state_cur_outWT2;
+   double bulk_state_d;
+   double bulk_state_esa;
+   double bulk_state_k1;
+   double bulk_state_k2;
+   int bulk_state_maxIdx_wtBuffer;
+   double bulk_state_prevAp;
+   double bulk_state_prevEsa;
+   double bulk_state_sumSignal;
+   double bulk_state_wt1;
+   int bulk_state_wtBuffer_Idx;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outWT1 = outWT1;
+   double *bulk_output_outWT2 = outWT2;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_beta1 = sp->beta1;
+   bulk_state_beta2 = sp->beta2;
+   bulk_state_cur_outWT1 = sp->cur_outWT1;
+   bulk_state_cur_outWT2 = sp->cur_outWT2;
+   bulk_state_d = sp->d;
+   bulk_state_esa = sp->esa;
+   bulk_state_k1 = sp->k1;
+   bulk_state_k2 = sp->k2;
+   bulk_state_maxIdx_wtBuffer = sp->maxIdx_wtBuffer;
+   bulk_state_prevAp = sp->prevAp;
+   bulk_state_prevEsa = sp->prevEsa;
+   bulk_state_sumSignal = sp->sumSignal;
+   bulk_state_wt1 = sp->wt1;
+   bulk_state_wtBuffer_Idx = sp->wtBuffer_Idx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outWT1 = &bulk_output_outWT1[i];
+      double *outWT2 = &bulk_output_outWT2[i];
+      double ap;
+      double dev;
+      double ci;
+      double num;
+      double scaledDev;
+      double esa;
+      double wt1;
+      double sumSignal;
+      esa = bulk_state_esa;
+      wt1 = bulk_state_wt1;
+      sumSignal = bulk_state_sumSignal;
+      ap = (inHigh + inLow + inClose) / 3.0;
+      esa = fma(bulk_state_beta1, esa, bulk_state_k1 * ap);
+      num = ap - esa;
+      if( ap == bulk_state_prevAp && esa == bulk_state_prevEsa )
+      {
+         num = 0.0;
+      }
+      dev = fabs(num);
+      bulk_state_d = fma(bulk_state_beta1, bulk_state_d, bulk_state_k1 * dev);
+      scaledDev = 0.015 * bulk_state_d;
+      if( scaledDev > 0.0 )
+      {
+         ci = num / scaledDev;
+      } else
+      {
+         ci = 0.0;
+      }
+      wt1 = fma(bulk_state_beta2, wt1, bulk_state_k2 * ci);
+      sp->cb_wtBuffer[bulk_state_wtBuffer_Idx] = wt1;
+      sumSignal = sumSignal + wt1;
+      *outWT1= wt1;
+      *outWT2= sumSignal / (double)sp->optInSignalPeriod;
+      bulk_state_wtBuffer_Idx = bulk_state_wtBuffer_Idx + 1;
+      if( bulk_state_wtBuffer_Idx > bulk_state_maxIdx_wtBuffer )
+      {
+         bulk_state_wtBuffer_Idx = 0;
+      }
+      sumSignal = sumSignal - sp->cb_wtBuffer[bulk_state_wtBuffer_Idx];
+      bulk_state_prevAp = ap;
+      bulk_state_prevEsa = esa;
+      bulk_state_cur_outWT1 = *outWT1;
+      bulk_state_cur_outWT2 = *outWT2;
+      bulk_state_esa = esa;
+      bulk_state_wt1 = wt1;
+      bulk_state_sumSignal = sumSignal;
+   }
+   sp->beta1 = bulk_state_beta1;
+   sp->beta2 = bulk_state_beta2;
+   sp->cur_outWT1 = bulk_state_cur_outWT1;
+   sp->cur_outWT2 = bulk_state_cur_outWT2;
+   sp->d = bulk_state_d;
+   sp->esa = bulk_state_esa;
+   sp->k1 = bulk_state_k1;
+   sp->k2 = bulk_state_k2;
+   sp->maxIdx_wtBuffer = bulk_state_maxIdx_wtBuffer;
+   sp->prevAp = bulk_state_prevAp;
+   sp->prevEsa = bulk_state_prevEsa;
+   sp->sumSignal = bulk_state_sumSignal;
+   sp->wt1 = bulk_state_wt1;
+   sp->wtBuffer_Idx = bulk_state_wtBuffer_Idx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_WAVETREND_Value( const TA_WAVETREND_Stream *stream, double *outWT1, double *outWT2 )
@@ -1460,35 +1571,5 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Clone( const TA_WAVETREND_Stream *stream, TA_
      memcpy( sp->cb_wtBuffer, stream->cb_wtBuffer, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_WAVETREND_PackState( const struct TA_WAVETREND_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_wtBuffer )
-   {
-      size_t count = (size_t)(sp->cbSize_wtBuffer);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_wtBuffer, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_WAVETREND_UnpackState( struct TA_WAVETREND_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_wtBuffer )
-   {
-      size_t bytes = (size_t)(sp->cbSize_wtBuffer) * sizeof(double);
-      memcpy( sp->cb_wtBuffer, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

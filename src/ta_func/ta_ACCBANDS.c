@@ -801,22 +801,131 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_UpdateMany( TA_ACCBANDS_Stream *stream, const 
    if( nbBars > 0 && !outRealUpperBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealMiddleBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealLowerBand ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_ACCBANDS_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealUpperBand <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) : (uintptr_t)outRealUpperBand - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealUpperBand <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) : (uintptr_t)outRealUpperBand - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealMiddleBand <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) : (uintptr_t)outRealMiddleBand - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ACCBANDS_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
 }
 
 TA_RetCode TA_ACCBANDS_UpdateManyInternal( struct TA_ACCBANDS_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
 {
-   return TA_ACCBANDS_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
+   struct TA_ACCBANDS_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outRealLowerBand;
+   double bulk_state_cur_outRealMiddleBand;
+   double bulk_state_cur_outRealUpperBand;
+   double bulk_state_periodTotalLower;
+   double bulk_state_periodTotalMiddle;
+   double bulk_state_periodTotalUpper;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringPos_trailingIdx;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outRealUpperBand = outRealUpperBand;
+   double *bulk_output_outRealMiddleBand = outRealMiddleBand;
+   double *bulk_output_outRealLowerBand = outRealLowerBand;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outRealLowerBand = sp->cur_outRealLowerBand;
+   bulk_state_cur_outRealMiddleBand = sp->cur_outRealMiddleBand;
+   bulk_state_cur_outRealUpperBand = sp->cur_outRealUpperBand;
+   bulk_state_periodTotalLower = sp->periodTotalLower;
+   bulk_state_periodTotalMiddle = sp->periodTotalMiddle;
+   bulk_state_periodTotalUpper = sp->periodTotalUpper;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outRealUpperBand = &bulk_output_outRealUpperBand[i];
+      double *outRealMiddleBand = &bulk_output_outRealMiddleBand[i];
+      double *outRealLowerBand = &bulk_output_outRealLowerBand[i];
+      double tempUpper;
+      double tempMiddle;
+      double tempLower;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      /* Add the incoming bar to each running sum. */
+      tempReal = inHigh + inLow;
+      if( !TA_IS_ZERO_SCALED(tempReal, fabs(inHigh) + fabs(inLow)) )
+      {
+         tempReal = 4 * (inHigh - inLow) / tempReal;
+         bulk_state_periodTotalUpper += inHigh * (1 + tempReal);
+         bulk_state_periodTotalLower += inLow * (1 - tempReal);
+      } else
+      {
+         bulk_state_periodTotalUpper += inHigh;
+         bulk_state_periodTotalLower += inLow;
+      }
+      bulk_state_periodTotalMiddle += inClose;
+      /* Record the current window sums. */
+      tempUpper = bulk_state_periodTotalUpper;
+      tempMiddle = bulk_state_periodTotalMiddle;
+      tempLower = bulk_state_periodTotalLower;
+      /* Remove the trailing bar from each running sum. */
+      tempReal = sp->ring_trailingIdx_inHigh[bulk_state_ringPos_trailingIdx] + sp->ring_trailingIdx_inLow[bulk_state_ringPos_trailingIdx];
+      if( !TA_IS_ZERO_SCALED(tempReal, fabs(sp->ring_trailingIdx_inHigh[bulk_state_ringPos_trailingIdx]) + fabs(sp->ring_trailingIdx_inLow[bulk_state_ringPos_trailingIdx])) )
+      {
+         tempReal = 4 * (sp->ring_trailingIdx_inHigh[bulk_state_ringPos_trailingIdx] - sp->ring_trailingIdx_inLow[bulk_state_ringPos_trailingIdx]) / tempReal;
+         bulk_state_periodTotalUpper -= sp->ring_trailingIdx_inHigh[bulk_state_ringPos_trailingIdx] * (1 + tempReal);
+         bulk_state_periodTotalLower -= sp->ring_trailingIdx_inLow[bulk_state_ringPos_trailingIdx] * (1 - tempReal);
+      } else
+      {
+         bulk_state_periodTotalUpper -= sp->ring_trailingIdx_inHigh[bulk_state_ringPos_trailingIdx];
+         bulk_state_periodTotalLower -= sp->ring_trailingIdx_inLow[bulk_state_ringPos_trailingIdx];
+      }
+      bulk_state_periodTotalMiddle -= sp->ring_trailingIdx_inClose[bulk_state_ringPos_trailingIdx];
+      /* Write the three bands. */
+      *outRealUpperBand= tempUpper / (double)sp->optInTimePeriod;
+      *outRealMiddleBand= tempMiddle / (double)sp->optInTimePeriod;
+      *outRealLowerBand= tempLower / (double)sp->optInTimePeriod;
+      bulk_state_cur_outRealUpperBand = *outRealUpperBand;
+      bulk_state_cur_outRealMiddleBand = *outRealMiddleBand;
+      bulk_state_cur_outRealLowerBand = *outRealLowerBand;
+      ringCapL_trailingIdx = bulk_state_ringCap_trailingIdx;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      sp->ring_trailingIdx_inHigh[ringPosL_trailingIdx] = inHigh;
+      sp->ring_trailingIdx_inLow[ringPosL_trailingIdx] = inLow;
+      sp->ring_trailingIdx_inClose[ringPosL_trailingIdx] = inClose;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   sp->cur_outRealLowerBand = bulk_state_cur_outRealLowerBand;
+   sp->cur_outRealMiddleBand = bulk_state_cur_outRealMiddleBand;
+   sp->cur_outRealUpperBand = bulk_state_cur_outRealUpperBand;
+   sp->periodTotalLower = bulk_state_periodTotalLower;
+   sp->periodTotalMiddle = bulk_state_periodTotalMiddle;
+   sp->periodTotalUpper = bulk_state_periodTotalUpper;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ACCBANDS_Value( const TA_ACCBANDS_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
@@ -875,65 +984,5 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_Clone( const TA_ACCBANDS_Stream *stream, TA_AC
      memcpy( sp->ring_trailingIdx_inClose, stream->ring_trailingIdx_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ACCBANDS_PackState( const struct TA_ACCBANDS_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdx_inHigh )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->ring_trailingIdx_inLow )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inLow, bytes );
-      used += bytes;
-   }
-   if( sp->ring_trailingIdx_inClose )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inClose, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ACCBANDS_UnpackState( struct TA_ACCBANDS_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdx_inHigh )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_trailingIdx_inLow )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_trailingIdx_inClose )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inClose, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

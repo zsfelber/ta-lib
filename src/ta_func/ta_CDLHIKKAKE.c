@@ -648,23 +648,102 @@ TA_LIB_API TA_RetCode TA_CDLHIKKAKE_UpdateMany( TA_CDLHIKKAKE_Stream *stream, co
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CDLHIKKAKE_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CDLHIKKAKE_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
 }
 
 TA_RetCode TA_CDLHIKKAKE_UpdateManyInternal( struct TA_CDLHIKKAKE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
 {
-   return TA_CDLHIKKAKE_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+   struct TA_CDLHIKKAKE_Stream *sp = stream;
+   int i;
+   int bulk_state_cd;
+   int bulk_state_cur_outInteger;
+   double bulk_state_lag1_inHigh;
+   double bulk_state_lag1_inLow;
+   double bulk_state_lag2_inHigh;
+   double bulk_state_lag2_inLow;
+   int bulk_state_patternResult;
+   double bulk_state_savedHigh;
+   double bulk_state_savedLow;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   int *bulk_output_outInteger = outInteger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cd = sp->cd;
+   bulk_state_cur_outInteger = sp->cur_outInteger;
+   bulk_state_lag1_inHigh = sp->lag1_inHigh;
+   bulk_state_lag1_inLow = sp->lag1_inLow;
+   bulk_state_lag2_inHigh = sp->lag2_inHigh;
+   bulk_state_lag2_inLow = sp->lag2_inLow;
+   bulk_state_patternResult = sp->patternResult;
+   bulk_state_savedHigh = sp->savedHigh;
+   bulk_state_savedLow = sp->savedLow;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      int *outInteger = &bulk_output_outInteger[i];
+      if( bulk_state_lag1_inHigh < bulk_state_lag2_inHigh &&
+          bulk_state_lag1_inLow > bulk_state_lag2_inLow &&   /* 1st + 2nd: lower high and higher low */
+          ((inHigh < bulk_state_lag1_inHigh &&
+            inLow < bulk_state_lag1_inLow) ||         /* (bull) 3rd: lower high and lower low */
+           (inHigh > bulk_state_lag1_inHigh &&
+            inLow > bulk_state_lag1_inLow)) )         /* (bear) 3rd: higher high and higher low */
+      {
+         bulk_state_patternResult = 100 * ((inHigh < bulk_state_lag1_inHigh) ? 1 : -1);
+         bulk_state_savedHigh = bulk_state_lag1_inHigh;
+         bulk_state_savedLow = bulk_state_lag1_inLow;
+         bulk_state_cd = 4;
+         *outInteger= bulk_state_patternResult;
+      } else if( bulk_state_cd > 0 &&
+          ((bulk_state_patternResult > 0 &&    /* search for confirmation if hikkake was no more than 3 bars ago */
+            inClose > bulk_state_savedHigh) || /* close higher than the high of 2nd */
+           (bulk_state_patternResult < 0 &&
+            inClose < bulk_state_savedLow)) )  /* close lower than the low of 2nd */
+      {
+         *outInteger= bulk_state_patternResult + 100 * ((bulk_state_patternResult > 0) ? 1 : -1);
+         bulk_state_cd = 0;
+      } else
+      {
+         *outInteger= 0;
+      }
+      if( bulk_state_cd > 0 )
+      {
+         bulk_state_cd -= 1;
+      }
+      bulk_state_cur_outInteger = *outInteger;
+      bulk_state_lag2_inHigh = bulk_state_lag1_inHigh;
+      bulk_state_lag1_inHigh = inHigh;
+      bulk_state_lag2_inLow = bulk_state_lag1_inLow;
+      bulk_state_lag1_inLow = inLow;
+   }
+   sp->cd = bulk_state_cd;
+   sp->cur_outInteger = bulk_state_cur_outInteger;
+   sp->lag1_inHigh = bulk_state_lag1_inHigh;
+   sp->lag1_inLow = bulk_state_lag1_inLow;
+   sp->lag2_inHigh = bulk_state_lag2_inHigh;
+   sp->lag2_inLow = bulk_state_lag2_inLow;
+   sp->patternResult = bulk_state_patternResult;
+   sp->savedHigh = bulk_state_savedHigh;
+   sp->savedLow = bulk_state_savedLow;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CDLHIKKAKE_Value( const TA_CDLHIKKAKE_Stream *stream, int *outInteger )
@@ -703,21 +782,5 @@ TA_LIB_API TA_RetCode TA_CDLHIKKAKE_Clone( const TA_CDLHIKKAKE_Stream *stream, T
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CDLHIKKAKE_PackState( const struct TA_CDLHIKKAKE_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_CDLHIKKAKE_UnpackState( struct TA_CDLHIKKAKE_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

@@ -583,7 +583,6 @@ TA_LIB_API TA_RetCode TA_ADXR_Close( TA_ADXR_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_ADXR_UpdateMany( TA_ADXR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -592,24 +591,76 @@ TA_LIB_API TA_RetCode TA_ADXR_UpdateMany( TA_ADXR_Stream *stream, const double i
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_ADXR_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outReal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outReal = outReal[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ADXR_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_ADXR_UpdateManyInternal( struct TA_ADXR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_ADXR_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+   struct TA_ADXR_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_lagCap0;
+   int bulk_state_lagPos0;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_lagCap0 = sp->lagCap0;
+   bulk_state_lagPos0 = sp->lagPos0;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      double cur_adx = 0.0;
+      double cur_outReal = 0.0;
+      double lagIn0 = 0.0;
+      double lagTap0_0 = 0.0;
+      int lagCapL0 = 0;
+      int lagPosL0 = 0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_ADX_Update( sp->sub0, inHigh, inLow, inClose, &cur_adx );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      lagIn0 = cur_adx;
+      /* Combine map (batch tail, per bar). */
+      lagTap0_0 = sp->lagBuf0[bulk_state_lagPos0];
+      cur_outReal = ((cur_adx + lagTap0_0) / 2.0);
+      lagCapL0 = bulk_state_lagCap0;
+      lagPosL0 = bulk_state_lagPos0;
+      sp->lagBuf0[lagPosL0] = lagIn0;
+      lagPosL0 = lagPosL0 + 1;
+      if( lagPosL0 >= lagCapL0 )
+      {
+         lagPosL0 = 0;
+      }
+      bulk_state_lagPos0 = lagPosL0;
+      *outReal = cur_outReal;
+      bulk_state_cur_outReal = *outReal;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->lagCap0 = bulk_state_lagCap0;
+   sp->lagPos0 = bulk_state_lagPos0;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ADXR_Value( const TA_ADXR_Stream *stream, double *outReal )
@@ -658,42 +709,5 @@ TA_LIB_API TA_RetCode TA_ADXR_Clone( const TA_ADXR_Stream *stream, TA_ADXR_Strea
      if( subRc != TA_SUCCESS ) { TA_ADXR_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ADXR_PackState( const struct TA_ADXR_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->lagBuf0 )
-   {
-      size_t count = (size_t)(sp->lagCap0 > 0 ? sp->lagCap0 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->lagBuf0, bytes );
-      used += bytes;
-   }
-   if( sp->sub0 )
-   {
-      bytes = TA_ADX_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ADXR_UnpackState( struct TA_ADXR_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->lagBuf0 )
-   {
-      size_t bytes = (size_t)(sp->lagCap0 > 0 ? sp->lagCap0 : 1) * sizeof(double);
-      memcpy( sp->lagBuf0, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->sub0 ) TA_ADX_UnpackState( sp->sub0, &cursor );
-   *src = cursor;
 }
 

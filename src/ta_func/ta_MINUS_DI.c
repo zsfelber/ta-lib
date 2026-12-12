@@ -1527,22 +1527,152 @@ TA_LIB_API TA_RetCode TA_MINUS_DI_UpdateMany( TA_MINUS_DI_Stream *stream, const 
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_MINUS_DI_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MINUS_DI_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_MINUS_DI_UpdateManyInternal( struct TA_MINUS_DI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_MINUS_DI_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+   struct TA_MINUS_DI_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_invPeriod;
+   double bulk_state_prevClose;
+   double bulk_state_prevHigh;
+   double bulk_state_prevLow;
+   double bulk_state_prevMinusDM;
+   double bulk_state_prevTR;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_prevClose = sp->prevClose;
+   bulk_state_prevHigh = sp->prevHigh;
+   bulk_state_prevLow = sp->prevLow;
+   bulk_state_prevMinusDM = sp->prevMinusDM;
+   bulk_state_prevTR = sp->prevTR;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      if( sp->optInTimePeriod <= 1 )
+      {
+         double tempReal;
+         double diffP;
+         double diffM;
+
+         tempReal = inHigh;
+         diffP = tempReal - bulk_state_prevHigh;
+         /* Plus Delta */
+         bulk_state_prevHigh = tempReal;
+         tempReal = inLow;
+         diffM = bulk_state_prevLow - tempReal;
+         /* Minus Delta */
+         bulk_state_prevLow = tempReal;
+         if( diffM > 0 && diffP < diffM )
+         {
+            /* Case 2 and 4: +DM=0,-DM=diffM */
+            double _true_range_8;
+            double range_8 = bulk_state_prevHigh - bulk_state_prevLow;
+            double tmp_8 = fabs(bulk_state_prevHigh - bulk_state_prevClose);
+            if( tmp_8 > range_8 )
+            {
+               range_8 = tmp_8;
+            }
+            tmp_8 = fabs(bulk_state_prevLow - bulk_state_prevClose);
+            if( tmp_8 > range_8 )
+            {
+               range_8 = tmp_8;
+            }
+            _true_range_8 = range_8;
+            tempReal = _true_range_8;
+            if( tempReal <= 0.0 )
+            {
+               *outReal= (double)0.0;
+            } else
+            {
+               *outReal= diffM / tempReal;
+            }
+         } else
+         {
+            *outReal= (double)0.0;
+         }
+         bulk_state_prevClose = inClose;
+         bulk_state_cur_outReal = *outReal;
+      }
+      else
+      {
+         double tempReal;
+         double diffP;
+         double diffM;
+         double minusDM1;
+
+         /* Calculate the prevMinusDM */
+         tempReal = inHigh;
+         diffP = tempReal - bulk_state_prevHigh;
+         /* Plus Delta */
+         bulk_state_prevHigh = tempReal;
+         tempReal = inLow;
+         diffM = bulk_state_prevLow - tempReal;
+         /* Minus Delta */
+         bulk_state_prevLow = tempReal;
+         tempReal = diffM - diffP;
+         minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
+         tempReal = bulk_state_prevMinusDM - bulk_state_prevMinusDM * bulk_state_invPeriod;
+         bulk_state_prevMinusDM = tempReal + minusDM1;
+         bulk_state_prevMinusDM = (tempReal > bulk_state_prevMinusDM) ? tempReal : bulk_state_prevMinusDM;
+         /* Calculate the prevTR */
+         double _true_range_9;
+         double range_9 = bulk_state_prevHigh - bulk_state_prevLow;
+         double tmp_9 = fabs(bulk_state_prevHigh - bulk_state_prevClose);
+         if( tmp_9 > range_9 )
+         {
+            range_9 = tmp_9;
+         }
+         tmp_9 = fabs(bulk_state_prevLow - bulk_state_prevClose);
+         if( tmp_9 > range_9 )
+         {
+            range_9 = tmp_9;
+         }
+         _true_range_9 = range_9;
+         tempReal = _true_range_9;
+         bulk_state_prevTR = bulk_state_prevTR - bulk_state_prevTR * bulk_state_invPeriod + tempReal;
+         bulk_state_prevClose = inClose;
+         /* Calculate the DI. The value is rounded (see Wilder book). */
+         if( bulk_state_prevTR >= 2.2250738585072014e-308 )
+         {
+            *outReal= (100.0 * (bulk_state_prevMinusDM / bulk_state_prevTR));
+         } else
+         {
+            *outReal= 0.0;
+         }
+         bulk_state_cur_outReal = *outReal;
+      }
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->prevClose = bulk_state_prevClose;
+   sp->prevHigh = bulk_state_prevHigh;
+   sp->prevLow = bulk_state_prevLow;
+   sp->prevMinusDM = bulk_state_prevMinusDM;
+   sp->prevTR = bulk_state_prevTR;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MINUS_DI_Value( const TA_MINUS_DI_Stream *stream, double *outReal )
@@ -1581,21 +1711,5 @@ TA_LIB_API TA_RetCode TA_MINUS_DI_Clone( const TA_MINUS_DI_Stream *stream, TA_MI
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MINUS_DI_PackState( const struct TA_MINUS_DI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_MINUS_DI_UnpackState( struct TA_MINUS_DI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

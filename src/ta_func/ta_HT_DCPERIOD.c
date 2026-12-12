@@ -1710,21 +1710,309 @@ TA_LIB_API TA_RetCode TA_HT_DCPERIOD_UpdateMany( TA_HT_DCPERIOD_Stream *stream, 
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_HT_DCPERIOD_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_HT_DCPERIOD_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_HT_DCPERIOD_UpdateManyInternal( struct TA_HT_DCPERIOD_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_HT_DCPERIOD_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_HT_DCPERIOD_Stream *sp = stream;
+   int i;
+   double bulk_state_I1ForEvenPrev2;
+   double bulk_state_I1ForEvenPrev3;
+   double bulk_state_I1ForOddPrev2;
+   double bulk_state_I1ForOddPrev3;
+   double bulk_state_Im;
+   double bulk_state_Re;
+   double bulk_state_a;
+   double bulk_state_b;
+   double bulk_state_cur_outReal;
+   int bulk_state_hilbertIdx;
+   double bulk_state_period;
+   double bulk_state_periodWMASub;
+   double bulk_state_periodWMASum;
+   double bulk_state_prevI2;
+   double bulk_state_prevQ2;
+   double bulk_state_prev_Q1_Even;
+   double bulk_state_prev_Q1_Odd;
+   double bulk_state_prev_Q1_input_Even;
+   double bulk_state_prev_Q1_input_Odd;
+   double bulk_state_prev_detrender_Even;
+   double bulk_state_prev_detrender_Odd;
+   double bulk_state_prev_detrender_input_Even;
+   double bulk_state_prev_detrender_input_Odd;
+   double bulk_state_prev_jI_Even;
+   double bulk_state_prev_jI_Odd;
+   double bulk_state_prev_jI_input_Even;
+   double bulk_state_prev_jI_input_Odd;
+   double bulk_state_prev_jQ_Even;
+   double bulk_state_prev_jQ_Odd;
+   double bulk_state_prev_jQ_input_Even;
+   double bulk_state_prev_jQ_input_Odd;
+   double bulk_state_rad2Deg;
+   int bulk_state_ringCap_trailingWMAIdx;
+   int bulk_state_ringPos_trailingWMAIdx;
+   double bulk_state_smoothPeriod;
+   int bulk_state_streamParity;
+   double bulk_state_trailingWMAValue;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_I1ForEvenPrev2 = sp->I1ForEvenPrev2;
+   bulk_state_I1ForEvenPrev3 = sp->I1ForEvenPrev3;
+   bulk_state_I1ForOddPrev2 = sp->I1ForOddPrev2;
+   bulk_state_I1ForOddPrev3 = sp->I1ForOddPrev3;
+   bulk_state_Im = sp->Im;
+   bulk_state_Re = sp->Re;
+   bulk_state_a = sp->a;
+   bulk_state_b = sp->b;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_hilbertIdx = sp->hilbertIdx;
+   bulk_state_period = sp->period;
+   bulk_state_periodWMASub = sp->periodWMASub;
+   bulk_state_periodWMASum = sp->periodWMASum;
+   bulk_state_prevI2 = sp->prevI2;
+   bulk_state_prevQ2 = sp->prevQ2;
+   bulk_state_prev_Q1_Even = sp->prev_Q1_Even;
+   bulk_state_prev_Q1_Odd = sp->prev_Q1_Odd;
+   bulk_state_prev_Q1_input_Even = sp->prev_Q1_input_Even;
+   bulk_state_prev_Q1_input_Odd = sp->prev_Q1_input_Odd;
+   bulk_state_prev_detrender_Even = sp->prev_detrender_Even;
+   bulk_state_prev_detrender_Odd = sp->prev_detrender_Odd;
+   bulk_state_prev_detrender_input_Even = sp->prev_detrender_input_Even;
+   bulk_state_prev_detrender_input_Odd = sp->prev_detrender_input_Odd;
+   bulk_state_prev_jI_Even = sp->prev_jI_Even;
+   bulk_state_prev_jI_Odd = sp->prev_jI_Odd;
+   bulk_state_prev_jI_input_Even = sp->prev_jI_input_Even;
+   bulk_state_prev_jI_input_Odd = sp->prev_jI_input_Odd;
+   bulk_state_prev_jQ_Even = sp->prev_jQ_Even;
+   bulk_state_prev_jQ_Odd = sp->prev_jQ_Odd;
+   bulk_state_prev_jQ_input_Even = sp->prev_jQ_input_Even;
+   bulk_state_prev_jQ_input_Odd = sp->prev_jQ_input_Odd;
+   bulk_state_rad2Deg = sp->rad2Deg;
+   bulk_state_ringCap_trailingWMAIdx = sp->ringCap_trailingWMAIdx;
+   bulk_state_ringPos_trailingWMAIdx = sp->ringPos_trailingWMAIdx;
+   bulk_state_smoothPeriod = sp->smoothPeriod;
+   bulk_state_streamParity = sp->streamParity;
+   bulk_state_trailingWMAValue = sp->trailingWMAValue;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double jI;
+      double jQ;
+      double Q2;
+      double I2;
+      double todayValue;
+      int ringPosL_trailingWMAIdx;
+      int ringCapL_trailingWMAIdx;
+      adjustedPrevPeriod = fma(0.075, bulk_state_period, 0.54);
+      todayValue = inReal;
+      bulk_state_periodWMASub += todayValue;
+      bulk_state_periodWMASub -= bulk_state_trailingWMAValue;
+      bulk_state_periodWMASum += todayValue * 4.0;
+      bulk_state_trailingWMAValue = sp->ring_trailingWMAIdx_inReal[bulk_state_ringPos_trailingWMAIdx];
+      smoothedValue = bulk_state_periodWMASum * 0.1;
+      bulk_state_periodWMASum -= bulk_state_periodWMASub;
+      if( bulk_state_streamParity == 0 )
+      {
+         /* Do the Hilbert Transforms for even price bar */
+         hilbertTempReal = bulk_state_a * smoothedValue;
+         detrender = -sp->detrender_Even[bulk_state_hilbertIdx];
+         sp->detrender_Even[bulk_state_hilbertIdx] = hilbertTempReal;
+         detrender += hilbertTempReal;
+         detrender -= bulk_state_prev_detrender_Even;
+         bulk_state_prev_detrender_Even = bulk_state_b * bulk_state_prev_detrender_input_Even;
+         detrender += bulk_state_prev_detrender_Even;
+         bulk_state_prev_detrender_input_Even = smoothedValue;
+         detrender *= adjustedPrevPeriod;
+         hilbertTempReal = bulk_state_a * detrender;
+         Q1 = -sp->Q1_Even[bulk_state_hilbertIdx];
+         sp->Q1_Even[bulk_state_hilbertIdx] = hilbertTempReal;
+         Q1 += hilbertTempReal;
+         Q1 -= bulk_state_prev_Q1_Even;
+         bulk_state_prev_Q1_Even = bulk_state_b * bulk_state_prev_Q1_input_Even;
+         Q1 += bulk_state_prev_Q1_Even;
+         bulk_state_prev_Q1_input_Even = detrender;
+         Q1 *= adjustedPrevPeriod;
+         hilbertTempReal = bulk_state_a * bulk_state_I1ForEvenPrev3;
+         jI = -sp->jI_Even[bulk_state_hilbertIdx];
+         sp->jI_Even[bulk_state_hilbertIdx] = hilbertTempReal;
+         jI += hilbertTempReal;
+         jI -= bulk_state_prev_jI_Even;
+         bulk_state_prev_jI_Even = bulk_state_b * bulk_state_prev_jI_input_Even;
+         jI += bulk_state_prev_jI_Even;
+         bulk_state_prev_jI_input_Even = bulk_state_I1ForEvenPrev3;
+         jI *= adjustedPrevPeriod;
+         hilbertTempReal = bulk_state_a * Q1;
+         jQ = -sp->jQ_Even[bulk_state_hilbertIdx];
+         sp->jQ_Even[bulk_state_hilbertIdx] = hilbertTempReal;
+         jQ += hilbertTempReal;
+         jQ -= bulk_state_prev_jQ_Even;
+         bulk_state_prev_jQ_Even = bulk_state_b * bulk_state_prev_jQ_input_Even;
+         jQ += bulk_state_prev_jQ_Even;
+         bulk_state_prev_jQ_input_Even = Q1;
+         jQ *= adjustedPrevPeriod;
+         if( ++bulk_state_hilbertIdx == 3 )
+         {
+            bulk_state_hilbertIdx = 0;
+         }
+         Q2 = fma(0.2, Q1 + jI, 0.8 * bulk_state_prevQ2);
+         I2 = fma(0.2, bulk_state_I1ForEvenPrev3 - jQ, 0.8 * bulk_state_prevI2);
+         /* The variable I1 is the detrender delayed for
+          * 3 price bars.
+          *
+          * Save the current detrender value for being
+          * used by the "odd" logic later.
+          */
+         bulk_state_I1ForOddPrev3 = bulk_state_I1ForOddPrev2;
+         bulk_state_I1ForOddPrev2 = detrender;
+      } else
+      {
+         /* Do the Hilbert Transforms for odd price bar */
+         hilbertTempReal = bulk_state_a * smoothedValue;
+         detrender = -sp->detrender_Odd[bulk_state_hilbertIdx];
+         sp->detrender_Odd[bulk_state_hilbertIdx] = hilbertTempReal;
+         detrender += hilbertTempReal;
+         detrender -= bulk_state_prev_detrender_Odd;
+         bulk_state_prev_detrender_Odd = bulk_state_b * bulk_state_prev_detrender_input_Odd;
+         detrender += bulk_state_prev_detrender_Odd;
+         bulk_state_prev_detrender_input_Odd = smoothedValue;
+         detrender *= adjustedPrevPeriod;
+         hilbertTempReal = bulk_state_a * detrender;
+         Q1 = -sp->Q1_Odd[bulk_state_hilbertIdx];
+         sp->Q1_Odd[bulk_state_hilbertIdx] = hilbertTempReal;
+         Q1 += hilbertTempReal;
+         Q1 -= bulk_state_prev_Q1_Odd;
+         bulk_state_prev_Q1_Odd = bulk_state_b * bulk_state_prev_Q1_input_Odd;
+         Q1 += bulk_state_prev_Q1_Odd;
+         bulk_state_prev_Q1_input_Odd = detrender;
+         Q1 *= adjustedPrevPeriod;
+         hilbertTempReal = bulk_state_a * bulk_state_I1ForOddPrev3;
+         jI = -sp->jI_Odd[bulk_state_hilbertIdx];
+         sp->jI_Odd[bulk_state_hilbertIdx] = hilbertTempReal;
+         jI += hilbertTempReal;
+         jI -= bulk_state_prev_jI_Odd;
+         bulk_state_prev_jI_Odd = bulk_state_b * bulk_state_prev_jI_input_Odd;
+         jI += bulk_state_prev_jI_Odd;
+         bulk_state_prev_jI_input_Odd = bulk_state_I1ForOddPrev3;
+         jI *= adjustedPrevPeriod;
+         hilbertTempReal = bulk_state_a * Q1;
+         jQ = -sp->jQ_Odd[bulk_state_hilbertIdx];
+         sp->jQ_Odd[bulk_state_hilbertIdx] = hilbertTempReal;
+         jQ += hilbertTempReal;
+         jQ -= bulk_state_prev_jQ_Odd;
+         bulk_state_prev_jQ_Odd = bulk_state_b * bulk_state_prev_jQ_input_Odd;
+         jQ += bulk_state_prev_jQ_Odd;
+         bulk_state_prev_jQ_input_Odd = Q1;
+         jQ *= adjustedPrevPeriod;
+         Q2 = fma(0.2, Q1 + jI, 0.8 * bulk_state_prevQ2);
+         I2 = fma(0.2, bulk_state_I1ForOddPrev3 - jQ, 0.8 * bulk_state_prevI2);
+         /* The varaiable I1 is the detrender delayed for
+          * 3 price bars.
+          *
+          * Save the current detrender value for being
+          * used by the "even" logic later.
+          */
+         bulk_state_I1ForEvenPrev3 = bulk_state_I1ForEvenPrev2;
+         bulk_state_I1ForEvenPrev2 = detrender;
+      }
+      /* Adjust the period for next price bar */
+      bulk_state_Re = fma(0.8, bulk_state_Re, 0.2 * (fma(I2, bulk_state_prevI2, Q2 * bulk_state_prevQ2)));
+      bulk_state_Im = fma(0.8, bulk_state_Im, 0.2 * (I2 * bulk_state_prevQ2 - Q2 * bulk_state_prevI2));
+      bulk_state_prevQ2 = Q2;
+      bulk_state_prevI2 = I2;
+      tempReal = bulk_state_period;
+      if( bulk_state_Im != 0.0 && bulk_state_Re != 0.0 )
+      {
+         bulk_state_period = 360.0 / (atan(bulk_state_Im / bulk_state_Re) * bulk_state_rad2Deg);
+      }
+      tempReal2 = 1.5 * tempReal;
+      if( bulk_state_period > tempReal2 )
+      {
+         bulk_state_period = tempReal2;
+      }
+      tempReal2 = 0.67 * tempReal;
+      if( bulk_state_period < tempReal2 )
+      {
+         bulk_state_period = tempReal2;
+      }
+      if( bulk_state_period < 6 )
+      {
+         bulk_state_period = 6;
+      } else if( bulk_state_period > 50 )
+      {
+         bulk_state_period = 50;
+      }
+      bulk_state_period = fma(0.2, bulk_state_period, 0.8 * tempReal);
+      bulk_state_smoothPeriod = fma(0.67, bulk_state_smoothPeriod, 0.33 * bulk_state_period);
+      *outReal= bulk_state_smoothPeriod;
+      /* Ooof... let's do the next price bar now! */
+      bulk_state_cur_outReal = *outReal;
+      ringCapL_trailingWMAIdx = bulk_state_ringCap_trailingWMAIdx;
+      ringPosL_trailingWMAIdx = bulk_state_ringPos_trailingWMAIdx;
+      sp->ring_trailingWMAIdx_inReal[ringPosL_trailingWMAIdx] = inReal;
+      ringPosL_trailingWMAIdx = ringPosL_trailingWMAIdx + 1;
+      if( ringPosL_trailingWMAIdx >= ringCapL_trailingWMAIdx )
+      {
+         ringPosL_trailingWMAIdx = 0;
+      }
+      bulk_state_ringPos_trailingWMAIdx = ringPosL_trailingWMAIdx;
+      bulk_state_streamParity = 1 - bulk_state_streamParity;
+   }
+   sp->I1ForEvenPrev2 = bulk_state_I1ForEvenPrev2;
+   sp->I1ForEvenPrev3 = bulk_state_I1ForEvenPrev3;
+   sp->I1ForOddPrev2 = bulk_state_I1ForOddPrev2;
+   sp->I1ForOddPrev3 = bulk_state_I1ForOddPrev3;
+   sp->Im = bulk_state_Im;
+   sp->Re = bulk_state_Re;
+   sp->a = bulk_state_a;
+   sp->b = bulk_state_b;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->hilbertIdx = bulk_state_hilbertIdx;
+   sp->period = bulk_state_period;
+   sp->periodWMASub = bulk_state_periodWMASub;
+   sp->periodWMASum = bulk_state_periodWMASum;
+   sp->prevI2 = bulk_state_prevI2;
+   sp->prevQ2 = bulk_state_prevQ2;
+   sp->prev_Q1_Even = bulk_state_prev_Q1_Even;
+   sp->prev_Q1_Odd = bulk_state_prev_Q1_Odd;
+   sp->prev_Q1_input_Even = bulk_state_prev_Q1_input_Even;
+   sp->prev_Q1_input_Odd = bulk_state_prev_Q1_input_Odd;
+   sp->prev_detrender_Even = bulk_state_prev_detrender_Even;
+   sp->prev_detrender_Odd = bulk_state_prev_detrender_Odd;
+   sp->prev_detrender_input_Even = bulk_state_prev_detrender_input_Even;
+   sp->prev_detrender_input_Odd = bulk_state_prev_detrender_input_Odd;
+   sp->prev_jI_Even = bulk_state_prev_jI_Even;
+   sp->prev_jI_Odd = bulk_state_prev_jI_Odd;
+   sp->prev_jI_input_Even = bulk_state_prev_jI_input_Even;
+   sp->prev_jI_input_Odd = bulk_state_prev_jI_input_Odd;
+   sp->prev_jQ_Even = bulk_state_prev_jQ_Even;
+   sp->prev_jQ_Odd = bulk_state_prev_jQ_Odd;
+   sp->prev_jQ_input_Even = bulk_state_prev_jQ_input_Even;
+   sp->prev_jQ_input_Odd = bulk_state_prev_jQ_input_Odd;
+   sp->rad2Deg = bulk_state_rad2Deg;
+   sp->ringCap_trailingWMAIdx = bulk_state_ringCap_trailingWMAIdx;
+   sp->ringPos_trailingWMAIdx = bulk_state_ringPos_trailingWMAIdx;
+   sp->smoothPeriod = bulk_state_smoothPeriod;
+   sp->streamParity = bulk_state_streamParity;
+   sp->trailingWMAValue = bulk_state_trailingWMAValue;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_HT_DCPERIOD_Value( const TA_HT_DCPERIOD_Stream *stream, double *outReal )
@@ -1769,35 +2057,5 @@ TA_LIB_API TA_RetCode TA_HT_DCPERIOD_Clone( const TA_HT_DCPERIOD_Stream *stream,
      memcpy( sp->ring_trailingWMAIdx_inReal, stream->ring_trailingWMAIdx_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_HT_DCPERIOD_PackState( const struct TA_HT_DCPERIOD_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingWMAIdx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingWMAIdx > 0 ? sp->ringCap_trailingWMAIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingWMAIdx_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_HT_DCPERIOD_UnpackState( struct TA_HT_DCPERIOD_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingWMAIdx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingWMAIdx > 0 ? sp->ringCap_trailingWMAIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingWMAIdx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

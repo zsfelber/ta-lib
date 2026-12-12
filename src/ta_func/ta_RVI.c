@@ -1495,21 +1495,165 @@ TA_LIB_API TA_RetCode TA_RVI_UpdateMany( TA_RVI_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_RVI_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_RVI_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_RVI_UpdateManyInternal( struct TA_RVI_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_RVI_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_RVI_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_cur_outReal;
+   double bulk_state_invPeriod;
+   double bulk_state_lag1_inReal;
+   int bulk_state_nbInitialElementNeeded;
+   double bulk_state_peakTotal2;
+   double bulk_state_periodTotal1;
+   double bulk_state_periodTotal2;
+   double bulk_state_prevDn;
+   double bulk_state_prevUp;
+   double bulk_state_shift;
+   int bulk_state_today;
+   double bulk_state_wAlpha;
+   double bulk_state_wBeta;
+   int bulk_state_windowStart;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_lag1_inReal = sp->lag1_inReal;
+   bulk_state_nbInitialElementNeeded = sp->nbInitialElementNeeded;
+   bulk_state_peakTotal2 = sp->peakTotal2;
+   bulk_state_periodTotal1 = sp->periodTotal1;
+   bulk_state_periodTotal2 = sp->periodTotal2;
+   bulk_state_prevDn = sp->prevDn;
+   bulk_state_prevUp = sp->prevUp;
+   bulk_state_shift = sp->shift;
+   bulk_state_today = sp->today;
+   bulk_state_wAlpha = sp->wAlpha;
+   bulk_state_wBeta = sp->wBeta;
+   bulk_state_windowStart = sp->windowStart;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double meanValue1;
+      double variance;
+      double sigma;
+      double delta;
+      double upValue;
+      double dnValue;
+      double total;
+      sp->x_inReal[bulk_state_today & bulk_state_xMask] = inReal;
+      tempReal = sp->x_inReal[bulk_state_today & bulk_state_xMask] - bulk_state_shift;
+      bulk_state_periodTotal1 += tempReal;
+      tempReal *= tempReal;
+      bulk_state_periodTotal2 += tempReal;
+      bulk_state_peakTotal2 = (bulk_state_periodTotal2 > bulk_state_peakTotal2) ? bulk_state_periodTotal2 : bulk_state_peakTotal2;
+      meanValue1 = bulk_state_periodTotal1 * bulk_state_invPeriod;
+      variance = bulk_state_periodTotal2 * bulk_state_invPeriod - meanValue1 * meanValue1;
+      tempReal = sp->x_inReal[sp->trailingIdx & bulk_state_xMask] - bulk_state_shift;
+      bulk_state_periodTotal1 -= tempReal;
+      tempReal *= tempReal;
+      bulk_state_periodTotal2 -= tempReal;
+      sp->trailingIdx += 1;
+      bulk_state_barsSinceReseed -= 1;
+      if( variance < 0.000001 * (bulk_state_peakTotal2 * bulk_state_invPeriod) || bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = 32 * sp->optInStdDevPeriod;
+         bulk_state_windowStart = bulk_state_today - bulk_state_nbInitialElementNeeded;
+         tempReal = 0.0;
+         for( sp->j = bulk_state_windowStart; sp->j <= bulk_state_today; sp->j += 1 )
+         {
+            tempReal += sp->x_inReal[sp->j & bulk_state_xMask];
+         }
+         bulk_state_shift = tempReal * bulk_state_invPeriod;
+         bulk_state_periodTotal1 = 0.0;
+         bulk_state_periodTotal2 = 0.0;
+         for( sp->j = bulk_state_windowStart; sp->j <= bulk_state_today; sp->j += 1 )
+         {
+            tempReal = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+            bulk_state_periodTotal1 += tempReal;
+            tempReal *= tempReal;
+            bulk_state_periodTotal2 += tempReal;
+         }
+         meanValue1 = bulk_state_periodTotal1 * bulk_state_invPeriod;
+         variance = bulk_state_periodTotal2 * bulk_state_invPeriod - meanValue1 * meanValue1;
+         if( variance < 0.000001 * (bulk_state_periodTotal2 * bulk_state_invPeriod) )
+         {
+            bulk_state_shift = sp->x_inReal[bulk_state_today & bulk_state_xMask];
+            bulk_state_periodTotal1 = 0.0;
+            bulk_state_periodTotal2 = 0.0;
+            for( sp->j = bulk_state_windowStart; sp->j <= bulk_state_today; sp->j += 1 )
+            {
+               tempReal = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+               bulk_state_periodTotal1 += tempReal;
+               tempReal *= tempReal;
+               bulk_state_periodTotal2 += tempReal;
+            }
+            meanValue1 = bulk_state_periodTotal1 * bulk_state_invPeriod;
+            variance = bulk_state_periodTotal2 * bulk_state_invPeriod - meanValue1 * meanValue1;
+         }
+         bulk_state_peakTotal2 = bulk_state_periodTotal2;
+         if( variance < 0.000000000001 * (bulk_state_periodTotal2 * bulk_state_invPeriod) )
+         {
+            variance = 0.0;
+         }
+         tempReal = sp->x_inReal[bulk_state_windowStart & bulk_state_xMask] - bulk_state_shift;
+         bulk_state_periodTotal1 -= tempReal;
+         tempReal *= tempReal;
+         bulk_state_periodTotal2 -= tempReal;
+      }
+      sigma = sqrt(variance);
+      delta = sp->x_inReal[bulk_state_today & bulk_state_xMask] - sp->x_inReal[(bulk_state_today - 1) & bulk_state_xMask];
+      upValue = 0.0;
+      dnValue = 0.0;
+      if( delta > 0.0 )
+      {
+         upValue = sigma;
+      } else if( delta < 0.0 )
+      {
+         dnValue = sigma;
+      }
+      bulk_state_prevUp = fma(bulk_state_wBeta, bulk_state_prevUp, bulk_state_wAlpha * upValue);
+      bulk_state_prevDn = fma(bulk_state_wBeta, bulk_state_prevDn, bulk_state_wAlpha * dnValue);
+      total = bulk_state_prevUp + bulk_state_prevDn;
+      *outReal= (total == 0.0) ? 50.0 : 100.0 * (bulk_state_prevUp / total);
+      bulk_state_today += 1;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_lag1_inReal = inReal;
+   }
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->lag1_inReal = bulk_state_lag1_inReal;
+   sp->nbInitialElementNeeded = bulk_state_nbInitialElementNeeded;
+   sp->peakTotal2 = bulk_state_peakTotal2;
+   sp->periodTotal1 = bulk_state_periodTotal1;
+   sp->periodTotal2 = bulk_state_periodTotal2;
+   sp->prevDn = bulk_state_prevDn;
+   sp->prevUp = bulk_state_prevUp;
+   sp->shift = bulk_state_shift;
+   sp->today = bulk_state_today;
+   sp->wAlpha = bulk_state_wAlpha;
+   sp->wBeta = bulk_state_wBeta;
+   sp->windowStart = bulk_state_windowStart;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_RVI_Value( const TA_RVI_Stream *stream, double *outReal )
@@ -1554,35 +1698,5 @@ TA_LIB_API TA_RetCode TA_RVI_Clone( const TA_RVI_Stream *stream, TA_RVI_Stream *
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_RVI_PackState( const struct TA_RVI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_RVI_UnpackState( struct TA_RVI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

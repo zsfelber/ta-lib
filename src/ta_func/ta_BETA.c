@@ -1745,21 +1745,306 @@ TA_LIB_API TA_RetCode TA_BETA_UpdateMany( TA_BETA_Stream *stream, const double i
    if( nbBars > 0 && !inReal0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal1 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal0[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inReal1[i] ) ) return TA_BAD_PARAM;
-      TA_BETA_StepImpl( stream, inReal0[i], inReal1[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal0) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal1) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal0 <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal0 < (size_t)nbBars * sizeof(*inReal0) : (uintptr_t)inReal0 - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal1 <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal1 < (size_t)nbBars * sizeof(*inReal1) : (uintptr_t)inReal1 - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal0[i] ) && TA_IS_FINITE( inReal1[i] ) ) ) return TA_BAD_PARAM;
+   return TA_BETA_UpdateManyInternal( stream, inReal0, inReal1, nbBars, outReal );
 }
 
 TA_RetCode TA_BETA_UpdateManyInternal( struct TA_BETA_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] )
 {
-   return TA_BETA_UpdateMany( stream, inReal0, inReal1, nbBars, outReal );
+   struct TA_BETA_Stream *sp = stream;
+   int i;
+   double bulk_state_S_x;
+   double bulk_state_S_xx;
+   double bulk_state_S_xy;
+   double bulk_state_S_y;
+   double bulk_state_S_yy;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_cur_outReal;
+   int bulk_state_i;
+   double bulk_state_last_price_x;
+   double bulk_state_last_price_y;
+   double bulk_state_leaving_xx;
+   double bulk_state_leaving_yy;
+   double bulk_state_n;
+   double bulk_state_shift_x;
+   double bulk_state_shift_y;
+   double bulk_state_trailing_last_price_x;
+   double bulk_state_trailing_last_price_y;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal0 = inReal0;
+   const double *bulk_input_inReal1 = inReal1;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_S_x = sp->S_x;
+   bulk_state_S_xx = sp->S_xx;
+   bulk_state_S_xy = sp->S_xy;
+   bulk_state_S_y = sp->S_y;
+   bulk_state_S_yy = sp->S_yy;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_i = sp->i;
+   bulk_state_last_price_x = sp->last_price_x;
+   bulk_state_last_price_y = sp->last_price_y;
+   bulk_state_leaving_xx = sp->leaving_xx;
+   bulk_state_leaving_yy = sp->leaving_yy;
+   bulk_state_n = sp->n;
+   bulk_state_shift_x = sp->shift_x;
+   bulk_state_shift_y = sp->shift_y;
+   bulk_state_trailing_last_price_x = sp->trailing_last_price_x;
+   bulk_state_trailing_last_price_y = sp->trailing_last_price_y;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal0 = bulk_input_inReal0[i];
+      double inReal1 = bulk_input_inReal1[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tmp_real;
+      double denom;
+      double denom_scale;
+      double prev_x;
+      double prev_y;
+      int windowStart;
+      double x;
+      double y;
+      double S_xx;
+      double S_xy;
+      double S_x;
+      double S_y;
+      double S_yy;
+      S_xx = bulk_state_S_xx;
+      S_xy = bulk_state_S_xy;
+      S_x = bulk_state_S_x;
+      S_y = bulk_state_S_y;
+      S_yy = bulk_state_S_yy;
+      sp->x_inReal0[bulk_state_i & bulk_state_xMask] = inReal0;
+      sp->x_inReal1[bulk_state_i & bulk_state_xMask] = inReal1;
+      tmp_real = sp->x_inReal0[bulk_state_i & bulk_state_xMask];
+      if( bulk_state_last_price_x != 0.0 )
+      {
+         x = (tmp_real - bulk_state_last_price_x) / bulk_state_last_price_x - bulk_state_shift_x;
+      } else
+      {
+         x = -bulk_state_shift_x;
+      }
+      bulk_state_last_price_x = tmp_real;
+      tmp_real = sp->x_inReal1[bulk_state_i++ & bulk_state_xMask];
+      if( bulk_state_last_price_y != 0.0 )
+      {
+         y = (tmp_real - bulk_state_last_price_y) / bulk_state_last_price_y - bulk_state_shift_y;
+      } else
+      {
+         y = -bulk_state_shift_y;
+      }
+      bulk_state_last_price_y = tmp_real;
+      S_xx += x * x;
+      S_yy += y * y;
+      S_xy += x * y;
+      S_x += x;
+      S_y += y;
+      denom_scale = bulk_state_n * S_xx;
+      denom = denom_scale - S_x * S_x;
+      /* Re-anchor and rebuild when the shift has gone stale. Three triggers:
+       * the denominator has shrunk below 1e-6 of the scale
+       * it is extracted from; OR the return that just left sat so far from the
+       * shift that its squared term dwarfs what remains; OR at least every 32
+       * windows.
+       *
+       * The outlier trigger earns its multiply and compare here, contrary to
+       * what "returns are stationary" suggests: a bad tick makes one return
+       * enormous, the ordinary ones fall below its ulp and are never really
+       * added, and when it leaves the subtraction takes back a term they were
+       * never part of. The residue is a consistent OFFSET, so the cancellation
+       * trigger above cannot see it -- denom/denom_scale stays ~1 -- and only
+       * the periodic re-anchor recovers, up to 32*period bars later. Measured
+       * without it: a 1e8 tick left 286 of 386 bars wrong, the worst by 0.36
+       * ABSOLUTE. Cost is ~3% and mostly unmeasurable on the bench corpus
+       * (randwalk/GBM/trend-chop), where it fires on 0.00% of bars -- but that
+       * is a corpus figure, not a bound. Isolated against the same body without
+       * the disjunct it is +16-20% on a stale-quote/illiquid series (1.5% fire
+       * rate) and +54-64% on constructed near-flat or gapped shapes (5.1%).
+       * The cost is the reseed it triggers, so it tracks the fire rate; on data
+       * that never triggers it, the compare is free.
+       *
+       * BOTH axes are watched, and the y one is not redundant. The denominator
+       * is x-only, so it is tempting to conclude -- as an earlier draft of this
+       * did -- that a y trigger catches nothing. It catches plenty: the OUTPUT
+       * also reads S_xy and S_y, which a y-side outlier corrupts with nothing on
+       * the x side able to see it. Measured on test_beta_outlier_transit's own
+       * ladder with the spike moved from px to py: 12 of 24 rungs fail without
+       * the second disjunct, worst 156x relative; 0 of 24 with it. The earlier
+       * experiment that found it inert was run on an x-only corpus, where it is
+       * inert by construction. TA_CORREL, fixed by the same #242 work, watches
+       * both from the start; this brings BETA level. S_yy exists only to scale
+       * this test -- nothing else reads it.
+       *
+       * The threshold is 1e3, not the 1e6 a price-scale series takes, because a
+       * return amplifies: a tick multiplying the price by k puts k-1 into the
+       * return and (k-1)^2 into S_xx, so the ratio when that term leaves lands
+       * an order or two below the value-scale case. At 1e6 a 1e5 tick slips
+       * through and leaves a flat 2.5e-5 relative error on 285 of 386 bars.
+       * Pinned by test_beta_outlier_transit.
+       *
+       * Reading the window here is safe when outReal aliases an input: the
+       * outputs written so far occupy [0, outIdx-1] while windowStart-1 is
+       * startIdx-optInTimePeriod+outIdx, which is >= outIdx.
+       */
+      bulk_state_barsSinceReseed -= 1;
+      if( denom < 0.000001 * denom_scale || bulk_state_leaving_xx > 1000.0 * S_xx || bulk_state_leaving_yy > 1000.0 * S_yy || bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = 32 * sp->optInTimePeriod;
+         windowStart = sp->trailingIdx;
+         /* Walk the window forward from the price the trailing cursor already
+          * carries. A return needs its predecessor, and reading inReal[j-1]
+          * would reach one slot BEFORE the window -- which the batch can do and
+          * a streaming ring sized for the window cannot. trailing_last_price_*
+          * IS that predecessor, so carrying it forward keeps every read inside
+          * [trailingIdx, i-1] and the two paths stay identical.
+          */
+         prev_x = bulk_state_trailing_last_price_x;
+         prev_y = bulk_state_trailing_last_price_y;
+         tmp_real = 0.0;
+         bulk_state_shift_y = 0.0;
+         for( sp->j = windowStart; sp->j < bulk_state_i; sp->j += 1 )
+         {
+            if( prev_x != 0.0 )
+            {
+               tmp_real += (sp->x_inReal0[sp->j & bulk_state_xMask] - prev_x) / prev_x;
+            }
+            prev_x = sp->x_inReal0[sp->j & bulk_state_xMask];
+            if( prev_y != 0.0 )
+            {
+               bulk_state_shift_y += (sp->x_inReal1[sp->j & bulk_state_xMask] - prev_y) / prev_y;
+            }
+            prev_y = sp->x_inReal1[sp->j & bulk_state_xMask];
+         }
+         bulk_state_shift_x = tmp_real / bulk_state_n;
+         bulk_state_shift_y = bulk_state_shift_y / bulk_state_n;
+         prev_x = bulk_state_trailing_last_price_x;
+         prev_y = bulk_state_trailing_last_price_y;
+         S_xx = 0.0;
+         S_yy = 0.0;
+         S_xy = 0.0;
+         S_x = 0.0;
+         S_y = 0.0;
+         for( sp->j = windowStart; sp->j < bulk_state_i; sp->j += 1 )
+         {
+            if( prev_x != 0.0 )
+            {
+               x = (sp->x_inReal0[sp->j & bulk_state_xMask] - prev_x) / prev_x - bulk_state_shift_x;
+            } else
+            {
+               x = -bulk_state_shift_x;
+            }
+            prev_x = sp->x_inReal0[sp->j & bulk_state_xMask];
+            if( prev_y != 0.0 )
+            {
+               y = (sp->x_inReal1[sp->j & bulk_state_xMask] - prev_y) / prev_y - bulk_state_shift_y;
+            } else
+            {
+               y = -bulk_state_shift_y;
+            }
+            prev_y = sp->x_inReal1[sp->j & bulk_state_xMask];
+            S_xx += x * x;
+            S_yy += y * y;
+            S_xy += x * y;
+            S_x += x;
+            S_y += y;
+         }
+         denom_scale = bulk_state_n * S_xx;
+         denom = denom_scale - S_x * S_x;
+         /* n*S_xx - S_x*S_x is non-negative by Cauchy-Schwarz, but it is
+          * extracted as a difference, so its SIGN is not guaranteed on a window
+          * whose returns are all the same value. Enforce the invariant HERE and
+          * not at the divide: a negative denom always reseeds on the same bar
+          * (it makes the first trigger true whenever denom_scale is positive,
+          * and denom_scale == 0 reduces that trigger to `denom < 0`), so the
+          * divide below can rely on it being >= 0.
+          */
+         if( denom < 0.0 )
+         {
+            denom = 0.0;
+         }
+      }
+      /* Always read the trailing before writing the output because the input and output
+       * buffer can be the same.
+       */
+      tmp_real = sp->x_inReal0[sp->trailingIdx & bulk_state_xMask];
+      if( bulk_state_trailing_last_price_x != 0.0 )
+      {
+         x = (tmp_real - bulk_state_trailing_last_price_x) / bulk_state_trailing_last_price_x - bulk_state_shift_x;
+      } else
+      {
+         x = -bulk_state_shift_x;
+      }
+      bulk_state_trailing_last_price_x = tmp_real;
+      tmp_real = sp->x_inReal1[sp->trailingIdx & bulk_state_xMask];
+      sp->trailingIdx += 1;
+      if( bulk_state_trailing_last_price_y != 0.0 )
+      {
+         y = (tmp_real - bulk_state_trailing_last_price_y) / bulk_state_trailing_last_price_y - bulk_state_shift_y;
+      } else
+      {
+         y = -bulk_state_shift_y;
+      }
+      bulk_state_trailing_last_price_y = tmp_real;
+      /* Write the output.
+       *
+       * The denominator is tested against ITS OWN scale, not a fixed band: it
+       * is quadratic in the return volatility, so an absolute 1e-14 threshold
+       * stops meaning "the regressor does not vary" and starts meaning "the
+       * returns are small". The literal is TA_EPSILON, and the plain `>` also
+       * rejects a negative denominator rather than dividing by it.
+       */
+      if( denom > 0.00000000000001 * denom_scale )
+      {
+         *outReal= (bulk_state_n * S_xy - S_x * S_y) / denom;
+      } else
+      {
+         *outReal= 0.0;
+      }
+      /* Remove the calculation starting with the trailingIdx. */
+      bulk_state_leaving_xx = x * x;
+      bulk_state_leaving_yy = y * y;
+      S_xx -= x * x;
+      S_yy -= y * y;
+      S_xy -= x * y;
+      S_x -= x;
+      S_y -= y;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_S_xx = S_xx;
+      bulk_state_S_xy = S_xy;
+      bulk_state_S_x = S_x;
+      bulk_state_S_y = S_y;
+      bulk_state_S_yy = S_yy;
+   }
+   sp->S_x = bulk_state_S_x;
+   sp->S_xx = bulk_state_S_xx;
+   sp->S_xy = bulk_state_S_xy;
+   sp->S_y = bulk_state_S_y;
+   sp->S_yy = bulk_state_S_yy;
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->i = bulk_state_i;
+   sp->last_price_x = bulk_state_last_price_x;
+   sp->last_price_y = bulk_state_last_price_y;
+   sp->leaving_xx = bulk_state_leaving_xx;
+   sp->leaving_yy = bulk_state_leaving_yy;
+   sp->n = bulk_state_n;
+   sp->shift_x = bulk_state_shift_x;
+   sp->shift_y = bulk_state_shift_y;
+   sp->trailing_last_price_x = bulk_state_trailing_last_price_x;
+   sp->trailing_last_price_y = bulk_state_trailing_last_price_y;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_BETA_Value( const TA_BETA_Stream *stream, double *outReal )
@@ -1810,50 +2095,5 @@ TA_LIB_API TA_RetCode TA_BETA_Clone( const TA_BETA_Stream *stream, TA_BETA_Strea
      memcpy( sp->x_inReal1, stream->x_inReal1, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_BETA_PackState( const struct TA_BETA_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal0 )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal0, bytes );
-      used += bytes;
-   }
-   if( sp->x_inReal1 )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal1, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_BETA_UnpackState( struct TA_BETA_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal0 )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal0, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->x_inReal1 )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal1, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

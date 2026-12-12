@@ -835,7 +835,6 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_Close( TA_ALLIGATOR_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_ALLIGATOR_UpdateMany( TA_ALLIGATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outJaw[], double outTeeth[], double outLips[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -845,25 +844,86 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_UpdateMany( TA_ALLIGATOR_Stream *stream, cons
    if( nbBars > 0 && !outJaw ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outTeeth ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outLips ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_ALLIGATOR_StepImpl( stream, inHigh[i], inLow[i], &outJaw[i], &outTeeth[i], &outLips[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outJaw = outJaw[i];
-      stream->cur_outTeeth = outTeeth[i];
-      stream->cur_outLips = outLips[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outJaw) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outTeeth) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outLips) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outJaw ? (uintptr_t)outJaw - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outJaw < (size_t)nbBars * sizeof(*outJaw) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outTeeth ? (uintptr_t)outTeeth - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outTeeth < (size_t)nbBars * sizeof(*outTeeth) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outLips ? (uintptr_t)outLips - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outLips < (size_t)nbBars * sizeof(*outLips) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outJaw ? (uintptr_t)outJaw - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outJaw < (size_t)nbBars * sizeof(*outJaw) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outTeeth ? (uintptr_t)outTeeth - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outTeeth < (size_t)nbBars * sizeof(*outTeeth) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outLips ? (uintptr_t)outLips - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outLips < (size_t)nbBars * sizeof(*outLips) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outJaw <= (uintptr_t)outTeeth ? (uintptr_t)outTeeth - (uintptr_t)outJaw < (size_t)nbBars * sizeof(*outJaw) : (uintptr_t)outJaw - (uintptr_t)outTeeth < (size_t)nbBars * sizeof(*outTeeth) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outJaw <= (uintptr_t)outLips ? (uintptr_t)outLips - (uintptr_t)outJaw < (size_t)nbBars * sizeof(*outJaw) : (uintptr_t)outJaw - (uintptr_t)outLips < (size_t)nbBars * sizeof(*outLips) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outTeeth <= (uintptr_t)outLips ? (uintptr_t)outLips - (uintptr_t)outTeeth < (size_t)nbBars * sizeof(*outTeeth) : (uintptr_t)outTeeth - (uintptr_t)outLips < (size_t)nbBars * sizeof(*outLips) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ALLIGATOR_UpdateManyInternal( stream, inHigh, inLow, nbBars, outJaw, outTeeth, outLips );
 }
 
 TA_RetCode TA_ALLIGATOR_UpdateManyInternal( struct TA_ALLIGATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outJaw[], double outTeeth[], double outLips[] )
 {
-   return TA_ALLIGATOR_UpdateMany( stream, inHigh, inLow, nbBars, outJaw, outTeeth, outLips );
+   struct TA_ALLIGATOR_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outJaw;
+   double bulk_state_cur_outLips;
+   double bulk_state_cur_outTeeth;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outJaw = outJaw;
+   double *bulk_output_outTeeth = outTeeth;
+   double *bulk_output_outLips = outLips;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outJaw = sp->cur_outJaw;
+   bulk_state_cur_outLips = sp->cur_outLips;
+   bulk_state_cur_outTeeth = sp->cur_outTeeth;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outJaw = &bulk_output_outJaw[i];
+      double *outTeeth = &bulk_output_outTeeth[i];
+      double *outLips = &bulk_output_outLips[i];
+      double cur_tempMP = 0.0;
+      double cur_outJaw = 0.0;
+      double cur_outTeeth = 0.0;
+      double cur_outLips = 0.0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_MEDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempMP );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_RMA_Update( sp->sub1, cur_tempMP, &cur_outJaw );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_RMA_Update( sp->sub2, cur_tempMP, &cur_outTeeth );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_RMA_Update( sp->sub3, cur_tempMP, &cur_outLips );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      *outJaw = cur_outJaw;
+      *outTeeth = cur_outTeeth;
+      *outLips = cur_outLips;
+      bulk_state_cur_outJaw = *outJaw;
+      bulk_state_cur_outTeeth = *outTeeth;
+      bulk_state_cur_outLips = *outLips;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outJaw = bulk_state_cur_outJaw;
+   sp->cur_outLips = bulk_state_cur_outLips;
+   sp->cur_outTeeth = bulk_state_cur_outTeeth;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ALLIGATOR_Value( const TA_ALLIGATOR_Stream *stream, double *outJaw, double *outTeeth, double *outLips )
@@ -920,48 +980,5 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_Clone( const TA_ALLIGATOR_Stream *stream, TA_
      if( subRc != TA_SUCCESS ) { TA_ALLIGATOR_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ALLIGATOR_PackState( const struct TA_ALLIGATOR_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_MEDPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_RMA_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub2 )
-   {
-      bytes = TA_RMA_PackState( sp->sub2, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub3 )
-   {
-      bytes = TA_RMA_PackState( sp->sub3, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ALLIGATOR_UnpackState( struct TA_ALLIGATOR_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_MEDPRICE_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_RMA_UnpackState( sp->sub1, &cursor );
-   if( sp->sub2 ) TA_RMA_UnpackState( sp->sub2, &cursor );
-   if( sp->sub3 ) TA_RMA_UnpackState( sp->sub3, &cursor );
-   *src = cursor;
 }
 

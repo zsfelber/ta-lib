@@ -796,21 +796,112 @@ TA_LIB_API TA_RetCode TA_VWMA_UpdateMany( TA_VWMA_Stream *stream, const double i
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_VWMA_StepImpl( stream, inReal[i], inVolume[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) && TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_VWMA_UpdateManyInternal( stream, inReal, inVolume, nbBars, outReal );
 }
 
 TA_RetCode TA_VWMA_UpdateManyInternal( struct TA_VWMA_Stream *stream, const double inReal[], const double inVolume[], int nbBars, double outReal[] )
 {
-   return TA_VWMA_UpdateMany( stream, inReal, inVolume, nbBars, outReal );
+   struct TA_VWMA_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringPos_trailingIdx;
+   double bulk_state_sumPV;
+   double bulk_state_sumV;
+   int bulk_state_zeroCount;
+   const double *bulk_input_inReal = inReal;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   bulk_state_sumPV = sp->sumPV;
+   bulk_state_sumV = sp->sumV;
+   bulk_state_zeroCount = sp->zeroCount;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double inVolume = bulk_input_inVolume[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempPV;
+      double tempV;
+      double tempReal;
+      double trailingVolume;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      if( sp->optInTimePeriod == 1 )
+      {
+         *outReal= inReal;
+         bulk_state_cur_outReal = *outReal;
+         goto bulk_step_done;
+      }
+      tempReal = inReal * inVolume;
+      bulk_state_sumPV += tempReal;
+      bulk_state_sumV += inVolume;
+      bulk_state_zeroCount += (fabs(inVolume) <= 0.0) ? 1 : 0;
+      /* Read the trailing values before writing the output, since the caller
+       * may pass the same buffer for an input and the output.
+       */
+      trailingVolume = sp->ring_trailingIdx_inVolume[bulk_state_ringPos_trailingIdx];
+      tempReal = sp->ring_trailingIdx_inReal[bulk_state_ringPos_trailingIdx] * trailingVolume;
+      /* Each branch writes its own output: a branch that only zeroes the sums
+       * is if-converted into a mask on their dependency chain, hint or not.
+       */
+      if( TA_UNLIKELY(bulk_state_zeroCount >= sp->optInTimePeriod) )
+      {
+         /* Zero, then subtract the departing bar: a non-finite price times its
+          * zero volume is NaN, not zero.
+          */
+         tempPV = 0.0;
+         tempV = 0.0;
+         bulk_state_sumPV = 0.0 - tempReal;
+         bulk_state_sumV = 0.0 - trailingVolume;
+         *outReal= tempPV / (double)sp->optInTimePeriod / (tempV / (double)sp->optInTimePeriod);
+      } else
+      {
+         /* Snapshot both sums before removing the trailing bar, mirroring the
+          * add-new / snapshot / subtract-old order of TA_SMA. Up to the first
+          * dead window, that order is what makes this bit-identical to
+          * SMA(inReal*inVolume)/SMA(inVolume).
+          */
+         tempPV = bulk_state_sumPV;
+         tempV = bulk_state_sumV;
+         bulk_state_sumPV -= tempReal;
+         bulk_state_sumV -= trailingVolume;
+         *outReal= tempPV / (double)sp->optInTimePeriod / (tempV / (double)sp->optInTimePeriod);
+      }
+      bulk_state_zeroCount -= (fabs(trailingVolume) <= 0.0) ? 1 : 0;
+      bulk_state_cur_outReal = *outReal;
+      ringCapL_trailingIdx = bulk_state_ringCap_trailingIdx;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      sp->ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+      sp->ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+   bulk_step_done: ;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   sp->sumPV = bulk_state_sumPV;
+   sp->sumV = bulk_state_sumV;
+   sp->zeroCount = bulk_state_zeroCount;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_VWMA_Value( const TA_VWMA_Stream *stream, double *outReal )
@@ -861,50 +952,5 @@ TA_LIB_API TA_RetCode TA_VWMA_Clone( const TA_VWMA_Stream *stream, TA_VWMA_Strea
      memcpy( sp->ring_trailingIdx_inVolume, stream->ring_trailingIdx_inVolume, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_VWMA_PackState( const struct TA_VWMA_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->ring_trailingIdx_inVolume )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inVolume, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_VWMA_UnpackState( struct TA_VWMA_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_trailingIdx_inVolume )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inVolume, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

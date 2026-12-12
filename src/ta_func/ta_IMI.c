@@ -498,21 +498,74 @@ TA_LIB_API TA_RetCode TA_IMI_UpdateMany( TA_IMI_Stream *stream, const double inO
    if( nbBars > 0 && !inOpen ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_IMI_StepImpl( stream, inOpen[i], inClose[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_IMI_UpdateManyInternal( stream, inOpen, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_IMI_UpdateManyInternal( struct TA_IMI_Stream *stream, const double inOpen[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_IMI_UpdateMany( stream, inOpen, inClose, nbBars, outReal );
+   struct TA_IMI_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_winCap_i;
+   int bulk_state_winPos_i;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_winCap_i = sp->winCap_i;
+   bulk_state_winPos_i = sp->winPos_i;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      double upsum;
+      double downsum;
+      int i;
+      double diff;
+      double up;
+      sp->win_i_inOpen[bulk_state_winPos_i] = inOpen;
+      sp->win_i_inClose[bulk_state_winPos_i] = inClose;
+      upsum = 0.0;
+      downsum = 0.0;
+      for( i = sp->optInTimePeriod - 1; i >= 0; i -= 1 )
+      {
+         diff = sp->win_i_inClose[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i] - sp->win_i_inOpen[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i];
+         /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
+          * compiles a ternary to a branch and gcc an if/else; either mispredicts
+          * on random data, though the if/else retires fewer instructions.
+          */
+         up = (diff + fabs(diff)) * 0.5;
+         upsum += up;
+         downsum += up - diff;
+      }
+      /* #112: an all-flat window (every close==open) leaves upsum==downsum==0.
+       * Guard the 0/0 so a successful call never emits NaN; IMI is a 0..100
+       * oscillator, so no up/down bias returns its neutral center, 50.0.
+       */
+      *outReal= (upsum + downsum == 0.0) ? 50.0 : 100.0 * (upsum / (upsum + downsum));
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_winPos_i = bulk_state_winPos_i + 1;
+      if( bulk_state_winPos_i >= bulk_state_winCap_i )
+      {
+         bulk_state_winPos_i = 0;
+      }
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->winCap_i = bulk_state_winCap_i;
+   sp->winPos_i = bulk_state_winPos_i;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_IMI_Value( const TA_IMI_Stream *stream, double *outReal )
@@ -563,50 +616,5 @@ TA_LIB_API TA_RetCode TA_IMI_Clone( const TA_IMI_Stream *stream, TA_IMI_Stream *
      memcpy( sp->win_i_inClose, stream->win_i_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_IMI_PackState( const struct TA_IMI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->win_i_inOpen )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inOpen, bytes );
-      used += bytes;
-   }
-   if( sp->win_i_inClose )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inClose, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_IMI_UnpackState( struct TA_IMI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->win_i_inOpen )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inOpen, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->win_i_inClose )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inClose, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

@@ -1573,7 +1573,6 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Close( TA_SQZMOM_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_SQZMOM_UpdateMany( TA_SQZMOM_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMomentum[], int outSqueeze[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -1583,25 +1582,123 @@ TA_LIB_API TA_RetCode TA_SQZMOM_UpdateMany( TA_SQZMOM_Stream *stream, const doub
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMomentum ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSqueeze ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_SQZMOM_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outMomentum[i], &outSqueeze[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outMomentum = outMomentum[i];
-      stream->cur_outSqueeze = outSqueeze[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMomentum) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSqueeze) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outMomentum ? (uintptr_t)outMomentum - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outMomentum < (size_t)nbBars * sizeof(*outMomentum) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSqueeze ? (uintptr_t)outSqueeze - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSqueeze < (size_t)nbBars * sizeof(*outSqueeze) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outMomentum ? (uintptr_t)outMomentum - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outMomentum < (size_t)nbBars * sizeof(*outMomentum) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSqueeze ? (uintptr_t)outSqueeze - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSqueeze < (size_t)nbBars * sizeof(*outSqueeze) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outMomentum ? (uintptr_t)outMomentum - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outMomentum < (size_t)nbBars * sizeof(*outMomentum) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outSqueeze ? (uintptr_t)outSqueeze - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outSqueeze < (size_t)nbBars * sizeof(*outSqueeze) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMomentum <= (uintptr_t)outSqueeze ? (uintptr_t)outSqueeze - (uintptr_t)outMomentum < (size_t)nbBars * sizeof(*outMomentum) : (uintptr_t)outMomentum - (uintptr_t)outSqueeze < (size_t)nbBars * sizeof(*outSqueeze) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SQZMOM_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outMomentum, outSqueeze );
 }
 
 TA_RetCode TA_SQZMOM_UpdateManyInternal( struct TA_SQZMOM_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMomentum[], int outSqueeze[] )
 {
-   return TA_SQZMOM_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outMomentum, outSqueeze );
+   struct TA_SQZMOM_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outMomentum;
+   int bulk_state_cur_outSqueeze;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outMomentum = outMomentum;
+   int *bulk_output_outSqueeze = outSqueeze;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outMomentum = sp->cur_outMomentum;
+   bulk_state_cur_outSqueeze = sp->cur_outSqueeze;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outMomentum = &bulk_output_outMomentum[i];
+      int *outSqueeze = &bulk_output_outSqueeze[i];
+      double band;
+      double centre;
+      double dev;
+      double lo;
+      double up;
+      double cur_tempDev = 0.0;
+      double cur_tempKCM = 0.0;
+      double cur_tempWork = 0.0;
+      double cur_tempMid = 0.0;
+      double cur_tempSD = 0.0;
+      double cur_outMomentum = 0.0;
+      int cur_outSqueeze = 0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempDev );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_SMA_Update( sp->sub1, inClose, &cur_tempKCM );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_tempDev = inClose - (cur_tempDev + cur_tempKCM) / 2.0;
+      {
+         TA_RetCode subRc = TA_TRANGE_Update( sp->sub2, inHigh, inLow, inClose, &cur_tempWork );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_SMA_Update( sp->sub3, cur_tempWork, &cur_tempWork );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_SMA_Update( sp->sub4, inClose, &cur_tempMid );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_STDDEV_Update( sp->sub5, inClose, &cur_tempSD );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_LINEARREG_Update( sp->sub6, cur_tempDev, &cur_outMomentum );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      dev = cur_tempSD * sp->optInNbDev;
+      up = cur_tempMid + dev;
+      lo = cur_tempMid - dev;
+      centre = cur_tempKCM;
+      band = cur_tempWork;
+      if( lo > centre - sp->optInFactorNarrow * band && up < centre + sp->optInFactorNarrow * band )
+      {
+         cur_outSqueeze = 3;
+      } else if( lo > centre - sp->optInFactorNormal * band && up < centre + sp->optInFactorNormal * band )
+      {
+         cur_outSqueeze = 2;
+      } else if( lo > centre - sp->optInFactorWide * band && up < centre + sp->optInFactorWide * band )
+      {
+         cur_outSqueeze = 1;
+      } else if( lo < centre - sp->optInFactorWide * band && up > centre + sp->optInFactorWide * band )
+      {
+         cur_outSqueeze = -1;
+      } else
+      {
+         cur_outSqueeze = 0;
+      }
+      *outMomentum = cur_outMomentum;
+      *outSqueeze = cur_outSqueeze;
+      bulk_state_cur_outMomentum = *outMomentum;
+      bulk_state_cur_outSqueeze = *outSqueeze;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outMomentum = bulk_state_cur_outMomentum;
+   sp->cur_outSqueeze = bulk_state_cur_outSqueeze;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SQZMOM_Value( const TA_SQZMOM_Stream *stream, double *outMomentum, int *outSqueeze )
@@ -1669,69 +1766,5 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Clone( const TA_SQZMOM_Stream *stream, TA_SQZMOM
      if( subRc != TA_SUCCESS ) { TA_SQZMOM_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SQZMOM_PackState( const struct TA_SQZMOM_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_MIDPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_SMA_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub2 )
-   {
-      bytes = TA_TRANGE_PackState( sp->sub2, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub3 )
-   {
-      bytes = TA_SMA_PackState( sp->sub3, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub4 )
-   {
-      bytes = TA_SMA_PackState( sp->sub4, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub5 )
-   {
-      bytes = TA_STDDEV_PackState( sp->sub5, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub6 )
-   {
-      bytes = TA_LINEARREG_PackState( sp->sub6, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_SQZMOM_UnpackState( struct TA_SQZMOM_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_MIDPRICE_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_SMA_UnpackState( sp->sub1, &cursor );
-   if( sp->sub2 ) TA_TRANGE_UnpackState( sp->sub2, &cursor );
-   if( sp->sub3 ) TA_SMA_UnpackState( sp->sub3, &cursor );
-   if( sp->sub4 ) TA_SMA_UnpackState( sp->sub4, &cursor );
-   if( sp->sub5 ) TA_STDDEV_UnpackState( sp->sub5, &cursor );
-   if( sp->sub6 ) TA_LINEARREG_UnpackState( sp->sub6, &cursor );
-   *src = cursor;
 }
 

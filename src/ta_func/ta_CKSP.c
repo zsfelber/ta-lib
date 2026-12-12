@@ -2204,23 +2204,259 @@ TA_LIB_API TA_RetCode TA_CKSP_UpdateMany( TA_CKSP_Stream *stream, const double i
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outHighStop ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outLowStop ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CKSP_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outHighStop[i], &outLowStop[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outHighStop) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outLowStop) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outHighStop ? (uintptr_t)outHighStop - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outHighStop < (size_t)nbBars * sizeof(*outHighStop) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outLowStop ? (uintptr_t)outLowStop - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outLowStop < (size_t)nbBars * sizeof(*outLowStop) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outHighStop ? (uintptr_t)outHighStop - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outHighStop < (size_t)nbBars * sizeof(*outHighStop) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outLowStop ? (uintptr_t)outLowStop - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outLowStop < (size_t)nbBars * sizeof(*outLowStop) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outHighStop ? (uintptr_t)outHighStop - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outHighStop < (size_t)nbBars * sizeof(*outHighStop) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outLowStop ? (uintptr_t)outLowStop - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outLowStop < (size_t)nbBars * sizeof(*outLowStop) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outHighStop <= (uintptr_t)outLowStop ? (uintptr_t)outLowStop - (uintptr_t)outHighStop < (size_t)nbBars * sizeof(*outHighStop) : (uintptr_t)outHighStop - (uintptr_t)outLowStop < (size_t)nbBars * sizeof(*outLowStop) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CKSP_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outHighStop, outLowStop );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_CKSP_UpdateManyInternal( struct TA_CKSP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outHighStop[], double outLowStop[] )
 {
-   return TA_CKSP_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outHighStop, outLowStop );
+   struct TA_CKSP_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outHighStop;
+   double bulk_state_cur_outLowStop;
+   int bulk_state_hhBuf_Idx;
+   double bulk_state_hhPre;
+   int bulk_state_hsBuf_Idx;
+   double bulk_state_hsPre;
+   double bulk_state_lag1_inClose;
+   int bulk_state_lastP;
+   int bulk_state_lastQ;
+   double bulk_state_llPre;
+   double bulk_state_lsPre;
+   int bulk_state_maxIdx_hhBuf;
+   int bulk_state_maxIdx_hsBuf;
+   double bulk_state_prevATR;
+   double bulk_state_wAlpha;
+   double bulk_state_wBeta;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outHighStop = outHighStop;
+   double *bulk_output_outLowStop = outLowStop;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outHighStop = sp->cur_outHighStop;
+   bulk_state_cur_outLowStop = sp->cur_outLowStop;
+   bulk_state_hhBuf_Idx = sp->hhBuf_Idx;
+   bulk_state_hhPre = sp->hhPre;
+   bulk_state_hsBuf_Idx = sp->hsBuf_Idx;
+   bulk_state_hsPre = sp->hsPre;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lastP = sp->lastP;
+   bulk_state_lastQ = sp->lastQ;
+   bulk_state_llPre = sp->llPre;
+   bulk_state_lsPre = sp->lsPre;
+   bulk_state_maxIdx_hhBuf = sp->maxIdx_hhBuf;
+   bulk_state_maxIdx_hsBuf = sp->maxIdx_hsBuf;
+   bulk_state_prevATR = sp->prevATR;
+   bulk_state_wAlpha = sp->wAlpha;
+   bulk_state_wBeta = sp->wBeta;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outHighStop = &bulk_output_outHighStop[i];
+      double *outLowStop = &bulk_output_outLowStop[i];
+      int ip;
+      int iq;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double tempReal;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
+      double highStop;
+      double lowStop;
+      double prevATR;
+      prevATR = bulk_state_prevATR;
+      tempLT = inLow;
+      tempHT = inHigh;
+      tempCY = bulk_state_lag1_inClose;
+      greatest = tempHT - tempLT;
+      /* val1 */
+      val2 = fabs(tempCY - tempHT);
+      if( val2 > greatest )
+      {
+         greatest = val2;
+      }
+      val3 = fabs(tempCY - tempLT);
+      if( val3 > greatest )
+      {
+         greatest = val3;
+      }
+      prevATR = fma(bulk_state_wBeta, prevATR, bulk_state_wAlpha * greatest);
+      highest = bulk_state_hhPre;
+      lowest = bulk_state_llPre;
+      if( tempHT > highest )
+      {
+         highest = tempHT;
+      }
+      if( tempLT < lowest )
+      {
+         lowest = tempLT;
+      }
+      if( bulk_state_hhBuf_Idx == 0 )
+      {
+         highest = tempHT;
+         lowest = tempLT;
+      }
+      bulk_state_hhPre = highest;
+      bulk_state_llPre = lowest;
+      if( bulk_state_hhBuf_Idx < bulk_state_lastP )
+      {
+         tempReal = sp->cb_hhBuf[bulk_state_hhBuf_Idx + 1];
+         if( tempReal > highest )
+         {
+            highest = tempReal;
+         }
+         tempReal = sp->cb_llBuf[bulk_state_hhBuf_Idx + 1];
+         if( tempReal < lowest )
+         {
+            lowest = tempReal;
+         }
+      }
+      sp->cb_hhBuf[bulk_state_hhBuf_Idx] = tempHT;
+      sp->cb_llBuf[bulk_state_hhBuf_Idx] = tempLT;
+      bulk_state_hhBuf_Idx = bulk_state_hhBuf_Idx + 1;
+      if( bulk_state_hhBuf_Idx > bulk_state_maxIdx_hhBuf )
+      {
+         bulk_state_hhBuf_Idx = 0;
+      }
+      band = sp->optInMultiplier * prevATR;
+      highStop = highest - band;
+      lowStop = lowest + band;
+      highest = bulk_state_hsPre;
+      lowest = bulk_state_lsPre;
+      if( highStop > highest )
+      {
+         highest = highStop;
+      }
+      if( lowStop < lowest )
+      {
+         lowest = lowStop;
+      }
+      if( bulk_state_hsBuf_Idx == 0 )
+      {
+         highest = highStop;
+         lowest = lowStop;
+      }
+      bulk_state_hsPre = highest;
+      bulk_state_lsPre = lowest;
+      if( bulk_state_hsBuf_Idx < bulk_state_lastQ )
+      {
+         tempReal = sp->cb_hsBuf[bulk_state_hsBuf_Idx + 1];
+         if( tempReal > highest )
+         {
+            highest = tempReal;
+         }
+         tempReal = sp->cb_lsBuf[bulk_state_hsBuf_Idx + 1];
+         if( tempReal < lowest )
+         {
+            lowest = tempReal;
+         }
+      }
+      sp->cb_hsBuf[bulk_state_hsBuf_Idx] = highStop;
+      sp->cb_lsBuf[bulk_state_hsBuf_Idx] = lowStop;
+      bulk_state_hsBuf_Idx = bulk_state_hsBuf_Idx + 1;
+      if( bulk_state_hsBuf_Idx > bulk_state_maxIdx_hsBuf )
+      {
+         bulk_state_hsBuf_Idx = 0;
+      }
+      *outHighStop= highest;
+      *outLowStop= lowest;
+      /* A completed block becomes its suffix extrema. Nothing this bar reads
+       * them, so both passes stay below the output stores, where the peek
+       * frame never runs them.
+       */
+      if( bulk_state_hhBuf_Idx == 0 )
+      {
+         sufHi = sp->cb_hhBuf[bulk_state_lastP];
+         sufLo = sp->cb_llBuf[bulk_state_lastP];
+         ip = bulk_state_lastP;
+         while( ip > 1 )
+         {
+            ip -= 1;
+            tempReal = sp->cb_hhBuf[ip];
+            if( tempReal > sufHi )
+            {
+               sufHi = tempReal;
+            }
+            sp->cb_hhBuf[ip] = sufHi;
+            tempReal = sp->cb_llBuf[ip];
+            if( tempReal < sufLo )
+            {
+               sufLo = tempReal;
+            }
+            sp->cb_llBuf[ip] = sufLo;
+         }
+      }
+      if( bulk_state_hsBuf_Idx == 0 )
+      {
+         sufHi = sp->cb_hsBuf[bulk_state_lastQ];
+         sufLo = sp->cb_lsBuf[bulk_state_lastQ];
+         iq = bulk_state_lastQ;
+         while( iq > 1 )
+         {
+            iq -= 1;
+            tempReal = sp->cb_hsBuf[iq];
+            if( tempReal > sufHi )
+            {
+               sufHi = tempReal;
+            }
+            sp->cb_hsBuf[iq] = sufHi;
+            tempReal = sp->cb_lsBuf[iq];
+            if( tempReal < sufLo )
+            {
+               sufLo = tempReal;
+            }
+            sp->cb_lsBuf[iq] = sufLo;
+         }
+      }
+      bulk_state_cur_outHighStop = *outHighStop;
+      bulk_state_cur_outLowStop = *outLowStop;
+      bulk_state_lag1_inClose = inClose;
+      bulk_state_prevATR = prevATR;
+   }
+   sp->cur_outHighStop = bulk_state_cur_outHighStop;
+   sp->cur_outLowStop = bulk_state_cur_outLowStop;
+   sp->hhBuf_Idx = bulk_state_hhBuf_Idx;
+   sp->hhPre = bulk_state_hhPre;
+   sp->hsBuf_Idx = bulk_state_hsBuf_Idx;
+   sp->hsPre = bulk_state_hsPre;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lastP = bulk_state_lastP;
+   sp->lastQ = bulk_state_lastQ;
+   sp->llPre = bulk_state_llPre;
+   sp->lsPre = bulk_state_lsPre;
+   sp->maxIdx_hhBuf = bulk_state_maxIdx_hhBuf;
+   sp->maxIdx_hsBuf = bulk_state_maxIdx_hsBuf;
+   sp->prevATR = bulk_state_prevATR;
+   sp->wAlpha = bulk_state_wAlpha;
+   sp->wBeta = bulk_state_wBeta;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CKSP_Value( const TA_CKSP_Stream *stream, double *outHighStop, double *outLowStop )
@@ -2284,80 +2520,5 @@ TA_LIB_API TA_RetCode TA_CKSP_Clone( const TA_CKSP_Stream *stream, TA_CKSP_Strea
      memcpy( sp->cb_lsBuf, stream->cb_lsBuf, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CKSP_PackState( const struct TA_CKSP_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_hhBuf )
-   {
-      size_t count = (size_t)(sp->cbSize_hhBuf);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_hhBuf, bytes );
-      used += bytes;
-   }
-   if( sp->cb_llBuf )
-   {
-      size_t count = (size_t)(sp->cbSize_llBuf);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_llBuf, bytes );
-      used += bytes;
-   }
-   if( sp->cb_hsBuf )
-   {
-      size_t count = (size_t)(sp->cbSize_hsBuf);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_hsBuf, bytes );
-      used += bytes;
-   }
-   if( sp->cb_lsBuf )
-   {
-      size_t count = (size_t)(sp->cbSize_lsBuf);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_lsBuf, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CKSP_UnpackState( struct TA_CKSP_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_hhBuf )
-   {
-      size_t bytes = (size_t)(sp->cbSize_hhBuf) * sizeof(double);
-      memcpy( sp->cb_hhBuf, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_llBuf )
-   {
-      size_t bytes = (size_t)(sp->cbSize_llBuf) * sizeof(double);
-      memcpy( sp->cb_llBuf, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_hsBuf )
-   {
-      size_t bytes = (size_t)(sp->cbSize_hsBuf) * sizeof(double);
-      memcpy( sp->cb_hsBuf, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_lsBuf )
-   {
-      size_t bytes = (size_t)(sp->cbSize_lsBuf) * sizeof(double);
-      memcpy( sp->cb_lsBuf, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

@@ -1631,22 +1631,213 @@ TA_LIB_API TA_RetCode TA_SAREXT_UpdateMany( TA_SAREXT_Stream *stream, const doub
    if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      TA_SAREXT_StepImpl( stream, inHigh[i], inLow[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SAREXT_UpdateManyInternal( stream, inHigh, inLow, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_SAREXT_UpdateManyInternal( struct TA_SAREXT_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
 {
-   return TA_SAREXT_UpdateMany( stream, inHigh, inLow, nbBars, outReal );
+   struct TA_SAREXT_Stream *sp = stream;
+   int i;
+   double bulk_state_afLong;
+   double bulk_state_afShort;
+   double bulk_state_cur_outReal;
+   double bulk_state_ep;
+   int bulk_state_isLong;
+   double bulk_state_newHigh;
+   double bulk_state_newLow;
+   double bulk_state_sar;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_afLong = sp->afLong;
+   bulk_state_afShort = sp->afShort;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_ep = sp->ep;
+   bulk_state_isLong = sp->isLong;
+   bulk_state_newHigh = sp->newHigh;
+   bulk_state_newLow = sp->newLow;
+   bulk_state_sar = sp->sar;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outReal = &bulk_output_outReal[i];
+      double prevHigh;
+      double prevLow;
+      double newHigh;
+      double newLow;
+      double sar;
+      newHigh = bulk_state_newHigh;
+      newLow = bulk_state_newLow;
+      sar = bulk_state_sar;
+      prevLow = newLow;
+      prevHigh = newHigh;
+      newLow = inLow;
+      newHigh = inHigh;
+      if( bulk_state_isLong == 1 )
+      {
+         /* Switch to short if the low penetrates the SAR value. */
+         if( newLow <= sar )
+         {
+            /* Switch and Overide the SAR with the ep */
+            bulk_state_isLong = 0;
+            sar = bulk_state_ep;
+            /* Make sure the overide SAR is within
+             * yesterday's and today's range.
+             */
+            if( sar < prevHigh )
+            {
+               sar = prevHigh;
+            }
+            if( sar < newHigh )
+            {
+               sar = newHigh;
+            }
+            /* Output the overide SAR */
+            if( sp->optInOffsetOnReverse != 0.0 )
+            {
+               sar += sar * sp->optInOffsetOnReverse;
+            }
+            *outReal= -sar;
+            /* Adjust afShort and ep */
+            bulk_state_afShort = sp->optInAccelerationInitShort;
+            bulk_state_ep = newLow;
+            /* Calculate the new SAR */
+            sar = fma(bulk_state_afShort, bulk_state_ep - sar, sar);
+            /* Make sure the new SAR is within
+             * yesterday's and today's range.
+             */
+            if( sar < prevHigh )
+            {
+               sar = prevHigh;
+            }
+            if( sar < newHigh )
+            {
+               sar = newHigh;
+            }
+         } else
+         {
+            /* No switch */
+            /* Output the SAR (was calculated in the previous iteration) */
+            *outReal= sar;
+            /* Adjust afLong and ep. */
+            if( newHigh > bulk_state_ep )
+            {
+               bulk_state_ep = newHigh;
+               bulk_state_afLong += sp->optInAccelerationLong;
+               if( bulk_state_afLong > sp->optInAccelerationMaxLong )
+               {
+                  bulk_state_afLong = sp->optInAccelerationMaxLong;
+               }
+            }
+            /* Calculate the new SAR */
+            sar = fma(bulk_state_afLong, bulk_state_ep - sar, sar);
+            /* Make sure the new SAR is within
+             * yesterday's and today's range.
+             */
+            if( sar > prevLow )
+            {
+               sar = prevLow;
+            }
+            if( sar > newLow )
+            {
+               sar = newLow;
+            }
+         }
+      /* Switch to long if the high penetrates the SAR value. */
+      } else if( newHigh >= sar )
+      {
+         /* Switch and Overide the SAR with the ep */
+         bulk_state_isLong = 1;
+         sar = bulk_state_ep;
+         /* Make sure the overide SAR is within
+          * yesterday's and today's range.
+          */
+         if( sar > prevLow )
+         {
+            sar = prevLow;
+         }
+         if( sar > newLow )
+         {
+            sar = newLow;
+         }
+         /* Output the overide SAR */
+         if( sp->optInOffsetOnReverse != 0.0 )
+         {
+            sar -= sar * sp->optInOffsetOnReverse;
+         }
+         *outReal= sar;
+         /* Adjust afLong and ep */
+         bulk_state_afLong = sp->optInAccelerationInitLong;
+         bulk_state_ep = newHigh;
+         /* Calculate the new SAR */
+         sar = fma(bulk_state_afLong, bulk_state_ep - sar, sar);
+         /* Make sure the new SAR is within
+          * yesterday's and today's range.
+          */
+         if( sar > prevLow )
+         {
+            sar = prevLow;
+         }
+         if( sar > newLow )
+         {
+            sar = newLow;
+         }
+      } else
+      {
+         /* No switch */
+         /* Output the SAR (was calculated in the previous iteration) */
+         *outReal= -sar;
+         /* Adjust afShort and ep. */
+         if( newLow < bulk_state_ep )
+         {
+            bulk_state_ep = newLow;
+            bulk_state_afShort += sp->optInAccelerationShort;
+            if( bulk_state_afShort > sp->optInAccelerationMaxShort )
+            {
+               bulk_state_afShort = sp->optInAccelerationMaxShort;
+            }
+         }
+         /* Calculate the new SAR */
+         sar = fma(bulk_state_afShort, bulk_state_ep - sar, sar);
+         /* Make sure the new SAR is within
+          * yesterday's and today's range.
+          */
+         if( sar < prevHigh )
+         {
+            sar = prevHigh;
+         }
+         if( sar < newHigh )
+         {
+            sar = newHigh;
+         }
+      }
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_newHigh = newHigh;
+      bulk_state_newLow = newLow;
+      bulk_state_sar = sar;
+   }
+   sp->afLong = bulk_state_afLong;
+   sp->afShort = bulk_state_afShort;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->ep = bulk_state_ep;
+   sp->isLong = bulk_state_isLong;
+   sp->newHigh = bulk_state_newHigh;
+   sp->newLow = bulk_state_newLow;
+   sp->sar = bulk_state_sar;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SAREXT_Value( const TA_SAREXT_Stream *stream, double *outReal )
@@ -1685,21 +1876,5 @@ TA_LIB_API TA_RetCode TA_SAREXT_Clone( const TA_SAREXT_Stream *stream, TA_SAREXT
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SAREXT_PackState( const struct TA_SAREXT_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_SAREXT_UnpackState( struct TA_SAREXT_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

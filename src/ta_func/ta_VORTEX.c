@@ -1295,22 +1295,258 @@ TA_LIB_API TA_RetCode TA_VORTEX_UpdateMany( TA_VORTEX_Stream *stream, const doub
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outPlusVI ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMinusVI ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_VORTEX_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outPlusVI[i], &outMinusVI[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outPlusVI) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMinusVI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outPlusVI ? (uintptr_t)outPlusVI - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outPlusVI < (size_t)nbBars * sizeof(*outPlusVI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outMinusVI ? (uintptr_t)outMinusVI - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outMinusVI < (size_t)nbBars * sizeof(*outMinusVI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outPlusVI ? (uintptr_t)outPlusVI - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outPlusVI < (size_t)nbBars * sizeof(*outPlusVI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outMinusVI ? (uintptr_t)outMinusVI - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outMinusVI < (size_t)nbBars * sizeof(*outMinusVI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outPlusVI ? (uintptr_t)outPlusVI - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outPlusVI < (size_t)nbBars * sizeof(*outPlusVI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outMinusVI ? (uintptr_t)outMinusVI - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outMinusVI < (size_t)nbBars * sizeof(*outMinusVI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outPlusVI <= (uintptr_t)outMinusVI ? (uintptr_t)outMinusVI - (uintptr_t)outPlusVI < (size_t)nbBars * sizeof(*outPlusVI) : (uintptr_t)outPlusVI - (uintptr_t)outMinusVI < (size_t)nbBars * sizeof(*outMinusVI) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_VORTEX_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outPlusVI, outMinusVI );
 }
 
 TA_RetCode TA_VORTEX_UpdateManyInternal( struct TA_VORTEX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outPlusVI[], double outMinusVI[] )
 {
-   return TA_VORTEX_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outPlusVI, outMinusVI );
+   struct TA_VORTEX_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outMinusVI;
+   double bulk_state_cur_outPlusVI;
+   double bulk_state_lag1_inClose;
+   double bulk_state_lag1_inHigh;
+   double bulk_state_lag1_inLow;
+   int bulk_state_nullRun;
+   double bulk_state_prevClose;
+   double bulk_state_prevHigh;
+   double bulk_state_prevLow;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringLag_trailingIdx;
+   int bulk_state_ringPos_trailingIdx;
+   double bulk_state_sTR;
+   double bulk_state_sVMM;
+   double bulk_state_sVMP;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outPlusVI = outPlusVI;
+   double *bulk_output_outMinusVI = outMinusVI;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outMinusVI = sp->cur_outMinusVI;
+   bulk_state_cur_outPlusVI = sp->cur_outPlusVI;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lag1_inHigh = sp->lag1_inHigh;
+   bulk_state_lag1_inLow = sp->lag1_inLow;
+   bulk_state_nullRun = sp->nullRun;
+   bulk_state_prevClose = sp->prevClose;
+   bulk_state_prevHigh = sp->prevHigh;
+   bulk_state_prevLow = sp->prevLow;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringLag_trailingIdx = sp->ringLag_trailingIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   bulk_state_sTR = sp->sTR;
+   bulk_state_sVMM = sp->sVMM;
+   bulk_state_sVMP = sp->sVMP;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outPlusVI = &bulk_output_outPlusVI[i];
+      double *outMinusVI = &bulk_output_outMinusVI[i];
+      int i;
+      int live;
+      int seeded;
+      double curTR;
+      double curVMP;
+      double curVMM;
+      double trueRange;
+      double tempDouble;
+      double tempLT;
+      double tempHT;
+      double tempCY;
+      int ringPosL_trailingIdx;
+      double sVMM;
+      double sVMP;
+      sVMM = bulk_state_sVMM;
+      sVMP = bulk_state_sVMP;
+      sp->ring_trailingIdx_inHigh[bulk_state_ringPos_trailingIdx] = inHigh;
+      sp->ring_trailingIdx_inLow[bulk_state_ringPos_trailingIdx] = inLow;
+      sp->ring_trailingIdx_inClose[bulk_state_ringPos_trailingIdx] = inClose;
+      /* Add on today's terms. */
+      tempLT = inLow;
+      tempHT = inHigh;
+      tempCY = bulk_state_lag1_inClose;
+      trueRange = tempHT - tempLT;
+      tempDouble = fabs(tempCY - tempHT);
+      if( tempDouble > trueRange )
+      {
+         trueRange = tempDouble;
+      }
+      tempDouble = fabs(tempCY - tempLT);
+      if( tempDouble > trueRange )
+      {
+         trueRange = tempDouble;
+      }
+      bulk_state_sTR += trueRange;
+      sVMP += fabs(inHigh - bulk_state_lag1_inLow);
+      sVMM += fabs(inLow - bulk_state_lag1_inHigh);
+      live = (trueRange <= 0.0) ? 0 : 1;
+      bulk_state_nullRun = (bulk_state_nullRun + 1) & (live - 1);
+      /* Once the whole window is flat, every TRUE-RANGE term in it is
+       * provably zero (nullRun counts exactly that), so sTR's only content
+       * is the running add/subtract's rounding residue -- purge it, and the
+       * exact division gate below recognizes the case with no absolute
+       * band. ONLY sTR: a zero true range (H == L == prevClose) does NOT
+       * zero that bar's vortex terms, which read the PREVIOUS bar's
+       * extremes -- a spread bar followed by a halt leaves |H - prevL| and
+       * |L - prevH| alive inside the window, and zeroing the numerator sums
+       * would poison both lines permanently (an unreachable negative -VI).
+       * ULTOSC can reseed all its totals because its predicate covers both
+       * of its per-bar terms; VORTEX's covers only the denominator's.
+       */
+      if( TA_UNLIKELY(bulk_state_nullRun >= sp->optInTimePeriod) )
+      {
+         bulk_state_nullRun = sp->optInTimePeriod;
+         bulk_state_sTR = 0.0;
+      }
+      /* Record the current window sums, then retire the trailing bar's
+       * terms so the sums are ready for the next iteration.
+       */
+      curTR = bulk_state_sTR;
+      curVMP = sVMP;
+      curVMM = sVMM;
+      tempLT = sp->ring_trailingIdx_inLow[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - bulk_state_ringLag_trailingIdx) % bulk_state_ringCap_trailingIdx];
+      tempHT = sp->ring_trailingIdx_inHigh[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - bulk_state_ringLag_trailingIdx) % bulk_state_ringCap_trailingIdx];
+      tempCY = sp->ring_trailingIdx_inClose[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - bulk_state_ringLag_trailingIdx - 1) % bulk_state_ringCap_trailingIdx];
+      trueRange = tempHT - tempLT;
+      tempDouble = fabs(tempCY - tempHT);
+      if( tempDouble > trueRange )
+      {
+         trueRange = tempDouble;
+      }
+      tempDouble = fabs(tempCY - tempLT);
+      if( tempDouble > trueRange )
+      {
+         trueRange = tempDouble;
+      }
+      bulk_state_sTR -= trueRange;
+      sVMP -= fabs(sp->ring_trailingIdx_inHigh[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - bulk_state_ringLag_trailingIdx) % bulk_state_ringCap_trailingIdx] - sp->ring_trailingIdx_inLow[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - bulk_state_ringLag_trailingIdx - 1) % bulk_state_ringCap_trailingIdx]);
+      sVMM -= fabs(sp->ring_trailingIdx_inLow[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - bulk_state_ringLag_trailingIdx) % bulk_state_ringCap_trailingIdx] - sp->ring_trailingIdx_inHigh[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - bulk_state_ringLag_trailingIdx - 1) % bulk_state_ringCap_trailingIdx]);
+      /* Last operation is to write the outputs. Must be done after the
+       * trailing bar has been fully consumed: the caller is allowed to pass
+       * an output buffer aliasing any input, and the trailing reads above
+       * touch bars trailingIdx-1 == outIdx and trailingIdx == outIdx+1 --
+       * an emit-first order would have clobbered them (ULTOSC's own rule;
+       * ACCBANDS' multi-output form).
+       *
+       * Zero-denominator gate, on the DENOMINATOR itself and exact: the
+       * flat-run reseed above removes the running sums' residue, so
+       * `curTR > 0.0` is a precise test -- ULTOSC gates its divisions the
+       * same way after the same reseed. The flat-bar count alone is only a
+       * proxy for sTR == 0 in exact arithmetic: floating-point absorption
+       * can zero the running sum while the window still holds a live term
+       * (a large spread swallows a 1-ULP one; the later subtract leaves
+       * exactly 0.0 with nullRun far below n), and an ungated division
+       * then emits NaN/Inf, which VORTEX does not declare. An absolute
+       * TA_IS_ZERO band is no better: it zeroes legitimate ratios on any
+       * instrument quoted below 1e-14, and the QUOTE-UNIT/SCALE gate
+       * rejects it (VORTEX is homogeneous of degree 0).
+       */
+      if( curTR > 0.0 )
+      {
+         *outPlusVI= curVMP / curTR;
+         *outMinusVI= curVMM / curTR;
+      } else
+      {
+         *outPlusVI= 0.0;
+         *outMinusVI= 0.0;
+      }
+      /* Every term is non-negative, so a sum below zero is the residue a
+       * term far larger than the rest of the window left when it retired.
+       * Tested on the sums the next bar adds to, not on the ones it outputs:
+       * a non-negative sum plus a non-negative term stays non-negative, and
+       * nothing a peek returns depends on it. The rebuild sums the retained
+       * terms oldest first, the state a call starting at the next bar primes.
+       * The first bar it reads only seeds the second, so an aliased output
+       * slot holding it changes nothing. Only the vortex sums are tested: a
+       * negative sTR fails the division gate and writes 0.0. Keep
+       * two compares rather than a min: the two sums have no order, and gcc
+       * may emit that select as a branch that mispredicts whenever they swap
+       * order.
+       */
+      if( TA_UNLIKELY(sVMP < 0.0 || sVMM < 0.0) )
+      {
+         bulk_state_sTR = 0.0;
+         sVMP = 0.0;
+         sVMM = 0.0;
+         seeded = 0;
+         for( i = sp->optInTimePeriod; i >= 0; i -= 1 )
+         {
+            if( seeded > 1 )
+            {
+               tempLT = sp->ring_trailingIdx_inLow[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i >= bulk_state_ringCap_trailingIdx) ? bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i - bulk_state_ringCap_trailingIdx : bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i];
+               tempHT = sp->ring_trailingIdx_inHigh[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i >= bulk_state_ringCap_trailingIdx) ? bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i - bulk_state_ringCap_trailingIdx : bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i];
+               trueRange = tempHT - tempLT;
+               tempDouble = fabs(bulk_state_prevClose - tempHT);
+               if( tempDouble > trueRange )
+               {
+                  trueRange = tempDouble;
+               }
+               tempDouble = fabs(bulk_state_prevClose - tempLT);
+               if( tempDouble > trueRange )
+               {
+                  trueRange = tempDouble;
+               }
+               bulk_state_sTR += trueRange;
+               sVMP += fabs(tempHT - bulk_state_prevLow);
+               sVMM += fabs(tempLT - bulk_state_prevHigh);
+            }
+            bulk_state_prevHigh = sp->ring_trailingIdx_inHigh[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i >= bulk_state_ringCap_trailingIdx) ? bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i - bulk_state_ringCap_trailingIdx : bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i];
+            bulk_state_prevLow = sp->ring_trailingIdx_inLow[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i >= bulk_state_ringCap_trailingIdx) ? bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i - bulk_state_ringCap_trailingIdx : bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i];
+            bulk_state_prevClose = sp->ring_trailingIdx_inClose[(bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i >= bulk_state_ringCap_trailingIdx) ? bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i - bulk_state_ringCap_trailingIdx : bulk_state_ringPos_trailingIdx + bulk_state_ringCap_trailingIdx - i];
+            seeded += 1;
+         }
+      }
+      bulk_state_cur_outPlusVI = *outPlusVI;
+      bulk_state_cur_outMinusVI = *outMinusVI;
+      bulk_state_lag1_inHigh = inHigh;
+      bulk_state_lag1_inLow = inLow;
+      bulk_state_lag1_inClose = inClose;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= bulk_state_ringCap_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+      bulk_state_sVMM = sVMM;
+      bulk_state_sVMP = sVMP;
+   }
+   sp->cur_outMinusVI = bulk_state_cur_outMinusVI;
+   sp->cur_outPlusVI = bulk_state_cur_outPlusVI;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lag1_inHigh = bulk_state_lag1_inHigh;
+   sp->lag1_inLow = bulk_state_lag1_inLow;
+   sp->nullRun = bulk_state_nullRun;
+   sp->prevClose = bulk_state_prevClose;
+   sp->prevHigh = bulk_state_prevHigh;
+   sp->prevLow = bulk_state_prevLow;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringLag_trailingIdx = bulk_state_ringLag_trailingIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   sp->sTR = bulk_state_sTR;
+   sp->sVMM = bulk_state_sVMM;
+   sp->sVMP = bulk_state_sVMP;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_VORTEX_Value( const TA_VORTEX_Stream *stream, double *outPlusVI, double *outMinusVI )
@@ -1368,65 +1604,5 @@ TA_LIB_API TA_RetCode TA_VORTEX_Clone( const TA_VORTEX_Stream *stream, TA_VORTEX
      memcpy( sp->ring_trailingIdx_inClose, stream->ring_trailingIdx_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_VORTEX_PackState( const struct TA_VORTEX_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdx_inHigh )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->ring_trailingIdx_inLow )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inLow, bytes );
-      used += bytes;
-   }
-   if( sp->ring_trailingIdx_inClose )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inClose, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_VORTEX_UnpackState( struct TA_VORTEX_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdx_inHigh )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_trailingIdx_inLow )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_trailingIdx_inClose )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inClose, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

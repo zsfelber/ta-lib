@@ -752,23 +752,13 @@ pub fn update_many_signature(func: &FuncDef) -> String {
     )
 }
 
-/// Private variant for a stream already owned by a speculative parent.
+/// Private variant for a stream already validated by its parent.
 pub fn update_many_internal_signature(func: &FuncDef) -> String {
     let n = uname(func);
     update_many_signature(func)
         .replacen("TA_LIB_API ", "", 1)
         .replacen("_UpdateMany(", "_UpdateManyInternal(", 1)
         .replacen(&format!("TA_{n}_Stream *"), &format!("struct TA_{n}_Stream *"), 1)
-}
-
-pub fn pack_state_signature(func: &FuncDef) -> String {
-    let n = uname(func);
-    format!("size_t TA_{n}_PackState( const struct TA_{n}_Stream *sp, unsigned char *dst )")
-}
-
-pub fn unpack_state_signature(func: &FuncDef) -> String {
-    let n = uname(func);
-    format!("void TA_{n}_UnpackState( struct TA_{n}_Stream *sp, const unsigned char **src )")
 }
 
 /// Public `Peek` prototype (no trailing `;`) — logically const handle.
@@ -797,8 +787,8 @@ pub fn clone_signature(func: &FuncDef) -> String {
     )
 }
 
-/// Owned buffers shared by cloning and checkpoint serialization. This inventory
-/// must mirror [`release_free_lines`].
+/// Owned buffers cloned by [`clone_buffer_lines`]. This inventory must mirror
+/// [`release_free_lines`].
 #[derive(Clone)]
 struct OwnedBuffer {
     field: String,
@@ -982,101 +972,6 @@ fn clone_owned_lines(
     (disown, dup)
 }
 
-/// The snapshot is valid only for the same live object tree: saved pointers
-/// name its original allocations. Speculative updates must not replace them.
-fn emit_state_checkpoint(o: &mut String, func: &FuncDef, plan: &StreamPlan, enums: &HashMap<String, EnumDef>) {
-    if matches!(plan, StreamPlan::PeriodBank(_)) {
-        let _ = writeln!(o, "{}\n{{\n   (void)sp; (void)dst;\n   return (size_t)-1;\n}}\n", pack_state_signature(func));
-        let _ = writeln!(o, "{}\n{{\n   (void)sp; (void)src;\n}}\n", unpack_state_signature(func));
-        return;
-    }
-
-    let mut buffers = Vec::new();
-    match plan {
-        StreamPlan::Loop(model) => buffers.extend(model_owned_buffers(model)),
-        StreamPlan::DualMode(dmp) => {
-            buffers.extend(model_owned_buffers(&dmp.mode_a));
-            for entry in model_owned_buffers(&dmp.mode_b) {
-                if !buffers.iter().any(|b| b.field == entry.field) {
-                    buffers.push(entry);
-                }
-            }
-        }
-        StreamPlan::Composed(cp) => {
-            if let Some(model) = &cp.producer {
-                buffers.extend(model_owned_buffers(model));
-            }
-            for k in 0..cp.lines.len() {
-                let cap = streaming::lag_line_field(k, streaming::LineField::Cap);
-                buffers.push(OwnedBuffer {
-                    field: streaming::lag_line_field(k, streaming::LineField::Buf),
-                    count: format!("sp->{cap} > 0 ? sp->{cap} : 1"),
-                    ty: "double",
-                });
-            }
-        }
-        StreamPlan::Dispatch(_) | StreamPlan::PeriodBank(_) => {}
-    }
-
-    let _ = writeln!(o, "{}\n{{", pack_state_signature(func));
-    let _ = writeln!(o, "   size_t used = sizeof(*sp), bytes;");
-    let _ = writeln!(o, "   (void)bytes;\n   if( dst ) memcpy( dst, sp, sizeof(*sp) );");
-    for OwnedBuffer { field, count, ty } in &buffers {
-        let _ = writeln!(o, "   if( sp->{field} )\n   {{\n      size_t count = (size_t)({count});");
-        let _ = writeln!(o, "      if( count > (size_t)-1 / sizeof({ty}) ) return (size_t)-1;");
-        let _ = writeln!(o, "      bytes = count * sizeof({ty});");
-        let _ = writeln!(o, "      if( used > (size_t)-1 - bytes ) return (size_t)-1;");
-        let _ = writeln!(o, "      if( dst ) memcpy( dst + used, sp->{field}, bytes );\n      used += bytes;\n   }}");
-    }
-    let pack_child = |o: &mut String, pre: &str, child: &str, indent: &str| {
-        let _ = writeln!(o, "{indent}bytes = {pre}_PackState( {child}, dst ? dst + used : NULL );");
-        let _ = writeln!(o, "{indent}if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;");
-        let _ = writeln!(o, "{indent}used += bytes;");
-    };
-    match plan {
-        StreamPlan::Composed(cp) => for (i, sub) in cp.subs.iter().enumerate() {
-            let _ = writeln!(o, "   if( sp->sub{i} )\n   {{");
-            pack_child(o, &callee_prefix(&sub.callee), &format!("sp->sub{i}"), "      ");
-            let _ = writeln!(o, "   }}");
-        },
-        StreamPlan::Dispatch(dp) => {
-            let _ = writeln!(o, "   if( sp->sub ) switch( sp->{} )\n   {{", dp.param);
-            for arm in dp.arms.iter().filter(|a| a.supported) {
-                let pre = callee_prefix(&arm.callee);
-                let _ = writeln!(o, "   case {}:", render_c_switch_label(&arm.label, enums));
-                pack_child(o, &pre, &format!("(const {pre}_Stream *)sp->sub"), "      ");
-                let _ = writeln!(o, "      break;");
-            }
-            let _ = writeln!(o, "   default: return (size_t)-1;\n   }}");
-        }
-        _ => {}
-    }
-    let _ = writeln!(o, "   return used;\n}}\n");
-
-    let _ = writeln!(o, "{}\n{{", unpack_state_signature(func));
-    let _ = writeln!(o, "   const unsigned char *cursor = *src;");
-    let _ = writeln!(o, "   memcpy( sp, cursor, sizeof(*sp) );\n   cursor += sizeof(*sp);");
-    for OwnedBuffer { field, count, ty } in &buffers {
-        let _ = writeln!(o, "   if( sp->{field} )\n   {{\n      size_t bytes = (size_t)({count}) * sizeof({ty});");
-        let _ = writeln!(o, "      memcpy( sp->{field}, cursor, bytes );\n      cursor += bytes;\n   }}");
-    }
-    match plan {
-        StreamPlan::Composed(cp) => for (i, sub) in cp.subs.iter().enumerate() {
-            let _ = writeln!(o, "   if( sp->sub{i} ) {}_UnpackState( sp->sub{i}, &cursor );", callee_prefix(&sub.callee));
-        },
-        StreamPlan::Dispatch(dp) => {
-            let _ = writeln!(o, "   if( sp->sub ) switch( sp->{} )\n   {{", dp.param);
-            for arm in dp.arms.iter().filter(|a| a.supported) {
-                let pre = callee_prefix(&arm.callee);
-                let _ = writeln!(o, "   case {}: {pre}_UnpackState( ({pre}_Stream *)sp->sub, &cursor ); break;", render_c_switch_label(&arm.label, enums));
-            }
-            let _ = writeln!(o, "   default: break;\n   }}");
-        }
-        _ => {}
-    }
-    let _ = writeln!(o, "   *src = cursor;\n}}\n");
-}
-
 /// Public `Value` prototype (no trailing `;`). Const source, one out-pointer
 /// per output — the `Peek`/`Update` out-parameter shape, minus the bar.
 pub fn value_signature(func: &FuncDef) -> String {
@@ -1252,7 +1147,7 @@ pub fn header_decls(func: &FuncDef, lookup: &dyn streaming::CalleeLookup) -> Str
         advance_signature(func)
     );
     let update_many = format!(
-        "\n/*\n * UpdateMany: consume up to nbBars consecutive bars using the same\n * transition as Update. If a bar is rejected, earlier bars in the chunk remain\n * committed; query TA_{n}_OutRange to see how far the stream advanced.\n */\n{};\n",
+        "\n/*\n * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap\n * inputs or each other. On failure, close the stream; its state is not recoverable.\n */\n{};\n",
         update_many_signature(func)
     );
     format!(
@@ -1393,8 +1288,6 @@ pub fn generate(
     // the plan. It is still emitted here rather than per arm so that a tier
     // cannot be added without one.
     emit_clone(&mut o, func, &plan, enums);
-    emit_state_checkpoint(&mut o, func, &plan, enums);
-
     mark_fma_multiversion(&mut o, func);
     split_open_body(&mut o, func);
 
@@ -1413,8 +1306,6 @@ fn emit_update_many(
     let n = uname(func);
     let inputs = streaming::input_array_names(func);
     let outputs: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
-    let direct_step = matches!(plan, StreamPlan::Loop(_) | StreamPlan::DualMode(_) | StreamPlan::Composed(_));
-    let fallible = matches!(plan, StreamPlan::Composed(_));
     let bulk_composed = if let StreamPlan::Composed(cp) = plan {
         composed_bulk_eligible(func, cp, registry)
             && emit_composed_bulk_combine(o, func, cp, &outputs, enums, registry, helpers, counter)
@@ -1422,9 +1313,6 @@ fn emit_update_many(
         false
     };
     let _ = writeln!(o, "\n{}\n{{", update_many_signature(func));
-    if !direct_step || fallible {
-        let _ = writeln!(o, "   TA_RetCode retCode;");
-    }
     let _ = writeln!(o, "   int i;\n");
     let _ = writeln!(o, "   if( !stream ) return TA_BAD_PARAM;");
     let _ = writeln!(o, "   if( nbBars < 0 ) return TA_BAD_PARAM;");
@@ -1434,65 +1322,199 @@ fn emit_update_many(
     for output in &outputs {
         let _ = writeln!(o, "   if( nbBars > 0 && !{output} ) return TA_BAD_PARAM;");
     }
-    if let StreamPlan::Dispatch(dp) = plan {
-        emit_dispatch_update_many(o, func, dp, &inputs, &outputs, enums, registry, helpers, counter, false);
+    let _ = writeln!(o, "   if( nbBars == 0 ) return TA_SUCCESS;");
+    let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
+    for array in inputs.iter().chain(outputs.iter()) {
+        let _ = writeln!(o, "   if( (size_t)nbBars > (size_t)-1 / sizeof(*{array}) ) return TA_BAD_PARAM;");
     }
-    if let StreamPlan::Composed(cp) = plan {
-        if bulk_composed {
-            emit_composed_bulk_update(o, func, cp, &inputs, &outputs);
+    for input in &inputs {
+        for output in &outputs {
+            emit_bulk_overlap_guard(o, input, output);
         }
     }
-    let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ )\n   {{");
-    if direct_step {
-        let _ = writeln!(o, "      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )");
-        let _ = writeln!(o, "         return TA_OUT_OF_RANGE_END_INDEX;");
-        for input in &inputs {
-            let _ = writeln!(o, "      if( !TA_IS_FINITE( {input}[i] ) ) return TA_BAD_PARAM;");
+    for (i, output) in outputs.iter().enumerate() {
+        for other in outputs.iter().skip(i + 1) {
+            emit_bulk_overlap_guard(o, output, other);
         }
     }
-    let args = inputs
-        .iter()
-        .map(|input| format!("{input}[i]"))
-        .chain(outputs.iter().map(|output| format!("&{output}[i]")))
-        .collect::<Vec<_>>()
-        .join(", ");
-    if direct_step {
-        if fallible {
-            let _ = writeln!(o, "      retCode = TA_{n}_StepImpl( stream, {args} );");
-            let _ = writeln!(o, "      if( retCode != TA_SUCCESS ) return retCode;");
-            for output in &outputs {
-                let _ = writeln!(o, "      stream->cur_{output} = {output}[i];");
-            }
-        } else {
-            let _ = writeln!(o, "      TA_{n}_StepImpl( stream, {args} );");
-        }
-        emit_range_head_advance(o, "      ", "stream");
-    } else {
-        let _ = writeln!(o, "      retCode = TA_{n}_Update( stream, {args} );");
-        let _ = writeln!(o, "      if( retCode != TA_SUCCESS ) return retCode;");
-    }
-    let _ = writeln!(o, "   }}");
-    let _ = writeln!(o, "   return TA_SUCCESS;\n}}\n");
+    let finite = inputs.iter().map(|input| format!("TA_IS_FINITE( {input}[i] )")).collect::<Vec<_>>().join(" && ");
+    let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ ) if( !( {finite} ) ) return TA_BAD_PARAM;");
+    let args = inputs.iter().cloned()
+        .chain(["nbBars".to_string()])
+        .chain(outputs.iter().cloned())
+        .collect::<Vec<_>>().join(", ");
+    let _ = writeln!(o, "   return TA_{n}_UpdateManyInternal( stream, {args} );\n}}\n");
     if let StreamPlan::Composed(cp) = plan {
         if bulk_composed {
             emit_composed_update_many_internal(o, func, cp, &inputs, &outputs);
             return;
         }
     }
-    if let StreamPlan::Dispatch(dp) = plan {
-        let _ = writeln!(o, "{}\n{{\n   TA_RetCode retCode;\n   int i;", update_many_internal_signature(func));
-        emit_dispatch_update_many(o, func, dp, &inputs, &outputs, enums, registry, helpers, counter, true);
-        let args = inputs.iter().map(|input| format!("{input}[i]"))
-            .chain(outputs.iter().map(|output| format!("&{output}[i]")))
-            .collect::<Vec<_>>().join(", ");
-        let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ )\n   {{\n      retCode = TA_{n}_Update( stream, {args} );\n      if( retCode != TA_SUCCESS ) return retCode;\n   }}\n   return TA_SUCCESS;\n}}\n");
+    if matches!(plan, StreamPlan::Loop(_) | StreamPlan::DualMode(_) | StreamPlan::Composed(_)) {
+        emit_local_update_many(o, func, plan, &inputs, &outputs, enums, registry, helpers, counter);
         return;
     }
-    let args = inputs.iter().cloned()
-        .chain(["nbBars".to_string()])
-        .chain(outputs.iter().cloned())
-        .collect::<Vec<_>>().join(", ");
-    let _ = writeln!(o, "{}\n{{\n   return TA_{n}_UpdateMany( stream, {args} );\n}}\n", update_many_internal_signature(func));
+    if let StreamPlan::PeriodBank(pbp) = plan {
+        emit_period_bank_update_many(o, func, pbp, registry);
+        return;
+    }
+    let _ = writeln!(o, "{}\n{{\n   TA_RetCode retCode;\n   int i;", update_many_internal_signature(func));
+    let _ = writeln!(o, "   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;");
+    let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
+    if let StreamPlan::Dispatch(dp) = plan {
+        emit_dispatch_update_many(o, func, dp, &inputs, &outputs, enums, registry, helpers, counter);
+        let _ = writeln!(o, "   (void)i;\n   return TA_INTERNAL_ERROR({});\n}}\n", crate::internal_error_ids::site("dispatch.Update"));
+        return;
+    }
+    unreachable!();
+}
+
+fn emit_bulk_overlap_guard(o: &mut String, a: &str, b: &str) {
+    let _ = writeln!(o, "   if( (uintptr_t){a} <= (uintptr_t){b} ? (uintptr_t){b} - (uintptr_t){a} < (size_t)nbBars * sizeof(*{a}) : (uintptr_t){a} - (uintptr_t){b} < (size_t)nbBars * sizeof(*{b}) ) return TA_BAD_PARAM;");
+}
+
+fn emit_period_bank_update_many(o: &mut String, func: &FuncDef, plan: &streaming::PeriodBankPlan, registry: &Registry) {
+    let n = uname(func);
+    let pre = callee_prefix(&plan.callee);
+    let (price, period, output, min, max) =
+        (&plan.price_input, &plan.period_input, &plan.output, &plan.min_param, &plan.max_param);
+    let windowed = !registry.window_labels(&func.name.to_lowercase()).is_empty();
+    let _ = writeln!(o, "{}\n{{", update_many_internal_signature(func));
+    let _ = writeln!(o, "   int i, k, cp, tapePos, tapeBase;\n   double cpReal;");
+    if windowed {
+        let _ = writeln!(o, "   TA_RetCode retCode;");
+    }
+    let _ = writeln!(o, "   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;");
+    let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
+    if windowed {
+        let _ = writeln!(o, "   if( !stream->bank )\n   {{\n      for( i = 0; i < nbBars; i++ )\n      {{");
+        let _ = writeln!(o, "         retCode = TA_{n}_UpdateWindow( stream, {price}[i], {period}[i], &{output}[i] );");
+        let _ = writeln!(o, "         if( retCode != TA_SUCCESS ) return retCode;\n      }}\n      return TA_SUCCESS;\n   }}");
+    }
+    let _ = writeln!(o, "   tapePos = stream->tapePos;");
+    let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ )\n   {{");
+    let _ = writeln!(o, "      tapePos = (tapePos + 1) & stream->tapeMask;");
+    let _ = writeln!(o, "      stream->tape[tapePos] = {price}[i];");
+    let _ = writeln!(o, "      tapeBase = tapePos + stream->tapeMask + 1;");
+    let _ = writeln!(o, "      for( k = 0; k < stream->nBank; k++ )");
+    let _ = writeln!(o, "         {pre}_StepTape( stream->bank[k], stream->tape, tapeBase, stream->tapeMask, {price}[i], &stream->scratch[k] );");
+    let _ = writeln!(o, "      cpReal = {period}[i];");
+    let _ = writeln!(o, "      if( !(cpReal >= stream->{min}) ) cp = stream->{min};");
+    let _ = writeln!(o, "      else if( cpReal > stream->{max} ) cp = stream->{max};");
+    let _ = writeln!(o, "      else cp = (int)cpReal;");
+    let _ = writeln!(o, "      {output}[i] = stream->scratch[cp - stream->{min}];\n   }}");
+    let _ = writeln!(o, "   stream->tapePos = tapePos;\n   stream->cur_{output} = {output}[nbBars - 1];");
+    let _ = writeln!(o, "   stream->outRangeCount += nbBars;\n   return TA_SUCCESS;\n}}\n");
+}
+
+#[allow(clippy::too_many_arguments)]
+fn emit_local_update_many(
+    o: &mut String,
+    func: &FuncDef,
+    plan: &StreamPlan,
+    inputs: &[String],
+    outputs: &[String],
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    counter: &Cell<usize>,
+) {
+    let models: Vec<&StreamModel> = match plan {
+        StreamPlan::Loop(model) => vec![model],
+        StreamPlan::DualMode(dmp) => vec![&dmp.mode_a, &dmp.mode_b],
+        StreamPlan::Composed(cp) => cp.producer.iter().collect(),
+        _ => unreachable!(),
+    };
+    let (mut decls, mut body) = (String::new(), String::new());
+    match plan {
+        StreamPlan::Loop(model) => emit_step_inner(&mut decls, &mut body, model, enums, registry, helpers, counter, 6, StepFrame::Commit, None),
+        StreamPlan::DualMode(dmp) => emit_dual_frame_body(&mut body, func, dmp, enums, registry, helpers, counter, StepFrame::Commit, None),
+        StreamPlan::Composed(cp) => emit_composed_frame_body(&mut decls, &mut body, func, cp, outputs, enums, registry, helpers, counter, StepFrame::Commit, false),
+        _ => unreachable!(),
+    }
+    let mut fields = std::collections::BTreeMap::new();
+    for model in models {
+        for (name, ty) in model.state.iter().cloned().chain(nonscalar_struct_fields(func, model)) {
+            if matches!(ty, VarType::Real | VarType::Integer) {
+                fields.insert(name, ty);
+            }
+        }
+    }
+    if let StreamPlan::Composed(cp) = plan {
+        for st in &cp.map_state {
+            if matches!(st.ty, VarType::Real | VarType::Integer) {
+                fields.insert(st.name.clone(), st.ty.clone());
+            }
+        }
+        for (k, line) in cp.lines.iter().enumerate() {
+            use streaming::{lag_line_field, LineField};
+            fields.insert(lag_line_field(k, LineField::Pos), VarType::Integer);
+            fields.insert(lag_line_field(k, LineField::Cap), VarType::Integer);
+            for (j, tap) in line.taps.iter().enumerate() {
+                if tap.back == streaming::TapBack::Field {
+                    fields.insert(lag_line_field(k, LineField::Back(j)), VarType::Integer);
+                }
+            }
+        }
+        let retain = outputs.iter().map(|name| format!("sp->cur_{name} = *{name};\n   "))
+            .collect::<String>();
+        body = body.replace("return TA_SUCCESS;", &format!("{retain}goto bulk_step_done;"));
+    }
+    for output in outputs {
+        let ty = if out_c_type(func, output) == "int" { VarType::Integer } else { VarType::Real };
+        fields.insert(format!("cur_{output}"), ty);
+    }
+    let refs = regex::Regex::new(r"sp->([A-Za-z_][A-Za-z0-9_]*)").expect("valid field pattern");
+    let used: std::collections::BTreeSet<String> = refs.captures_iter(&body)
+        .filter_map(|m| fields.contains_key(&m[1]).then(|| m[1].to_string()))
+        .collect();
+    body = refs.replace_all(&body, |caps: &regex::Captures<'_>| {
+        if used.contains(&caps[1]) { format!("bulk_state_{}", &caps[1]) } else { caps[0].to_string() }
+    }).into_owned();
+    let has_return = body.contains("return;") || body.contains("goto bulk_step_done;");
+    body = body.replace("return;", "goto bulk_step_done;");
+
+    let n = uname(func);
+    let _ = writeln!(o, "{}\n{{", update_many_internal_signature(func));
+    let _ = writeln!(o, "   struct TA_{n}_Stream *sp = stream;\n   int i;");
+    for field in &used {
+        let _ = writeln!(o, "   {};", c_decl(&fields[field], &format!("bulk_state_{field}")));
+    }
+    for input in inputs {
+        let _ = writeln!(o, "   const double *bulk_input_{input} = {input};");
+    }
+    for output in outputs {
+        let _ = writeln!(o, "   {} *bulk_output_{output} = {output};", out_c_type(func, output));
+    }
+    let _ = writeln!(o, "   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;");
+    let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
+    for field in &used {
+        let _ = writeln!(o, "   bulk_state_{field} = sp->{field};");
+    }
+    let _ = writeln!(o, "   for( i = 0; i < nbBars; i++ )\n   {{");
+    for input in inputs {
+        let _ = writeln!(o, "      double {input} = bulk_input_{input}[i];");
+    }
+    for output in outputs {
+        let _ = writeln!(o, "      {} *{output} = &bulk_output_{output}[i];", out_c_type(func, output));
+    }
+    let indent = if matches!(plan, StreamPlan::Loop(_)) { "" } else { "   " };
+    for line in decls.lines() {
+        let line = line.trim_end();
+        let _ = writeln!(o, "{}{line}", if line.is_empty() { "" } else { indent });
+    }
+    for line in body.lines() {
+        let line = line.trim_end();
+        let _ = writeln!(o, "{}{line}", if line.is_empty() { "" } else { indent });
+    }
+    if has_return {
+        let _ = writeln!(o, "   bulk_step_done: ;");
+    }
+    let _ = writeln!(o, "   }}");
+    for field in &used {
+        let _ = writeln!(o, "   sp->{field} = bulk_state_{field};");
+    }
+    let _ = writeln!(o, "   stream->outRangeCount += nbBars;\n   return TA_SUCCESS;\n}}\n");
 }
 
 fn composed_bulk_eligible(func: &FuncDef, cp: &streaming::ComposedPlan, registry: &Registry) -> bool {
@@ -1545,66 +1567,6 @@ fn emit_composed_bulk_combine(
     true
 }
 
-fn emit_composed_bulk_update(
-    o: &mut String,
-    func: &FuncDef,
-    cp: &streaming::ComposedPlan,
-    inputs: &[String],
-    outputs: &[String],
-) {
-    let n = uname(func);
-    // A packed checkpoint lets independent children run in place; on failure
-    // restore their original allocations before replaying the ordered steps.
-    let _ = writeln!(o, "   if( nbBars >= 16 && nbBars <= TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 && (size_t)nbBars <= (size_t)-1 / sizeof(double) )\n   {{");
-    let _ = writeln!(o, "      size_t bytes = (size_t)nbBars * sizeof(double);");
-    let _ = writeln!(o, "      int safe = 1;");
-    let _ = writeln!(o, "      size_t stateBytes = 0;");
-    let _ = writeln!(o, "      unsigned char *checkpoint = NULL;");
-    let _ = writeln!(o, "      int saved = 0;");
-    let _ = writeln!(o, "      double *bulkScratch = NULL;");
-    for (idx, _) in cp.subs.iter().enumerate() {
-        let _ = writeln!(o, "      double *bulkBuf{idx} = NULL;");
-    }
-    for input in inputs {
-        for output in outputs {
-            let _ = writeln!(o, "      if( ((uintptr_t){input} <= (uintptr_t){output} ? (uintptr_t){output} - (uintptr_t){input} : (uintptr_t){input} - (uintptr_t){output}) < bytes ) safe = 0;");
-        }
-    }
-    let finite = inputs.iter().map(|input| format!("TA_IS_FINITE( {input}[i] )")).collect::<Vec<_>>().join(" && ");
-    let _ = writeln!(o, "      for( i = 0; safe && i < nbBars; i++ ) if( !( {finite} ) ) safe = 0;");
-    let _ = writeln!(o, "      if( safe ) {{ stateBytes = TA_{n}_PackState( stream, NULL ); if( stateBytes == (size_t)-1 ) safe = 0; }}");
-    let _ = writeln!(o, "      if( safe && !(checkpoint = TA_Malloc( stateBytes )) ) safe = 0;");
-    let _ = writeln!(o, "      if( safe ) {{ if( TA_{n}_PackState( stream, checkpoint ) != stateBytes ) safe = 0; else saved = 1; }}");
-    let count = cp.subs.len();
-    let _ = writeln!(o, "      if( safe && bytes > (size_t)-1 / {count} ) safe = 0;");
-    let _ = writeln!(o, "      if( safe && !(bulkScratch = TA_Malloc( bytes * {count} )) ) safe = 0;");
-    for (idx, _) in cp.subs.iter().enumerate() {
-        let _ = writeln!(o, "      if( safe ) bulkBuf{idx} = bulkScratch + (size_t){idx} * nbBars;");
-    }
-    for (idx, sub) in cp.subs.iter().enumerate() {
-        let cpfx = callee_prefix(&sub.callee);
-        let args = sub.srcs.iter().cloned().chain(["nbBars".to_string(), format!("bulkBuf{idx}")]).collect::<Vec<_>>().join(", ");
-        let _ = writeln!(o, "      if( safe && {cpfx}_UpdateManyInternal( stream->sub{idx}, {args} ) != TA_SUCCESS ) safe = 0;");
-    }
-    let args = inputs.iter().map(|input| format!("{input}[i]"))
-        .chain(outputs.iter().map(|output| format!("&{output}[i]")))
-        .chain(cp.subs.iter().enumerate().map(|(idx, _)| format!("bulkBuf{idx}[i]")))
-        .collect::<Vec<_>>().join(", ");
-    let _ = writeln!(o, "      if( safe )\n      {{");
-    let _ = writeln!(o, "         for( i = 0; i < nbBars; i++ )\n         {{");
-    let _ = writeln!(o, "            TA_{n}_BulkCombineImpl( stream, {args} );");
-    for output in outputs {
-        let _ = writeln!(o, "            stream->cur_{output} = {output}[i];");
-    }
-    let _ = writeln!(o, "         }}");
-    let _ = writeln!(o, "         stream->outRangeCount += nbBars;");
-    let _ = writeln!(o, "      }}");
-    let _ = writeln!(o, "      else if( saved ) {{ const unsigned char *cursor = checkpoint; TA_{n}_UnpackState( stream, &cursor ); }}");
-    let _ = writeln!(o, "      TA_Free( bulkScratch );");
-    let _ = writeln!(o, "      TA_Free( checkpoint );");
-    let _ = writeln!(o, "      if( safe ) return TA_SUCCESS;\n   }}");
-}
-
 fn emit_composed_update_many_internal(
     o: &mut String,
     func: &FuncDef,
@@ -1619,13 +1581,16 @@ fn emit_composed_update_many_internal(
     let reuse_output = count == 1 && outputs.len() == 1 && out_c_type(func, &outputs[0]) == "double";
     let _ = writeln!(o, "{}\n{{", update_many_internal_signature(func));
     let _ = writeln!(o, "   double *scratch;\n   TA_RetCode retCode = TA_SUCCESS;\n   int i;");
+    if !reuse_output {
+        let _ = writeln!(o, "   double smallScratch[16 * {count}];");
+    }
     let _ = writeln!(o, "   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;");
     let _ = writeln!(o, "   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;");
     if reuse_output {
         let _ = writeln!(o, "   scratch = {};", outputs[0]);
     } else {
         let _ = writeln!(o, "   if( (size_t)nbBars > (size_t)-1 / sizeof(double) / {count} ) return TA_ALLOC_ERR;");
-        let _ = writeln!(o, "   scratch = (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * {count} );");
+        let _ = writeln!(o, "   scratch = nbBars <= 16 ? smallScratch : (double *)TA_Malloc( (size_t)nbBars * sizeof(double) * {count} );");
         let _ = writeln!(o, "   if( !scratch ) return TA_ALLOC_ERR;");
     }
     for (idx, sub) in cp.subs.iter().enumerate() {
@@ -1648,7 +1613,7 @@ fn emit_composed_update_many_internal(
     let _ = writeln!(o, "   }}\n   stream->outRangeCount += nbBars;");
     let _ = writeln!(o, "done:");
     if !reuse_output {
-        let _ = writeln!(o, "   TA_Free( scratch );");
+        let _ = writeln!(o, "   if( scratch != smallScratch ) TA_Free( scratch );");
     }
     let _ = writeln!(o, "   return retCode;\n}}\n");
 }
@@ -1664,53 +1629,58 @@ fn emit_dispatch_update_many(
     registry: &Registry,
     helpers: &HelperRegistry,
     counter: &Cell<usize>,
-    internal: bool,
 ) {
-    let arms: Vec<_> = dp.arms.iter().filter(|arm| {
-        arm.supported && !arm.callee.is_empty()
-            && arm.out_map.iter().all(|slot| matches!(slot, streaming::OutSlot::Forward(_)))
-    }).collect();
-    if arms.is_empty() {
-        return;
-    }
+    let arms: Vec<_> = dp.arms.iter().filter(|arm| arm.supported && !arm.callee.is_empty()).collect();
     let identity = dispatch_identity_cond_on_handle(func, dp, registry, helpers, counter);
-    if let Some(cond) = identity {
-        let _ = writeln!(o, "   if( !( {cond} ) && nbBars >= 16 )");
-    } else {
-        let _ = writeln!(o, "   if( nbBars >= 16 )");
+    if let (Some(cond), Some(idp)) = (&identity, &dp.identity) {
+        let _ = writeln!(o, "   if( {cond} )\n   {{\n      for( i = 0; i < nbBars; i++ )\n      {{");
+        for (out, inp) in &idp.pairs {
+            let _ = writeln!(o, "         {out}[i] = {inp}[i];");
+        }
+        let _ = writeln!(o, "      }}");
+        for output in outputs {
+            let _ = writeln!(o, "      stream->cur_{output} = {output}[nbBars - 1];");
+        }
+        let _ = writeln!(o, "      stream->outRangeCount += nbBars;\n      return TA_SUCCESS;\n   }}");
     }
     let _ = writeln!(o, "   {{\n      switch( stream->{} )\n      {{", dp.param);
     for arm in arms {
         let cp = callee_prefix(&arm.callee);
         let label = render_c_switch_label(&arm.label, enums);
         let mut args = inputs.to_vec();
-        args.push("limit".to_string());
-        for slot in &arm.out_map {
-            if let streaming::OutSlot::Forward(idx) = slot {
-                args.push(outputs[*idx].clone());
-            }
+        args.push("nbBars".to_string());
+        let callee = registry.def(&arm.callee).expect("supported dispatch callee");
+        let discarded: Vec<_> = arm.out_map.iter().enumerate()
+            .filter_map(|(idx, slot)| matches!(slot, streaming::OutSlot::Discard).then_some(idx))
+            .collect();
+        for (idx, slot) in arm.out_map.iter().enumerate() {
+            args.push(match slot {
+                streaming::OutSlot::Forward(idx) => outputs[*idx].clone(),
+                streaming::OutSlot::Discard => format!("discard{idx}"),
+            });
         }
         let _ = writeln!(o, "      case {label}:\n      {{");
-        let _ = writeln!(o, "         int beforeBeg, beforeCount, afterBeg, afterCount, progress;");
-        let _ = writeln!(o, "         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;");
-        let _ = writeln!(o, "         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;");
-        let _ = writeln!(o, "         if( limit > nbBars ) limit = nbBars;");
-        let _ = writeln!(o, "         retCode = {cp}_OutRange( ({cp}_Stream *)stream->sub, &beforeBeg, &beforeCount );");
-        let _ = writeln!(o, "         if( retCode != TA_SUCCESS ) return retCode;");
-        let suffix = if internal { "UpdateManyInternal" } else { "UpdateMany" };
-        let _ = writeln!(o, "         retCode = {cp}_{suffix}( ({cp}_Stream *)stream->sub, {} );", args.join(", "));
-        let _ = writeln!(o, "         {{");
-        let _ = writeln!(o, "            TA_RetCode rangeRc = {cp}_OutRange( ({cp}_Stream *)stream->sub, &afterBeg, &afterCount );");
-        let _ = writeln!(o, "            if( rangeRc != TA_SUCCESS ) return rangeRc;");
-        let _ = writeln!(o, "         }}");
-        let _ = writeln!(o, "         progress = afterCount - beforeCount;");
-        let _ = writeln!(o, "         if( progress > 0 )\n         {{");
-        for output in outputs {
-            let _ = writeln!(o, "            stream->cur_{output} = {output}[progress - 1];");
+        for idx in &discarded {
+            let ty = out_c_type(callee, &callee.outputs[*idx].name);
+            let _ = writeln!(o, "         {ty} *discard{idx};");
         }
-        let _ = writeln!(o, "            stream->outRangeCount += progress;\n         }}");
+        for (position, idx) in discarded.iter().enumerate() {
+            let ty = out_c_type(callee, &callee.outputs[*idx].name);
+            let cleanup = discarded[..position].iter().map(|j| format!("TA_Free( discard{j} ); ")).collect::<String>();
+            let _ = writeln!(o, "         if( (size_t)nbBars > (size_t)-1 / sizeof({ty}) ) {{ {cleanup}return TA_ALLOC_ERR; }}");
+            let _ = writeln!(o, "         discard{idx} = ({ty} *)TA_Malloc( (size_t)nbBars * sizeof({ty}) );");
+            let _ = writeln!(o, "         if( !discard{idx} ) {{ {cleanup}return TA_ALLOC_ERR; }}");
+        }
+        let _ = writeln!(o, "         retCode = {cp}_UpdateManyInternal( ({cp}_Stream *)stream->sub, {} );", args.join(", "));
+        for idx in &discarded {
+            let _ = writeln!(o, "         TA_Free( discard{idx} );");
+        }
         let _ = writeln!(o, "         if( retCode != TA_SUCCESS ) return retCode;");
-        let _ = writeln!(o, "         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;");
+        for output in outputs {
+            let _ = writeln!(o, "         stream->cur_{output} = {output}[nbBars - 1];");
+        }
+        let _ = writeln!(o, "         stream->outRangeCount += nbBars;");
+        let _ = writeln!(o, "         return TA_SUCCESS;");
         let _ = writeln!(o, "      }}");
     }
     let _ = writeln!(o, "      default: break;\n      }}\n   }}");

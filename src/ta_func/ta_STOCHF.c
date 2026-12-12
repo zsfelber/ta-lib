@@ -1213,7 +1213,6 @@ TA_LIB_API TA_RetCode TA_STOCHF_Close( TA_STOCHF_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_STOCHF_UpdateMany( TA_STOCHF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outFastK[], double outFastD[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -1223,25 +1222,148 @@ TA_LIB_API TA_RetCode TA_STOCHF_UpdateMany( TA_STOCHF_Stream *stream, const doub
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outFastK ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outFastD ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_STOCHF_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outFastK[i], &outFastD[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outFastK = outFastK[i];
-      stream->cur_outFastD = outFastD[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outFastK) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outFastD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outFastK ? (uintptr_t)outFastK - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outFastK < (size_t)nbBars * sizeof(*outFastK) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outFastD ? (uintptr_t)outFastD - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outFastD < (size_t)nbBars * sizeof(*outFastD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outFastK ? (uintptr_t)outFastK - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outFastK < (size_t)nbBars * sizeof(*outFastK) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outFastD ? (uintptr_t)outFastD - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outFastD < (size_t)nbBars * sizeof(*outFastD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outFastK ? (uintptr_t)outFastK - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outFastK < (size_t)nbBars * sizeof(*outFastK) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outFastD ? (uintptr_t)outFastD - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outFastD < (size_t)nbBars * sizeof(*outFastD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outFastK <= (uintptr_t)outFastD ? (uintptr_t)outFastD - (uintptr_t)outFastK < (size_t)nbBars * sizeof(*outFastK) : (uintptr_t)outFastK - (uintptr_t)outFastD < (size_t)nbBars * sizeof(*outFastD) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_STOCHF_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outFastK, outFastD );
 }
 
 TA_RetCode TA_STOCHF_UpdateManyInternal( struct TA_STOCHF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outFastK[], double outFastD[] )
 {
-   return TA_STOCHF_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outFastK, outFastD );
+   struct TA_STOCHF_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outFastD;
+   double bulk_state_cur_outFastK;
+   double bulk_state_highest;
+   int bulk_state_highestIdx;
+   double bulk_state_lowest;
+   int bulk_state_lowestIdx;
+   int bulk_state_today;
+   int bulk_state_xMask;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outFastK = outFastK;
+   double *bulk_output_outFastD = outFastD;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outFastD = sp->cur_outFastD;
+   bulk_state_cur_outFastK = sp->cur_outFastK;
+   bulk_state_highest = sp->highest;
+   bulk_state_highestIdx = sp->highestIdx;
+   bulk_state_lowest = sp->lowest;
+   bulk_state_lowestIdx = sp->lowestIdx;
+   bulk_state_today = sp->today;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outFastK = &bulk_output_outFastK[i];
+      double *outFastD = &bulk_output_outFastD[i];
+      double cur_tempBuffer = 0.0;
+      double cur_outFastD = 0.0;
+      double tmp;
+      sp->x_inHigh[bulk_state_today & bulk_state_xMask] = inHigh;
+      sp->x_inLow[bulk_state_today & bulk_state_xMask] = inLow;
+      sp->x_inClose[bulk_state_today & bulk_state_xMask] = inClose;
+      /* Set the lowest low */
+      tmp = sp->x_inLow[bulk_state_today & bulk_state_xMask];
+      if( bulk_state_lowestIdx < sp->trailingIdx )
+      {
+         bulk_state_lowestIdx = sp->trailingIdx;
+         bulk_state_lowest = sp->x_inLow[bulk_state_lowestIdx & bulk_state_xMask];
+         sp->i = bulk_state_lowestIdx;
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmp = sp->x_inLow[sp->i & bulk_state_xMask];
+            if( tmp < bulk_state_lowest )
+            {
+               bulk_state_lowestIdx = sp->i;
+               bulk_state_lowest = tmp;
+            }
+         }
+      } else if( tmp <= bulk_state_lowest )
+      {
+         bulk_state_lowestIdx = bulk_state_today;
+         bulk_state_lowest = tmp;
+      }
+      /* Set the highest high */
+      tmp = sp->x_inHigh[bulk_state_today & bulk_state_xMask];
+      if( bulk_state_highestIdx < sp->trailingIdx )
+      {
+         bulk_state_highestIdx = sp->trailingIdx;
+         bulk_state_highest = sp->x_inHigh[bulk_state_highestIdx & bulk_state_xMask];
+         sp->i = bulk_state_highestIdx;
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmp = sp->x_inHigh[sp->i & bulk_state_xMask];
+            if( tmp > bulk_state_highest )
+            {
+               bulk_state_highestIdx = sp->i;
+               bulk_state_highest = tmp;
+            }
+         }
+      } else if( tmp >= bulk_state_highest )
+      {
+         bulk_state_highestIdx = bulk_state_today;
+         bulk_state_highest = tmp;
+      }
+      /* Divide by the range itself and scale after: the guard has to test the
+       * very expression the division uses, or a scaling step can carry a
+       * guarded-non-zero into a zero divisor.
+       *
+       * The band is the range against ITS OWN two extremes, not a fixed
+       * constant: the range carries the quote unit, so a constant answers
+       * "flat" for every window of an instrument quoted below it (issue #253).
+       * It absorbs the machine-flat window an exact test would divide into
+       * [0,100] noise (issue #107 / STOCHRSI).
+       */
+      if( !TA_IS_ZERO_SCALED(bulk_state_highest - bulk_state_lowest, fabs(bulk_state_highest) + fabs(bulk_state_lowest)) )
+      {
+         cur_tempBuffer = (sp->x_inClose[bulk_state_today & bulk_state_xMask] - bulk_state_lowest) / (bulk_state_highest - bulk_state_lowest) * 100.0;
+      } else
+      {
+         cur_tempBuffer = 0.0;
+      }
+      sp->trailingIdx += 1;
+      bulk_state_today += 1;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub0, cur_tempBuffer, &cur_outFastD );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      *outFastK = cur_tempBuffer;
+      *outFastD = cur_outFastD;
+      bulk_state_cur_outFastK = *outFastK;
+      bulk_state_cur_outFastD = *outFastD;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outFastD = bulk_state_cur_outFastD;
+   sp->cur_outFastK = bulk_state_cur_outFastK;
+   sp->highest = bulk_state_highest;
+   sp->highestIdx = bulk_state_highestIdx;
+   sp->lowest = bulk_state_lowest;
+   sp->lowestIdx = bulk_state_lowestIdx;
+   sp->today = bulk_state_today;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_STOCHF_Value( const TA_STOCHF_Stream *stream, double *outFastK, double *outFastD )
@@ -1303,72 +1425,5 @@ TA_LIB_API TA_RetCode TA_STOCHF_Clone( const TA_STOCHF_Stream *stream, TA_STOCHF
      if( subRc != TA_SUCCESS ) { TA_STOCHF_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_STOCHF_PackState( const struct TA_STOCHF_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inHigh )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
-      used += bytes;
-   }
-   if( sp->x_inClose )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inClose, bytes );
-      used += bytes;
-   }
-   if( sp->sub0 )
-   {
-      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_STOCHF_UnpackState( struct TA_STOCHF_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inHigh )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->x_inClose )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inClose, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
-   *src = cursor;
 }
 

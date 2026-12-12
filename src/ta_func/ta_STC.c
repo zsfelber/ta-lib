@@ -2405,21 +2405,238 @@ TA_LIB_API TA_RetCode TA_STC_UpdateMany( TA_STC_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_STC_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_STC_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_STC_UpdateManyInternal( struct TA_STC_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_STC_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_STC_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_fastBeta;
+   double bulk_state_fastK;
+   double bulk_state_frac1;
+   double bulk_state_frac2;
+   int bulk_state_lastIdx;
+   double bulk_state_lineHi;
+   double bulk_state_lineLo;
+   int bulk_state_lineRing_Idx;
+   int bulk_state_maxIdx_lineRing;
+   int bulk_state_maxIdx_pfRing;
+   double bulk_state_pf;
+   double bulk_state_pfHi;
+   double bulk_state_pfLo;
+   int bulk_state_pfRing_Idx;
+   double bulk_state_pff;
+   double bulk_state_prevFast;
+   double bulk_state_prevSlow;
+   double bulk_state_slowBeta;
+   double bulk_state_slowK;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_fastBeta = sp->fastBeta;
+   bulk_state_fastK = sp->fastK;
+   bulk_state_frac1 = sp->frac1;
+   bulk_state_frac2 = sp->frac2;
+   bulk_state_lastIdx = sp->lastIdx;
+   bulk_state_lineHi = sp->lineHi;
+   bulk_state_lineLo = sp->lineLo;
+   bulk_state_lineRing_Idx = sp->lineRing_Idx;
+   bulk_state_maxIdx_lineRing = sp->maxIdx_lineRing;
+   bulk_state_maxIdx_pfRing = sp->maxIdx_pfRing;
+   bulk_state_pf = sp->pf;
+   bulk_state_pfHi = sp->pfHi;
+   bulk_state_pfLo = sp->pfLo;
+   bulk_state_pfRing_Idx = sp->pfRing_Idx;
+   bulk_state_pff = sp->pff;
+   bulk_state_prevFast = sp->prevFast;
+   bulk_state_prevSlow = sp->prevSlow;
+   bulk_state_slowBeta = sp->slowBeta;
+   bulk_state_slowK = sp->slowK;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double lineValue;
+      double lowest;
+      double highest;
+      double range;
+      double sufHi;
+      double sufLo;
+      int i;
+      double pf;
+      pf = bulk_state_pf;
+      tempReal = inReal;
+      bulk_state_prevFast = fma(bulk_state_fastBeta, bulk_state_prevFast, bulk_state_fastK * tempReal);
+      bulk_state_prevSlow = fma(bulk_state_slowBeta, bulk_state_prevSlow, bulk_state_slowK * tempReal);
+      lineValue = bulk_state_prevFast - bulk_state_prevSlow;
+      sp->cb_lineRing[bulk_state_lineRing_Idx] = lineValue;
+      if( bulk_state_lineRing_Idx == 0 )
+      {
+         bulk_state_lineHi = lineValue;
+         bulk_state_lineLo = lineValue;
+      } else
+      {
+         if( lineValue > bulk_state_lineHi )
+         {
+            bulk_state_lineHi = lineValue;
+         }
+         if( lineValue < bulk_state_lineLo )
+         {
+            bulk_state_lineLo = lineValue;
+         }
+      }
+      highest = bulk_state_lineHi;
+      lowest = bulk_state_lineLo;
+      if( bulk_state_lineRing_Idx < bulk_state_lastIdx )
+      {
+         tempReal = sp->cb_lineSufHi[bulk_state_lineRing_Idx + 1];
+         if( tempReal > highest )
+         {
+            highest = tempReal;
+         }
+         tempReal = sp->cb_lineSufLo[bulk_state_lineRing_Idx + 1];
+         if( tempReal < lowest )
+         {
+            lowest = tempReal;
+         }
+      }
+      bulk_state_lineRing_Idx = bulk_state_lineRing_Idx + 1;
+      if( bulk_state_lineRing_Idx > bulk_state_maxIdx_lineRing )
+      {
+         bulk_state_lineRing_Idx = 0;
+      }
+      if( bulk_state_lineRing_Idx == 0 )
+      {
+         sufHi = sp->cb_lineRing[bulk_state_lastIdx];
+         sufLo = sufHi;
+         sp->cb_lineSufHi[bulk_state_lastIdx] = sufHi;
+         sp->cb_lineSufLo[bulk_state_lastIdx] = sufLo;
+         i = bulk_state_lastIdx;
+         while( i > 0 )
+         {
+            i -= 1;
+            tempReal = sp->cb_lineRing[i];
+            if( tempReal > sufHi )
+            {
+               sufHi = tempReal;
+            }
+            if( tempReal < sufLo )
+            {
+               sufLo = tempReal;
+            }
+            sp->cb_lineSufHi[i] = sufHi;
+            sp->cb_lineSufLo[i] = sufLo;
+         }
+      }
+      range = highest - lowest;
+      if( range > 0.0 )
+      {
+         bulk_state_frac1 = (lineValue - lowest) / range * 100.0;
+      }
+      pf = fma(0.5, bulk_state_frac1 - pf, pf);
+      sp->cb_pfRing[bulk_state_pfRing_Idx] = pf;
+      if( bulk_state_pfRing_Idx == 0 )
+      {
+         bulk_state_pfHi = pf;
+         bulk_state_pfLo = pf;
+      } else
+      {
+         if( pf > bulk_state_pfHi )
+         {
+            bulk_state_pfHi = pf;
+         }
+         if( pf < bulk_state_pfLo )
+         {
+            bulk_state_pfLo = pf;
+         }
+      }
+      highest = bulk_state_pfHi;
+      lowest = bulk_state_pfLo;
+      if( bulk_state_pfRing_Idx < bulk_state_lastIdx )
+      {
+         tempReal = sp->cb_pfSufHi[bulk_state_pfRing_Idx + 1];
+         if( tempReal > highest )
+         {
+            highest = tempReal;
+         }
+         tempReal = sp->cb_pfSufLo[bulk_state_pfRing_Idx + 1];
+         if( tempReal < lowest )
+         {
+            lowest = tempReal;
+         }
+      }
+      bulk_state_pfRing_Idx = bulk_state_pfRing_Idx + 1;
+      if( bulk_state_pfRing_Idx > bulk_state_maxIdx_pfRing )
+      {
+         bulk_state_pfRing_Idx = 0;
+      }
+      if( bulk_state_pfRing_Idx == 0 )
+      {
+         sufHi = sp->cb_pfRing[bulk_state_lastIdx];
+         sufLo = sufHi;
+         sp->cb_pfSufHi[bulk_state_lastIdx] = sufHi;
+         sp->cb_pfSufLo[bulk_state_lastIdx] = sufLo;
+         i = bulk_state_lastIdx;
+         while( i > 0 )
+         {
+            i -= 1;
+            tempReal = sp->cb_pfRing[i];
+            if( tempReal > sufHi )
+            {
+               sufHi = tempReal;
+            }
+            if( tempReal < sufLo )
+            {
+               sufLo = tempReal;
+            }
+            sp->cb_pfSufHi[i] = sufHi;
+            sp->cb_pfSufLo[i] = sufLo;
+         }
+      }
+      range = highest - lowest;
+      if( range > 0.0 )
+      {
+         bulk_state_frac2 = (pf - lowest) / range * 100.0;
+      }
+      bulk_state_pff = fma(0.5, bulk_state_frac2 - bulk_state_pff, bulk_state_pff);
+      *outReal= bulk_state_pff;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_pf = pf;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->fastBeta = bulk_state_fastBeta;
+   sp->fastK = bulk_state_fastK;
+   sp->frac1 = bulk_state_frac1;
+   sp->frac2 = bulk_state_frac2;
+   sp->lastIdx = bulk_state_lastIdx;
+   sp->lineHi = bulk_state_lineHi;
+   sp->lineLo = bulk_state_lineLo;
+   sp->lineRing_Idx = bulk_state_lineRing_Idx;
+   sp->maxIdx_lineRing = bulk_state_maxIdx_lineRing;
+   sp->maxIdx_pfRing = bulk_state_maxIdx_pfRing;
+   sp->pf = bulk_state_pf;
+   sp->pfHi = bulk_state_pfHi;
+   sp->pfLo = bulk_state_pfLo;
+   sp->pfRing_Idx = bulk_state_pfRing_Idx;
+   sp->pff = bulk_state_pff;
+   sp->prevFast = bulk_state_prevFast;
+   sp->prevSlow = bulk_state_prevSlow;
+   sp->slowBeta = bulk_state_slowBeta;
+   sp->slowK = bulk_state_slowK;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_STC_Value( const TA_STC_Stream *stream, double *outReal )
@@ -2494,110 +2711,5 @@ TA_LIB_API TA_RetCode TA_STC_Clone( const TA_STC_Stream *stream, TA_STC_Stream *
      memcpy( sp->cb_pfSufLo, stream->cb_pfSufLo, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_STC_PackState( const struct TA_STC_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_lineRing )
-   {
-      size_t count = (size_t)(sp->cbSize_lineRing);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_lineRing, bytes );
-      used += bytes;
-   }
-   if( sp->cb_lineSufHi )
-   {
-      size_t count = (size_t)(sp->cbSize_lineSufHi);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_lineSufHi, bytes );
-      used += bytes;
-   }
-   if( sp->cb_lineSufLo )
-   {
-      size_t count = (size_t)(sp->cbSize_lineSufLo);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_lineSufLo, bytes );
-      used += bytes;
-   }
-   if( sp->cb_pfRing )
-   {
-      size_t count = (size_t)(sp->cbSize_pfRing);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_pfRing, bytes );
-      used += bytes;
-   }
-   if( sp->cb_pfSufHi )
-   {
-      size_t count = (size_t)(sp->cbSize_pfSufHi);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_pfSufHi, bytes );
-      used += bytes;
-   }
-   if( sp->cb_pfSufLo )
-   {
-      size_t count = (size_t)(sp->cbSize_pfSufLo);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_pfSufLo, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_STC_UnpackState( struct TA_STC_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_lineRing )
-   {
-      size_t bytes = (size_t)(sp->cbSize_lineRing) * sizeof(double);
-      memcpy( sp->cb_lineRing, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_lineSufHi )
-   {
-      size_t bytes = (size_t)(sp->cbSize_lineSufHi) * sizeof(double);
-      memcpy( sp->cb_lineSufHi, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_lineSufLo )
-   {
-      size_t bytes = (size_t)(sp->cbSize_lineSufLo) * sizeof(double);
-      memcpy( sp->cb_lineSufLo, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_pfRing )
-   {
-      size_t bytes = (size_t)(sp->cbSize_pfRing) * sizeof(double);
-      memcpy( sp->cb_pfRing, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_pfSufHi )
-   {
-      size_t bytes = (size_t)(sp->cbSize_pfSufHi) * sizeof(double);
-      memcpy( sp->cb_pfSufHi, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_pfSufLo )
-   {
-      size_t bytes = (size_t)(sp->cbSize_pfSufLo) * sizeof(double);
-      memcpy( sp->cb_pfSufLo, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

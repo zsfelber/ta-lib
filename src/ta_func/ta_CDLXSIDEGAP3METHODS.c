@@ -454,23 +454,81 @@ TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_UpdateMany( TA_CDLXSIDEGAP3METHODS_
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CDLXSIDEGAP3METHODS_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CDLXSIDEGAP3METHODS_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
 }
 
 TA_RetCode TA_CDLXSIDEGAP3METHODS_UpdateManyInternal( struct TA_CDLXSIDEGAP3METHODS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
 {
-   return TA_CDLXSIDEGAP3METHODS_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+   struct TA_CDLXSIDEGAP3METHODS_Stream *sp = stream;
+   int i;
+   int bulk_state_cur_outInteger;
+   double bulk_state_lag1_inClose;
+   double bulk_state_lag1_inOpen;
+   double bulk_state_lag2_inClose;
+   double bulk_state_lag2_inOpen;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   int *bulk_output_outInteger = outInteger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outInteger = sp->cur_outInteger;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lag1_inOpen = sp->lag1_inOpen;
+   bulk_state_lag2_inClose = sp->lag2_inClose;
+   bulk_state_lag2_inOpen = sp->lag2_inOpen;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      int *outInteger = &bulk_output_outInteger[i];
+      if( ((bulk_state_lag2_inClose >= bulk_state_lag2_inOpen) ? 1 : -1) == ((bulk_state_lag1_inClose >= bulk_state_lag1_inOpen) ? 1 : -1) && /* 1st and 2nd of same color */
+          ((bulk_state_lag1_inClose >= bulk_state_lag1_inOpen) ? 1 : -1) == -((inClose >= inOpen) ? 1 : -1) && /* 3rd opposite color */
+          inOpen < max(bulk_state_lag1_inClose,bulk_state_lag1_inOpen) &&           /* 3rd opens within 2nd rb */
+          inOpen > min(bulk_state_lag1_inClose,bulk_state_lag1_inOpen) &&
+          inClose < max(bulk_state_lag2_inClose,bulk_state_lag2_inOpen) &&          /* 3rd closes within 1st rb */
+          inClose > min(bulk_state_lag2_inClose,bulk_state_lag2_inOpen) &&
+          ((((bulk_state_lag2_inClose >= bulk_state_lag2_inOpen) ? 1 : -1) == 1 &&  /* when 1st is white */
+            ((min(bulk_state_lag1_inOpen,bulk_state_lag1_inClose) > max(bulk_state_lag2_inOpen,bulk_state_lag2_inClose)) ? 1 : 0)) || /* upside gap */
+           (((bulk_state_lag2_inClose >= bulk_state_lag2_inOpen) ? 1 : -1) == -1 && /* when 1st is black */
+            ((max(bulk_state_lag1_inOpen,bulk_state_lag1_inClose) < min(bulk_state_lag2_inOpen,bulk_state_lag2_inClose)) ? 1 : 0))) ) /* downside gap */
+      {
+         *outInteger= ((bulk_state_lag2_inClose >= bulk_state_lag2_inOpen) ? 1 : -1) * 100;
+      } else
+      {
+         *outInteger= 0;
+      }
+      /* add the current range and subtract the first range: this is done after the pattern recognition
+       * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+       */
+      bulk_state_cur_outInteger = *outInteger;
+      bulk_state_lag2_inOpen = bulk_state_lag1_inOpen;
+      bulk_state_lag1_inOpen = inOpen;
+      bulk_state_lag2_inClose = bulk_state_lag1_inClose;
+      bulk_state_lag1_inClose = inClose;
+   }
+   sp->cur_outInteger = bulk_state_cur_outInteger;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lag1_inOpen = bulk_state_lag1_inOpen;
+   sp->lag2_inClose = bulk_state_lag2_inClose;
+   sp->lag2_inOpen = bulk_state_lag2_inOpen;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Value( const TA_CDLXSIDEGAP3METHODS_Stream *stream, int *outInteger )
@@ -509,21 +567,5 @@ TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Clone( const TA_CDLXSIDEGAP3METHODS
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CDLXSIDEGAP3METHODS_PackState( const struct TA_CDLXSIDEGAP3METHODS_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_CDLXSIDEGAP3METHODS_UnpackState( struct TA_CDLXSIDEGAP3METHODS_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

@@ -785,21 +785,112 @@ TA_LIB_API TA_RetCode TA_FOSC_UpdateMany( TA_FOSC_Stream *stream, const double i
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_FOSC_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_FOSC_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_FOSC_UpdateManyInternal( struct TA_FOSC_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_FOSC_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_FOSC_Stream *sp = stream;
+   int i;
+   double bulk_state_Divisor;
+   double bulk_state_SumX;
+   double bulk_state_SumXY;
+   double bulk_state_SumY;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_cur_outReal;
+   double bulk_state_lag1_inReal;
+   int bulk_state_lookbackTotal;
+   double bulk_state_sumAbs;
+   int bulk_state_today;
+   double bulk_state_trailingValue;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_Divisor = sp->Divisor;
+   bulk_state_SumX = sp->SumX;
+   bulk_state_SumXY = sp->SumXY;
+   bulk_state_SumY = sp->SumY;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_lag1_inReal = sp->lag1_inReal;
+   bulk_state_lookbackTotal = sp->lookbackTotal;
+   bulk_state_sumAbs = sp->sumAbs;
+   bulk_state_today = sp->today;
+   bulk_state_trailingValue = sp->trailingValue;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double m;
+      double b;
+      double closeValue;
+      int windowStart;
+      double tempValue1;
+      double tempValue2;
+      double weightedTrailing;
+      sp->x_inReal[bulk_state_today & bulk_state_xMask] = inReal;
+      weightedTrailing = (double)sp->optInTimePeriod * bulk_state_trailingValue;
+      bulk_state_SumXY = bulk_state_SumXY + bulk_state_SumY - weightedTrailing;
+      bulk_state_SumY = bulk_state_SumY - bulk_state_trailingValue + sp->x_inReal[(bulk_state_today - 1) & bulk_state_xMask];
+      bulk_state_sumAbs = bulk_state_sumAbs - fabs(bulk_state_trailingValue) + fabs(sp->x_inReal[(bulk_state_today - 1) & bulk_state_xMask]);
+      bulk_state_barsSinceReseed -= 1;
+      if( bulk_state_barsSinceReseed <= 0 || fabs(weightedTrailing) > 100.0 * bulk_state_sumAbs )
+      {
+         bulk_state_barsSinceReseed = 32 * sp->optInTimePeriod;
+         windowStart = bulk_state_today - bulk_state_lookbackTotal;
+         bulk_state_SumY = 0;
+         bulk_state_SumXY = 0;
+         bulk_state_sumAbs = 0;
+         tempValue2 = (double)(sp->optInTimePeriod - 1);
+         for( sp->j = windowStart; sp->j < bulk_state_today; sp->j += 1 )
+         {
+            tempValue1 = sp->x_inReal[sp->j & bulk_state_xMask];
+            bulk_state_SumY += tempValue1;
+            bulk_state_SumXY += tempValue2 * tempValue1;
+            bulk_state_sumAbs += fabs(tempValue1);
+            tempValue2 -= 1.0;
+         }
+      }
+      m = (sp->optInTimePeriod * bulk_state_SumXY - bulk_state_SumX * bulk_state_SumY) / bulk_state_Divisor;
+      b = (bulk_state_SumY - m * bulk_state_SumX) / (double)sp->optInTimePeriod;
+      bulk_state_trailingValue = sp->x_inReal[sp->trailingIdx & bulk_state_xMask];
+      sp->trailingIdx += 1;
+      closeValue = sp->x_inReal[bulk_state_today & bulk_state_xMask];
+      if( closeValue != 0.0 )
+      {
+         *outReal= 100.0 * (closeValue - (fma(m, (double)sp->optInTimePeriod, b))) / closeValue;
+      } else
+      {
+         *outReal= 0.0;
+      }
+      bulk_state_today += 1;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_lag1_inReal = inReal;
+   }
+   sp->Divisor = bulk_state_Divisor;
+   sp->SumX = bulk_state_SumX;
+   sp->SumXY = bulk_state_SumXY;
+   sp->SumY = bulk_state_SumY;
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->lag1_inReal = bulk_state_lag1_inReal;
+   sp->lookbackTotal = bulk_state_lookbackTotal;
+   sp->sumAbs = bulk_state_sumAbs;
+   sp->today = bulk_state_today;
+   sp->trailingValue = bulk_state_trailingValue;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_FOSC_Value( const TA_FOSC_Stream *stream, double *outReal )
@@ -844,35 +935,5 @@ TA_LIB_API TA_RetCode TA_FOSC_Clone( const TA_FOSC_Stream *stream, TA_FOSC_Strea
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_FOSC_PackState( const struct TA_FOSC_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_FOSC_UnpackState( struct TA_FOSC_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

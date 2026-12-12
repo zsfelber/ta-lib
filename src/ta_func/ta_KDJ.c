@@ -563,7 +563,6 @@ TA_LIB_API TA_RetCode TA_KDJ_Close( TA_KDJ_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outK[], double outD[], double outJ[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -574,26 +573,81 @@ TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inH
    if( nbBars > 0 && !outK ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outD ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outJ ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_KDJ_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outK[i], &outD[i], &outJ[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outK = outK[i];
-      stream->cur_outD = outD[i];
-      stream->cur_outJ = outJ[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outK) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outD) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outJ) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outK ? (uintptr_t)outK - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outK < (size_t)nbBars * sizeof(*outK) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outD ? (uintptr_t)outD - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outD < (size_t)nbBars * sizeof(*outD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outJ ? (uintptr_t)outJ - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outJ < (size_t)nbBars * sizeof(*outJ) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outK ? (uintptr_t)outK - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outK < (size_t)nbBars * sizeof(*outK) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outD ? (uintptr_t)outD - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outD < (size_t)nbBars * sizeof(*outD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outJ ? (uintptr_t)outJ - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outJ < (size_t)nbBars * sizeof(*outJ) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outK ? (uintptr_t)outK - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outK < (size_t)nbBars * sizeof(*outK) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outD ? (uintptr_t)outD - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outD < (size_t)nbBars * sizeof(*outD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outJ ? (uintptr_t)outJ - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outJ < (size_t)nbBars * sizeof(*outJ) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outK <= (uintptr_t)outD ? (uintptr_t)outD - (uintptr_t)outK < (size_t)nbBars * sizeof(*outK) : (uintptr_t)outK - (uintptr_t)outD < (size_t)nbBars * sizeof(*outD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outK <= (uintptr_t)outJ ? (uintptr_t)outJ - (uintptr_t)outK < (size_t)nbBars * sizeof(*outK) : (uintptr_t)outK - (uintptr_t)outJ < (size_t)nbBars * sizeof(*outJ) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outD <= (uintptr_t)outJ ? (uintptr_t)outJ - (uintptr_t)outD < (size_t)nbBars * sizeof(*outD) : (uintptr_t)outD - (uintptr_t)outJ < (size_t)nbBars * sizeof(*outJ) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_KDJ_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outK, outD, outJ );
 }
 
 TA_RetCode TA_KDJ_UpdateManyInternal( struct TA_KDJ_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outK[], double outD[], double outJ[] )
 {
-   return TA_KDJ_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outK, outD, outJ );
+   struct TA_KDJ_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outD;
+   double bulk_state_cur_outJ;
+   double bulk_state_cur_outK;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outK = outK;
+   double *bulk_output_outD = outD;
+   double *bulk_output_outJ = outJ;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outD = sp->cur_outD;
+   bulk_state_cur_outJ = sp->cur_outJ;
+   bulk_state_cur_outK = sp->cur_outK;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outK = &bulk_output_outK[i];
+      double *outD = &bulk_output_outD[i];
+      double *outJ = &bulk_output_outJ[i];
+      double cur_outK = 0.0;
+      double cur_outD = 0.0;
+      double cur_outJ = 0.0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_STOCH_Update( sp->sub0, inHigh, inLow, inClose, &cur_outK, &cur_outD );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_outJ = 3.0 * cur_outK - 2.0 * cur_outD;
+      *outK = cur_outK;
+      *outD = cur_outD;
+      *outJ = cur_outJ;
+      bulk_state_cur_outK = *outK;
+      bulk_state_cur_outD = *outD;
+      bulk_state_cur_outJ = *outJ;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outD = bulk_state_cur_outD;
+   sp->cur_outJ = bulk_state_cur_outJ;
+   sp->cur_outK = bulk_state_cur_outK;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_KDJ_Value( const TA_KDJ_Stream *stream, double *outK, double *outD, double *outJ )
@@ -638,27 +692,5 @@ TA_LIB_API TA_RetCode TA_KDJ_Clone( const TA_KDJ_Stream *stream, TA_KDJ_Stream *
      if( subRc != TA_SUCCESS ) { TA_KDJ_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_KDJ_PackState( const struct TA_KDJ_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_STOCH_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_KDJ_UnpackState( struct TA_KDJ_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_STOCH_UnpackState( sp->sub0, &cursor );
-   *src = cursor;
 }
 

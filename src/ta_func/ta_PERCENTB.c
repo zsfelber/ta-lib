@@ -1191,30 +1191,90 @@ TA_LIB_API TA_RetCode TA_PERCENTB_Close( TA_PERCENTB_Stream *stream )
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_PERCENTB_UpdateMany( TA_PERCENTB_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_PERCENTB_StepImpl( stream, inReal[i], &outReal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outReal = outReal[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_PERCENTB_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_PERCENTB_UpdateManyInternal( struct TA_PERCENTB_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_PERCENTB_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_PERCENTB_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double den;
+      double deviation;
+      double lower;
+      double middle;
+      double tempReal;
+      double upper;
+      double cur_tempX = 0.0;
+      double cur_tempMA = 0.0;
+      double cur_outReal = 0.0;
+      cur_tempX = inReal;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub0, inReal, &cur_tempMA );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_VAR_Update( sp->sub1, inReal, &cur_outReal );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      if( sp->optInNbDevUp == sp->optInNbDevDn )
+      {
+         middle = cur_tempMA;
+         tempReal = sqrt(cur_outReal) * sp->optInNbDevUp;
+         upper = middle + tempReal;
+         lower = middle - tempReal;
+         den = upper - lower;
+         cur_outReal = (cur_tempX - lower) / den;
+         if( den == 0.0 )
+         {
+            cur_outReal = 0.5;
+         }
+      } else
+      {
+         middle = cur_tempMA;
+         deviation = sqrt(cur_outReal);
+         upper = fma(deviation, sp->optInNbDevUp, middle);
+         lower = middle - deviation * sp->optInNbDevDn;
+         den = upper - lower;
+         cur_outReal = (cur_tempX - lower) / den;
+         if( den == 0.0 )
+         {
+            cur_outReal = 0.5;
+         }
+      }
+      *outReal = cur_outReal;
+      bulk_state_cur_outReal = *outReal;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_PERCENTB_Value( const TA_PERCENTB_Stream *stream, double *outReal )
@@ -1261,34 +1321,5 @@ TA_LIB_API TA_RetCode TA_PERCENTB_Clone( const TA_PERCENTB_Stream *stream, TA_PE
      if( subRc != TA_SUCCESS ) { TA_PERCENTB_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_PERCENTB_PackState( const struct TA_PERCENTB_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_VAR_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_PERCENTB_UnpackState( struct TA_PERCENTB_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_VAR_UnpackState( sp->sub1, &cursor );
-   *src = cursor;
 }
 

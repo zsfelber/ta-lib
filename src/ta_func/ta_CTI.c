@@ -1115,20 +1115,206 @@ TA_LIB_API TA_RetCode TA_CTI_UpdateMany( TA_CTI_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_CTI_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CTI_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_CTI_UpdateManyInternal( struct TA_CTI_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_CTI_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_CTI_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_cur_outReal;
+   double bulk_state_dPeriod;
+   double bulk_state_invPeriod;
+   int bulk_state_lookbackTotal;
+   double bulk_state_peakX2;
+   double bulk_state_shift;
+   double bulk_state_ssY;
+   double bulk_state_sumX;
+   double bulk_state_sumX2;
+   double bulk_state_sumXY;
+   double bulk_state_sumY;
+   int bulk_state_today;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_dPeriod = sp->dPeriod;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_lookbackTotal = sp->lookbackTotal;
+   bulk_state_peakX2 = sp->peakX2;
+   bulk_state_shift = sp->shift;
+   bulk_state_ssY = sp->ssY;
+   bulk_state_sumX = sp->sumX;
+   bulk_state_sumX2 = sp->sumX2;
+   bulk_state_sumXY = sp->sumXY;
+   bulk_state_sumY = sp->sumY;
+   bulk_state_today = sp->today;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double x;
+      double trailingX;
+      double ssX;
+      double spXY;
+      double tempReal;
+      int windowStart;
+      double sumX;
+      double sumX2;
+      double sumXY;
+      sumX = bulk_state_sumX;
+      sumX2 = bulk_state_sumX2;
+      sumXY = bulk_state_sumXY;
+      sp->x_inReal[bulk_state_today & bulk_state_xMask] = inReal;
+      /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
+       * leaves sumXY alone.
+       */
+      x = sp->x_inReal[bulk_state_today & bulk_state_xMask] - bulk_state_shift;
+      sumX += x;
+      sumX2 += x * x;
+      bulk_state_peakX2 = (sumX2 > bulk_state_peakX2) ? sumX2 : bulk_state_peakX2;
+      ssX = sumX2 - sumX * sumX * bulk_state_invPeriod;
+      spXY = sumXY - sumX * bulk_state_sumY * bulk_state_invPeriod;
+      /* Re-anchor and rebuild when the shift has gone stale: the price sum of
+       * squares has shrunk below 1e-6 of the LARGEST sumX2 held since the last
+       * rebuild, OR at least every 32 windows. Measure against that peak, not
+       * the current sumX2: the rounding the running sums carry scales with the
+       * peak, and a series that decays back onto the shift leaves a current
+       * sumX2 made of nothing but that rounding. Only the price side is
+       * watched -- the ramp side is exact constants and cannot drift.
+       *
+       * A vanishing spXY is NOT a trigger. It is a legitimate answer, a window
+       * with no linear trend, and reseeding on it would rebuild on every bar of
+       * ordinary sideways data.
+       */
+      bulk_state_barsSinceReseed -= 1;
+      if( ssX < 0.000001 * bulk_state_peakX2 || bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = 32 * sp->optInTimePeriod;
+         windowStart = bulk_state_today - bulk_state_lookbackTotal;
+         tempReal = 0.0;
+         for( sp->j = windowStart; sp->j <= bulk_state_today; sp->j += 1 )
+         {
+            tempReal += sp->x_inReal[sp->j & bulk_state_xMask];
+         }
+         bulk_state_shift = tempReal * bulk_state_invPeriod;
+         sumXY = 0.0;
+         sumX2 = sumXY;
+         sumX = sumX2;
+         for( sp->j = windowStart; sp->j <= bulk_state_today; sp->j += 1 )
+         {
+            x = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+            sumX += x;
+            sumX2 += x * x;
+            sumXY += x * (double)(bulk_state_today - sp->j);
+         }
+         /* A window flat to within the rounding of its own mean leaves ssX at
+          * that rounding, which would fire the trigger again on every bar.
+          * Anchored on one of its own values instead, ssX is at least half the
+          * squared range and sumX2 at most n times it, so it cannot, short of
+          * squares that underflow.
+          */
+         if( sumX2 - sumX * sumX * bulk_state_invPeriod < 0.000001 * sumX2 )
+         {
+            bulk_state_shift = sp->x_inReal[bulk_state_today & bulk_state_xMask];
+            sumXY = 0.0;
+            sumX2 = sumXY;
+            sumX = sumX2;
+            for( sp->j = windowStart; sp->j <= bulk_state_today; sp->j += 1 )
+            {
+               x = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+               sumX += x;
+               sumX2 += x * x;
+               sumXY += x * (double)(bulk_state_today - sp->j);
+            }
+         }
+         bulk_state_peakX2 = sumX2;
+         ssX = sumX2 - sumX * sumX * bulk_state_invPeriod;
+         spXY = sumXY - sumX * bulk_state_sumY * bulk_state_invPeriod;
+      }
+      /* Save the trailing value before writing the output, since the input and
+       * output might be the same array.
+       */
+      trailingX = sp->x_inReal[sp->trailingIdx & bulk_state_xMask] - bulk_state_shift;
+      sp->trailingIdx += 1;
+      /* THE SIGN. y here is BARS AGO, so it runs backward in time and a rising
+       * series correlates NEGATIVELY with it. Ehlers' listing counts the same
+       * way and takes Y = -count, the positively-sloped line the indicator is
+       * defined against; negating the coefficient once is the same thing, and
+       * keeps the slide below in its bars-ago form. Without it every value is
+       * reversed and every magnitude kept.
+       *
+       * ssY is a positive constant, so only ssX can make the window degenerate.
+       * It is tested against its own scale because an absolute band would
+       * reject a well-defined correlation on small-valued data. The product is
+       * tested too, since at n = 2 the smallest subnormal ssX rounds it to
+       * zero.
+       *
+       * An all-flat window therefore emits exactly 0.0 rather than NaN, which
+       * is correl.c's precedent and what #112 requires of a successful call.
+       */
+      if( ssX > 0.00000000000001 * sumX2 && ssX * bulk_state_ssY > 0.0 )
+      {
+         tempReal = -spXY / sqrt(ssX * bulk_state_ssY);
+         /* A correlation coefficient cannot leave [-1,1]; rounding in the
+          * three sums can still put it slightly outside.
+          */
+         if( tempReal > 1.0 )
+         {
+            tempReal = 1.0;
+         } else if( tempReal < -1.0 )
+         {
+            tempReal = -1.0;
+         }
+         *outReal= tempReal;
+      } else
+      {
+         *outReal= 0.0;
+      }
+      /* Slide the window one bar in O(1). Advancing it ages every retained
+       * value by one bar, which raises each of their weights by 1 and so adds
+       * the whole deviation sum; the departing value leaves at the full weight
+       * optInTimePeriod-1 and also loses its place in that sum, which is the
+       * remaining -1. The two together are exactly -optInTimePeriod*trailingX,
+       * and sumX must still be the COMPLETE window's sum when it is read here
+       * -- it is decremented on the line below, not above.
+       */
+      sumXY = sumXY + sumX - bulk_state_dPeriod * trailingX;
+      sumX -= trailingX;
+      sumX2 -= trailingX * trailingX;
+      bulk_state_today += 1;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_sumX = sumX;
+      bulk_state_sumX2 = sumX2;
+      bulk_state_sumXY = sumXY;
+   }
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->dPeriod = bulk_state_dPeriod;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->lookbackTotal = bulk_state_lookbackTotal;
+   sp->peakX2 = bulk_state_peakX2;
+   sp->shift = bulk_state_shift;
+   sp->ssY = bulk_state_ssY;
+   sp->sumX = bulk_state_sumX;
+   sp->sumX2 = bulk_state_sumX2;
+   sp->sumXY = bulk_state_sumXY;
+   sp->sumY = bulk_state_sumY;
+   sp->today = bulk_state_today;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CTI_Value( const TA_CTI_Stream *stream, double *outReal )
@@ -1173,35 +1359,5 @@ TA_LIB_API TA_RetCode TA_CTI_Clone( const TA_CTI_Stream *stream, TA_CTI_Stream *
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CTI_PackState( const struct TA_CTI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CTI_UnpackState( struct TA_CTI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

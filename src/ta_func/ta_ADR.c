@@ -531,21 +531,65 @@ TA_LIB_API TA_RetCode TA_ADR_UpdateMany( TA_ADR_Stream *stream, const double inH
    if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      TA_ADR_StepImpl( stream, inHigh[i], inLow[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ADR_UpdateManyInternal( stream, inHigh, inLow, nbBars, outReal );
 }
 
 TA_RetCode TA_ADR_UpdateManyInternal( struct TA_ADR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
 {
-   return TA_ADR_UpdateMany( stream, inHigh, inLow, nbBars, outReal );
+   struct TA_ADR_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_periodTotal;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringPos_trailingIdx;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_periodTotal = sp->periodTotal;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      int ringPosL_trailingIdx;
+      if( bulk_state_ringCap_trailingIdx == 0 )
+      {
+         sp->ring_trailingIdx_derived[0] = (double)(inHigh - inLow);
+      }
+      bulk_state_periodTotal += (double)(inHigh - inLow);
+      tempReal = bulk_state_periodTotal;
+      bulk_state_periodTotal -= sp->ring_trailingIdx_derived[bulk_state_ringPos_trailingIdx];
+      *outReal= tempReal / (double)sp->optInTimePeriod;
+      bulk_state_cur_outReal = *outReal;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      sp->ring_trailingIdx_derived[ringPosL_trailingIdx] = (double)(inHigh - inLow);
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= bulk_state_ringCap_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->periodTotal = bulk_state_periodTotal;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ADR_Value( const TA_ADR_Stream *stream, double *outReal )
@@ -590,35 +634,5 @@ TA_LIB_API TA_RetCode TA_ADR_Clone( const TA_ADR_Stream *stream, TA_ADR_Stream *
      memcpy( sp->ring_trailingIdx_derived, stream->ring_trailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ADR_PackState( const struct TA_ADR_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdx_derived )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_derived, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ADR_UnpackState( struct TA_ADR_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdx_derived )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_derived, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

@@ -1178,23 +1178,166 @@ TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_UpdateMany( TA_CDLBREAKAWAY_Stream *stream
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CDLBREAKAWAY_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outInteger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CDLBREAKAWAY_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
 }
 
 TA_RetCode TA_CDLBREAKAWAY_UpdateManyInternal( struct TA_CDLBREAKAWAY_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] )
 {
-   return TA_CDLBREAKAWAY_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outInteger );
+   struct TA_CDLBREAKAWAY_Stream *sp = stream;
+   int i;
+   double bulk_state_BodyLongPeriodTotal;
+   int bulk_state_cur_outInteger;
+   double bulk_state_lag1_inClose;
+   double bulk_state_lag1_inHigh;
+   double bulk_state_lag1_inLow;
+   double bulk_state_lag1_inOpen;
+   double bulk_state_lag2_inClose;
+   double bulk_state_lag2_inHigh;
+   double bulk_state_lag2_inLow;
+   double bulk_state_lag2_inOpen;
+   double bulk_state_lag3_inClose;
+   double bulk_state_lag3_inHigh;
+   double bulk_state_lag3_inLow;
+   double bulk_state_lag3_inOpen;
+   double bulk_state_lag4_inClose;
+   double bulk_state_lag4_inHigh;
+   double bulk_state_lag4_inLow;
+   double bulk_state_lag4_inOpen;
+   int bulk_state_ringCap_BodyLongTrailingIdx;
+   int bulk_state_ringLag_BodyLongTrailingIdx;
+   int bulk_state_ringPos_BodyLongTrailingIdx;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   int *bulk_output_outInteger = outInteger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_BodyLongPeriodTotal = sp->BodyLongPeriodTotal;
+   bulk_state_cur_outInteger = sp->cur_outInteger;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lag1_inHigh = sp->lag1_inHigh;
+   bulk_state_lag1_inLow = sp->lag1_inLow;
+   bulk_state_lag1_inOpen = sp->lag1_inOpen;
+   bulk_state_lag2_inClose = sp->lag2_inClose;
+   bulk_state_lag2_inHigh = sp->lag2_inHigh;
+   bulk_state_lag2_inLow = sp->lag2_inLow;
+   bulk_state_lag2_inOpen = sp->lag2_inOpen;
+   bulk_state_lag3_inClose = sp->lag3_inClose;
+   bulk_state_lag3_inHigh = sp->lag3_inHigh;
+   bulk_state_lag3_inLow = sp->lag3_inLow;
+   bulk_state_lag3_inOpen = sp->lag3_inOpen;
+   bulk_state_lag4_inClose = sp->lag4_inClose;
+   bulk_state_lag4_inHigh = sp->lag4_inHigh;
+   bulk_state_lag4_inLow = sp->lag4_inLow;
+   bulk_state_lag4_inOpen = sp->lag4_inOpen;
+   bulk_state_ringCap_BodyLongTrailingIdx = sp->ringCap_BodyLongTrailingIdx;
+   bulk_state_ringLag_BodyLongTrailingIdx = sp->ringLag_BodyLongTrailingIdx;
+   bulk_state_ringPos_BodyLongTrailingIdx = sp->ringPos_BodyLongTrailingIdx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      int *outInteger = &bulk_output_outInteger[i];
+      int ringPosL_BodyLongTrailingIdx;
+      sp->ring_BodyLongTrailingIdx_derived[bulk_state_ringPos_BodyLongTrailingIdx] = TA_STREAM_CANDLERANGE(BodyLong,inOpen,inHigh,inLow,inClose);
+      if( ((bulk_state_lag4_inClose >= bulk_state_lag4_inOpen) ? 1 : -1) == ((bulk_state_lag3_inClose >= bulk_state_lag3_inOpen) ? 1 : -1) && /* 1st, 2nd, 4th same color, 5th opposite */
+          ((bulk_state_lag3_inClose >= bulk_state_lag3_inOpen) ? 1 : -1) == ((bulk_state_lag1_inClose >= bulk_state_lag1_inOpen) ? 1 : -1) &&
+          ((bulk_state_lag1_inClose >= bulk_state_lag1_inOpen) ? 1 : -1) == -((inClose >= inOpen) ? 1 : -1) )
+      {
+         if( fabs(bulk_state_lag4_inClose - bulk_state_lag4_inOpen) > TA_STREAM_CANDLEAVERAGE(BodyLong,bulk_state_BodyLongPeriodTotal,bulk_state_lag4_inOpen,bulk_state_lag4_inHigh,bulk_state_lag4_inLow,bulk_state_lag4_inClose) && /* 1st long */
+             ((((bulk_state_lag4_inClose >= bulk_state_lag4_inOpen) ? 1 : -1) == -1 && /* when 1st is black: */
+               ((max(bulk_state_lag3_inOpen,bulk_state_lag3_inClose) < min(bulk_state_lag4_inOpen,bulk_state_lag4_inClose)) ? 1 : 0) && /* 2nd gaps down */
+               bulk_state_lag2_inHigh < bulk_state_lag3_inHigh &&
+               bulk_state_lag2_inLow < bulk_state_lag3_inLow &&                        /* 3rd has lower high and low than 2nd */
+               bulk_state_lag1_inHigh < bulk_state_lag2_inHigh &&
+               bulk_state_lag1_inLow < bulk_state_lag2_inLow &&                        /* 4th has lower high and low than 3rd */
+               inClose > bulk_state_lag3_inOpen &&
+               inClose < bulk_state_lag4_inClose) ||                            /* 5th closes inside the gap */
+              (((bulk_state_lag4_inClose >= bulk_state_lag4_inOpen) ? 1 : -1) == 1 &&  /* when 1st is white: */
+               ((min(bulk_state_lag3_inOpen,bulk_state_lag3_inClose) > max(bulk_state_lag4_inOpen,bulk_state_lag4_inClose)) ? 1 : 0) && /* 2nd gaps up */
+               bulk_state_lag2_inHigh > bulk_state_lag3_inHigh &&
+               bulk_state_lag2_inLow > bulk_state_lag3_inLow &&                        /* 3rd has higher high and low than 2nd */
+               bulk_state_lag1_inHigh > bulk_state_lag2_inHigh &&
+               bulk_state_lag1_inLow > bulk_state_lag2_inLow &&                        /* 4th has higher high and low than 3rd */
+               inClose < bulk_state_lag3_inOpen &&
+               inClose > bulk_state_lag4_inClose)) )                            /* 5th closes inside the gap */
+         {
+            *outInteger= ((inClose >= inOpen) ? 1 : -1) * 100;
+         } else
+         {
+            *outInteger= 0;
+         }
+      } else
+      {
+         *outInteger= 0;
+      }
+      /* add the current range and subtract the first range: this is done after the pattern recognition
+       * when avgPeriod is not 0, that means "compare with the previous candles" (it excludes the current candle)
+       */
+      bulk_state_BodyLongPeriodTotal += TA_STREAM_CANDLERANGE(BodyLong,bulk_state_lag4_inOpen,bulk_state_lag4_inHigh,bulk_state_lag4_inLow,bulk_state_lag4_inClose) - sp->ring_BodyLongTrailingIdx_derived[(bulk_state_ringPos_BodyLongTrailingIdx + bulk_state_ringCap_BodyLongTrailingIdx - bulk_state_ringLag_BodyLongTrailingIdx - 4) % bulk_state_ringCap_BodyLongTrailingIdx];
+      bulk_state_cur_outInteger = *outInteger;
+      bulk_state_lag4_inOpen = bulk_state_lag3_inOpen;
+      bulk_state_lag3_inOpen = bulk_state_lag2_inOpen;
+      bulk_state_lag2_inOpen = bulk_state_lag1_inOpen;
+      bulk_state_lag1_inOpen = inOpen;
+      bulk_state_lag4_inHigh = bulk_state_lag3_inHigh;
+      bulk_state_lag3_inHigh = bulk_state_lag2_inHigh;
+      bulk_state_lag2_inHigh = bulk_state_lag1_inHigh;
+      bulk_state_lag1_inHigh = inHigh;
+      bulk_state_lag4_inLow = bulk_state_lag3_inLow;
+      bulk_state_lag3_inLow = bulk_state_lag2_inLow;
+      bulk_state_lag2_inLow = bulk_state_lag1_inLow;
+      bulk_state_lag1_inLow = inLow;
+      bulk_state_lag4_inClose = bulk_state_lag3_inClose;
+      bulk_state_lag3_inClose = bulk_state_lag2_inClose;
+      bulk_state_lag2_inClose = bulk_state_lag1_inClose;
+      bulk_state_lag1_inClose = inClose;
+      ringPosL_BodyLongTrailingIdx = bulk_state_ringPos_BodyLongTrailingIdx;
+      ringPosL_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx + 1;
+      if( ringPosL_BodyLongTrailingIdx >= bulk_state_ringCap_BodyLongTrailingIdx )
+      {
+         ringPosL_BodyLongTrailingIdx = 0;
+      }
+      bulk_state_ringPos_BodyLongTrailingIdx = ringPosL_BodyLongTrailingIdx;
+   }
+   sp->BodyLongPeriodTotal = bulk_state_BodyLongPeriodTotal;
+   sp->cur_outInteger = bulk_state_cur_outInteger;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lag1_inHigh = bulk_state_lag1_inHigh;
+   sp->lag1_inLow = bulk_state_lag1_inLow;
+   sp->lag1_inOpen = bulk_state_lag1_inOpen;
+   sp->lag2_inClose = bulk_state_lag2_inClose;
+   sp->lag2_inHigh = bulk_state_lag2_inHigh;
+   sp->lag2_inLow = bulk_state_lag2_inLow;
+   sp->lag2_inOpen = bulk_state_lag2_inOpen;
+   sp->lag3_inClose = bulk_state_lag3_inClose;
+   sp->lag3_inHigh = bulk_state_lag3_inHigh;
+   sp->lag3_inLow = bulk_state_lag3_inLow;
+   sp->lag3_inOpen = bulk_state_lag3_inOpen;
+   sp->lag4_inClose = bulk_state_lag4_inClose;
+   sp->lag4_inHigh = bulk_state_lag4_inHigh;
+   sp->lag4_inLow = bulk_state_lag4_inLow;
+   sp->lag4_inOpen = bulk_state_lag4_inOpen;
+   sp->ringCap_BodyLongTrailingIdx = bulk_state_ringCap_BodyLongTrailingIdx;
+   sp->ringLag_BodyLongTrailingIdx = bulk_state_ringLag_BodyLongTrailingIdx;
+   sp->ringPos_BodyLongTrailingIdx = bulk_state_ringPos_BodyLongTrailingIdx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_Value( const TA_CDLBREAKAWAY_Stream *stream, int *outInteger )
@@ -1239,35 +1382,5 @@ TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_Clone( const TA_CDLBREAKAWAY_Stream *strea
      memcpy( sp->ring_BodyLongTrailingIdx_derived, stream->ring_BodyLongTrailingIdx_derived, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CDLBREAKAWAY_PackState( const struct TA_CDLBREAKAWAY_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_BodyLongTrailingIdx_derived )
-   {
-      size_t count = (size_t)(sp->ringCap_BodyLongTrailingIdx > 0 ? sp->ringCap_BodyLongTrailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_BodyLongTrailingIdx_derived, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CDLBREAKAWAY_UnpackState( struct TA_CDLBREAKAWAY_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_BodyLongTrailingIdx_derived )
-   {
-      size_t bytes = (size_t)(sp->ringCap_BodyLongTrailingIdx > 0 ? sp->ringCap_BodyLongTrailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_BodyLongTrailingIdx_derived, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

@@ -454,20 +454,59 @@ TA_LIB_API TA_RetCode TA_PERCENTRANK_UpdateMany( TA_PERCENTRANK_Stream *stream, 
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_PERCENTRANK_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_PERCENTRANK_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_PERCENTRANK_UpdateManyInternal( struct TA_PERCENTRANK_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_PERCENTRANK_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_PERCENTRANK_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_winCap_i;
+   int bulk_state_winPos_i;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_winCap_i = sp->winCap_i;
+   bulk_state_winPos_i = sp->winPos_i;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      int i;
+      int count;
+      double current;
+      sp->win_i_inReal[bulk_state_winPos_i] = inReal;
+      current = inReal;
+      count = 0;
+      for( i = sp->optInTimePeriod; i >= 1; i -= 1 )
+      {
+         count += (sp->win_i_inReal[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i] < current) ? 1 : 0;
+      }
+      /* Divide, then scale. (count/N)*100 and 100*count/N are different
+       * doubles and the reference implementations round the first way.
+       */
+      *outReal= (double)count / (double)sp->optInTimePeriod * 100.0;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_winPos_i = bulk_state_winPos_i + 1;
+      if( bulk_state_winPos_i >= bulk_state_winCap_i )
+      {
+         bulk_state_winPos_i = 0;
+      }
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->winCap_i = bulk_state_winCap_i;
+   sp->winPos_i = bulk_state_winPos_i;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_PERCENTRANK_Value( const TA_PERCENTRANK_Stream *stream, double *outReal )
@@ -512,35 +551,5 @@ TA_LIB_API TA_RetCode TA_PERCENTRANK_Clone( const TA_PERCENTRANK_Stream *stream,
      memcpy( sp->win_i_inReal, stream->win_i_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_PERCENTRANK_PackState( const struct TA_PERCENTRANK_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->win_i_inReal )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_PERCENTRANK_UnpackState( struct TA_PERCENTRANK_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->win_i_inReal )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

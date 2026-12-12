@@ -562,20 +562,72 @@ TA_LIB_API TA_RetCode TA_MININDEX_UpdateMany( TA_MININDEX_Stream *stream, const 
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outInteger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_MININDEX_StepImpl( stream, inReal[i], &outInteger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outInteger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outInteger ? (uintptr_t)outInteger - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outInteger < (size_t)nbBars * sizeof(*outInteger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MININDEX_UpdateManyInternal( stream, inReal, nbBars, outInteger );
 }
 
 TA_RetCode TA_MININDEX_UpdateManyInternal( struct TA_MININDEX_Stream *stream, const double inReal[], int nbBars, int outInteger[] )
 {
-   return TA_MININDEX_UpdateMany( stream, inReal, nbBars, outInteger );
+   struct TA_MININDEX_Stream *sp = stream;
+   int i;
+   int bulk_state_cur_outInteger;
+   double bulk_state_lowest;
+   int bulk_state_lowestIdx;
+   int bulk_state_today;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   int *bulk_output_outInteger = outInteger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outInteger = sp->cur_outInteger;
+   bulk_state_lowest = sp->lowest;
+   bulk_state_lowestIdx = sp->lowestIdx;
+   bulk_state_today = sp->today;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      int *outInteger = &bulk_output_outInteger[i];
+      double tmp;
+      sp->x_inReal[bulk_state_today & bulk_state_xMask] = inReal;
+      tmp = sp->x_inReal[bulk_state_today & bulk_state_xMask];
+      if( bulk_state_lowestIdx < sp->trailingIdx )
+      {
+         bulk_state_lowestIdx = sp->trailingIdx;
+         bulk_state_lowest = sp->x_inReal[bulk_state_lowestIdx & bulk_state_xMask];
+         sp->i = bulk_state_lowestIdx;
+         TA_UNROLL(4)
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmp = sp->x_inReal[sp->i & bulk_state_xMask];
+            if( tmp <= bulk_state_lowest )
+            {
+               bulk_state_lowestIdx = sp->i;
+               bulk_state_lowest = tmp;
+            }
+         }
+      } else if( tmp <= bulk_state_lowest )
+      {
+         bulk_state_lowestIdx = bulk_state_today;
+         bulk_state_lowest = tmp;
+      }
+      *outInteger= bulk_state_lowestIdx;
+      sp->trailingIdx += 1;
+      bulk_state_today += 1;
+      bulk_state_cur_outInteger = *outInteger;
+   }
+   sp->cur_outInteger = bulk_state_cur_outInteger;
+   sp->lowest = bulk_state_lowest;
+   sp->lowestIdx = bulk_state_lowestIdx;
+   sp->today = bulk_state_today;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MININDEX_Value( const TA_MININDEX_Stream *stream, int *outInteger )
@@ -620,35 +672,5 @@ TA_LIB_API TA_RetCode TA_MININDEX_Clone( const TA_MININDEX_Stream *stream, TA_MI
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MININDEX_PackState( const struct TA_MININDEX_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_MININDEX_UnpackState( struct TA_MININDEX_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

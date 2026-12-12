@@ -705,22 +705,117 @@ TA_LIB_API TA_RetCode TA_CHOP_UpdateMany( TA_CHOP_Stream *stream, const double i
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CHOP_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CHOP_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_CHOP_UpdateManyInternal( struct TA_CHOP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_CHOP_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+   struct TA_CHOP_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_logPeriod;
+   int bulk_state_winCap_i;
+   int bulk_state_winPos_i;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_logPeriod = sp->logPeriod;
+   bulk_state_winCap_i = sp->winCap_i;
+   bulk_state_winPos_i = sp->winPos_i;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      int i;
+      double highest;
+      double lowest;
+      double sumTR;
+      double tempHT;
+      double tempLT;
+      double prevClose;
+      double trueHigh;
+      double trueLow;
+      sp->win_i_inHigh[bulk_state_winPos_i] = inHigh;
+      sp->win_i_inLow[bulk_state_winPos_i] = inLow;
+      sp->win_i_inClose[bulk_state_winPos_i] = inClose;
+      /* Re-summed oldest to newest every bar, never a running total: a
+       * running total leaves a residue on a window of zero true ranges, which
+       * the exact guard below would then read as a trend.
+       */
+      highest = inHigh;
+      lowest = inLow;
+      sumTR = 0.0;
+      prevClose = 0.0;
+      for( i = sp->optInTimePeriod; i >= 0; i -= 1 )
+      {
+         if( i < sp->optInTimePeriod )
+         {
+            tempHT = sp->win_i_inHigh[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i];
+            tempLT = sp->win_i_inLow[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i];
+            trueHigh = tempHT;
+            if( prevClose > trueHigh )
+            {
+               trueHigh = prevClose;
+            }
+            trueLow = tempLT;
+            if( prevClose < trueLow )
+            {
+               trueLow = prevClose;
+            }
+            sumTR += trueHigh - trueLow;
+            if( tempHT > highest )
+            {
+               highest = tempHT;
+            }
+            if( tempLT < lowest )
+            {
+               lowest = tempLT;
+            }
+         }
+         prevClose = sp->win_i_inClose[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i];
+      }
+      /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
+       * a NaN box, or a NaN sum over a non-empty box, must reach the log
+       * rather than read as 100.
+       * Keep the parenthesised quotient: it returns exactly 100 whenever the
+       * computed ratio is exactly the period.
+       */
+      if( highest - lowest <= 0.0 || sumTR <= 0.0 )
+      {
+         *outReal= 100.0;
+      } else
+      {
+         *outReal= 100.0 * (log10(sumTR / (highest - lowest)) / bulk_state_logPeriod);
+      }
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_winPos_i = bulk_state_winPos_i + 1;
+      if( bulk_state_winPos_i >= bulk_state_winCap_i )
+      {
+         bulk_state_winPos_i = 0;
+      }
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->logPeriod = bulk_state_logPeriod;
+   sp->winCap_i = bulk_state_winCap_i;
+   sp->winPos_i = bulk_state_winPos_i;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CHOP_Value( const TA_CHOP_Stream *stream, double *outReal )
@@ -777,65 +872,5 @@ TA_LIB_API TA_RetCode TA_CHOP_Clone( const TA_CHOP_Stream *stream, TA_CHOP_Strea
      memcpy( sp->win_i_inClose, stream->win_i_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CHOP_PackState( const struct TA_CHOP_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->win_i_inHigh )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->win_i_inLow )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inLow, bytes );
-      used += bytes;
-   }
-   if( sp->win_i_inClose )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inClose, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CHOP_UnpackState( struct TA_CHOP_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->win_i_inHigh )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->win_i_inLow )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->win_i_inClose )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inClose, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

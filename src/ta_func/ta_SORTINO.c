@@ -1242,20 +1242,205 @@ TA_LIB_API TA_RetCode TA_SORTINO_UpdateMany( TA_SORTINO_Stream *stream, const do
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_SORTINO_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SORTINO_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_SORTINO_UpdateManyInternal( struct TA_SORTINO_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_SORTINO_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_SORTINO_Stream *sp = stream;
+   int i;
+   double bulk_state_absTotal;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_cur_outReal;
+   double bulk_state_downTotal;
+   int bulk_state_i;
+   double bulk_state_invPeriod;
+   int bulk_state_nbAbove;
+   int bulk_state_nbBelow;
+   double bulk_state_peakAbs;
+   double bulk_state_peakDown;
+   double bulk_state_periodTotal;
+   double bulk_state_prevPrice;
+   double bulk_state_sqrtAnnual;
+   int bulk_state_windowStart;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_absTotal = sp->absTotal;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_downTotal = sp->downTotal;
+   bulk_state_i = sp->i;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_nbAbove = sp->nbAbove;
+   bulk_state_nbBelow = sp->nbBelow;
+   bulk_state_peakAbs = sp->peakAbs;
+   bulk_state_peakDown = sp->peakDown;
+   bulk_state_periodTotal = sp->periodTotal;
+   bulk_state_prevPrice = sp->prevPrice;
+   bulk_state_sqrtAnnual = sp->sqrtAnnual;
+   bulk_state_windowStart = sp->windowStart;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double windowTotal;
+      double windowDown;
+      double windowAbs;
+      double price;
+      double trailingPrevPrice;
+      double windowPrevPrice;
+      double ret;
+      double dev;
+      double excess;
+      double ratio;
+      int windowBelow;
+      int windowAbove;
+      sp->x_inReal[bulk_state_i & bulk_state_xMask] = inReal;
+      price = sp->x_inReal[bulk_state_i & bulk_state_xMask];
+      ret = 0.0;
+      if( bulk_state_prevPrice != 0.0 )
+      {
+         ret = (price - bulk_state_prevPrice) / bulk_state_prevPrice;
+      }
+      bulk_state_prevPrice = price;
+      bulk_state_periodTotal += ret;
+      bulk_state_absTotal += fabs(ret);
+      dev = ret - sp->optInMAR;
+      if( dev < 0.0 )
+      {
+         bulk_state_downTotal += dev * dev;
+         bulk_state_nbBelow += 1;
+      } else if( dev > 0.0 )
+      {
+         bulk_state_nbAbove += 1;
+      }
+      bulk_state_peakDown = (bulk_state_downTotal > bulk_state_peakDown) ? bulk_state_downTotal : bulk_state_peakDown;
+      bulk_state_peakAbs = (bulk_state_absTotal > bulk_state_peakAbs) ? bulk_state_absTotal : bulk_state_peakAbs;
+      windowTotal = bulk_state_periodTotal;
+      windowDown = bulk_state_downTotal;
+      windowAbs = bulk_state_absTotal;
+      windowBelow = bulk_state_nbBelow;
+      windowAbove = bulk_state_nbAbove;
+      /* inReal and outReal may be the same buffer, and the trailing prices
+       * sit in slots the output reaches: every read of the window happens
+       * before this bar's write.
+       */
+      trailingPrevPrice = sp->x_inReal[sp->trailingIdx & bulk_state_xMask];
+      sp->trailingIdx += 1;
+      price = sp->x_inReal[sp->trailingIdx & bulk_state_xMask];
+      ret = 0.0;
+      if( trailingPrevPrice != 0.0 )
+      {
+         ret = (price - trailingPrevPrice) / trailingPrevPrice;
+      }
+      bulk_state_periodTotal -= ret;
+      bulk_state_absTotal -= fabs(ret);
+      dev = ret - sp->optInMAR;
+      if( dev < 0.0 )
+      {
+         bulk_state_downTotal -= dev * dev;
+         bulk_state_nbBelow -= 1;
+      } else if( dev > 0.0 )
+      {
+         bulk_state_nbAbove -= 1;
+      }
+      /* Rebuild when the downside sum, or the sum of absolute returns, has
+       * shrunk below 1% of the largest one held since the last rebuild, or at
+       * least every 32 windows. The rounding a running sum carries scales
+       * with that peak, so once a large return leaves, the mean or the
+       * divisor can be all rounding.
+       */
+      bulk_state_barsSinceReseed -= 1;
+      if( windowDown < 0.01 * bulk_state_peakDown || windowAbs < 0.01 * bulk_state_peakAbs || bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = 32 * sp->optInTimePeriod;
+         bulk_state_windowStart = bulk_state_i - sp->optInTimePeriod + 1;
+         windowPrevPrice = sp->x_inReal[(bulk_state_windowStart - 1) & bulk_state_xMask];
+         windowTotal = 0.0;
+         windowDown = 0.0;
+         windowAbs = 0.0;
+         for( sp->j = bulk_state_windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+         {
+            price = sp->x_inReal[sp->j & bulk_state_xMask];
+            ret = 0.0;
+            if( windowPrevPrice != 0.0 )
+            {
+               ret = (price - windowPrevPrice) / windowPrevPrice;
+            }
+            windowPrevPrice = price;
+            windowTotal += ret;
+            windowAbs += fabs(ret);
+            dev = ret - sp->optInMAR;
+            if( dev < 0.0 )
+            {
+               windowDown += dev * dev;
+            }
+         }
+         bulk_state_peakDown = windowDown;
+         bulk_state_peakAbs = windowAbs;
+         /* Re-remove the trailing return so the carried state matches the
+          * path without a rebuild; the counts never drift.
+          */
+         price = sp->x_inReal[bulk_state_windowStart & bulk_state_xMask];
+         ret = 0.0;
+         if( sp->x_inReal[(bulk_state_windowStart - 1) & bulk_state_xMask] != 0.0 )
+         {
+            ret = (price - sp->x_inReal[(bulk_state_windowStart - 1) & bulk_state_xMask]) / sp->x_inReal[(bulk_state_windowStart - 1) & bulk_state_xMask];
+         }
+         bulk_state_periodTotal = windowTotal - ret;
+         bulk_state_absTotal = windowAbs - fabs(ret);
+         bulk_state_downTotal = windowDown;
+         dev = ret - sp->optInMAR;
+         if( dev < 0.0 )
+         {
+            bulk_state_downTotal -= dev * dev;
+         }
+      }
+      /* No downside is the plain quotient (ruled on #572): the mean excess
+       * is then positive exactly when some return beats the MAR, giving
+       * +Inf, and zero when every return equals it, giving NaN. The count
+       * stands in for the mean so rounding cannot flip either case.
+       * Annualize the per-bar ratio last, so an annualization of 1 is that
+       * ratio bit for bit.
+       */
+      excess = windowTotal * bulk_state_invPeriod - sp->optInMAR;
+      if( windowBelow == 0 )
+      {
+         windowDown = 0.0;
+         excess = (double)windowAbove;
+      }
+      ratio = excess / sqrt(windowDown * bulk_state_invPeriod);
+      *outReal= bulk_state_sqrtAnnual * ratio;
+      bulk_state_i += 1;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->absTotal = bulk_state_absTotal;
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->downTotal = bulk_state_downTotal;
+   sp->i = bulk_state_i;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->nbAbove = bulk_state_nbAbove;
+   sp->nbBelow = bulk_state_nbBelow;
+   sp->peakAbs = bulk_state_peakAbs;
+   sp->peakDown = bulk_state_peakDown;
+   sp->periodTotal = bulk_state_periodTotal;
+   sp->prevPrice = bulk_state_prevPrice;
+   sp->sqrtAnnual = bulk_state_sqrtAnnual;
+   sp->windowStart = bulk_state_windowStart;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SORTINO_Value( const TA_SORTINO_Stream *stream, double *outReal )
@@ -1300,35 +1485,5 @@ TA_LIB_API TA_RetCode TA_SORTINO_Clone( const TA_SORTINO_Stream *stream, TA_SORT
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SORTINO_PackState( const struct TA_SORTINO_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_SORTINO_UnpackState( struct TA_SORTINO_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

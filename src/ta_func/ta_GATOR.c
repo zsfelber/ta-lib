@@ -1380,7 +1380,6 @@ TA_LIB_API TA_RetCode TA_GATOR_Close( TA_GATOR_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_GATOR_UpdateMany( TA_GATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outUpper[], double outLower[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -1389,24 +1388,171 @@ TA_LIB_API TA_RetCode TA_GATOR_UpdateMany( TA_GATOR_Stream *stream, const double
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outUpper ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outLower ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_GATOR_StepImpl( stream, inHigh[i], inLow[i], &outUpper[i], &outLower[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outUpper = outUpper[i];
-      stream->cur_outLower = outLower[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outUpper) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outLower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outUpper ? (uintptr_t)outUpper - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outUpper < (size_t)nbBars * sizeof(*outUpper) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outLower ? (uintptr_t)outLower - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outLower < (size_t)nbBars * sizeof(*outLower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outUpper ? (uintptr_t)outUpper - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outUpper < (size_t)nbBars * sizeof(*outUpper) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outLower ? (uintptr_t)outLower - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outLower < (size_t)nbBars * sizeof(*outLower) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outUpper <= (uintptr_t)outLower ? (uintptr_t)outLower - (uintptr_t)outUpper < (size_t)nbBars * sizeof(*outUpper) : (uintptr_t)outUpper - (uintptr_t)outLower < (size_t)nbBars * sizeof(*outLower) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_GATOR_UpdateManyInternal( stream, inHigh, inLow, nbBars, outUpper, outLower );
 }
 
 TA_RetCode TA_GATOR_UpdateManyInternal( struct TA_GATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outUpper[], double outLower[] )
 {
-   return TA_GATOR_UpdateMany( stream, inHigh, inLow, nbBars, outUpper, outLower );
+   struct TA_GATOR_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outLower;
+   double bulk_state_cur_outUpper;
+   int bulk_state_lagCap0;
+   int bulk_state_lagCap1;
+   int bulk_state_lagCap2;
+   int bulk_state_lagCap3;
+   int bulk_state_lagPos0;
+   int bulk_state_lagPos1;
+   int bulk_state_lagPos2;
+   int bulk_state_lagPos3;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outUpper = outUpper;
+   double *bulk_output_outLower = outLower;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outLower = sp->cur_outLower;
+   bulk_state_cur_outUpper = sp->cur_outUpper;
+   bulk_state_lagCap0 = sp->lagCap0;
+   bulk_state_lagCap1 = sp->lagCap1;
+   bulk_state_lagCap2 = sp->lagCap2;
+   bulk_state_lagCap3 = sp->lagCap3;
+   bulk_state_lagPos0 = sp->lagPos0;
+   bulk_state_lagPos1 = sp->lagPos1;
+   bulk_state_lagPos2 = sp->lagPos2;
+   bulk_state_lagPos3 = sp->lagPos3;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outUpper = &bulk_output_outUpper[i];
+      double *outLower = &bulk_output_outLower[i];
+      double cur_tempMP = 0.0;
+      double cur_tempA = 0.0;
+      double cur_tempB = 0.0;
+      double cur_outUpper = 0.0;
+      double cur_outLower = 0.0;
+      double lagIn0 = 0.0;
+      double lagTap0_0 = 0.0;
+      double lagIn1 = 0.0;
+      double lagTap1_0 = 0.0;
+      double lagIn2 = 0.0;
+      double lagTap2_0 = 0.0;
+      double lagIn3 = 0.0;
+      double lagTap3_0 = 0.0;
+      int lagCapL0 = 0;
+      int lagPosL0 = 0;
+      int lagCapL1 = 0;
+      int lagPosL1 = 0;
+      int lagCapL2 = 0;
+      int lagPosL2 = 0;
+      int lagCapL3 = 0;
+      int lagPosL3 = 0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_MEDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempMP );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_RMA_Update( sp->sub1, cur_tempMP, &cur_tempA );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      lagIn0 = cur_tempA;
+      {
+         TA_RetCode subRc = TA_RMA_Update( sp->sub2, cur_tempMP, &cur_tempB );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      lagIn1 = cur_tempB;
+      /* Combine map (batch tail, per bar). */
+      lagTap0_0 = sp->lagBuf0[bulk_state_lagPos0];
+      lagTap0_0 = (bulk_state_lagCap0 == 0) ? lagIn0 : lagTap0_0;
+      lagTap1_0 = sp->lagBuf1[bulk_state_lagPos1];
+      lagTap1_0 = (bulk_state_lagCap1 == 0) ? lagIn1 : lagTap1_0;
+      cur_outUpper = fabs(lagTap0_0 - lagTap1_0);
+      {
+         TA_RetCode subRc = TA_RMA_Update( sp->sub3, cur_tempMP, &cur_tempA );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      lagIn2 = cur_tempA;
+      {
+         TA_RetCode subRc = TA_RMA_Update( sp->sub4, cur_tempMP, &cur_tempB );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      lagIn3 = cur_tempB;
+      /* Combine map (batch tail, per bar). */
+      lagTap2_0 = sp->lagBuf2[bulk_state_lagPos2];
+      lagTap2_0 = (bulk_state_lagCap2 == 0) ? lagIn2 : lagTap2_0;
+      lagTap3_0 = sp->lagBuf3[bulk_state_lagPos3];
+      lagTap3_0 = (bulk_state_lagCap3 == 0) ? lagIn3 : lagTap3_0;
+      cur_outLower = (lagTap2_0 < lagTap3_0) ? lagTap2_0 - lagTap3_0 : lagTap3_0 - lagTap2_0;
+      lagCapL0 = bulk_state_lagCap0;
+      lagPosL0 = bulk_state_lagPos0;
+      sp->lagBuf0[lagPosL0] = lagIn0;
+      lagPosL0 = lagPosL0 + 1;
+      if( lagPosL0 >= lagCapL0 )
+      {
+         lagPosL0 = 0;
+      }
+      bulk_state_lagPos0 = lagPosL0;
+      lagCapL1 = bulk_state_lagCap1;
+      lagPosL1 = bulk_state_lagPos1;
+      sp->lagBuf1[lagPosL1] = lagIn1;
+      lagPosL1 = lagPosL1 + 1;
+      if( lagPosL1 >= lagCapL1 )
+      {
+         lagPosL1 = 0;
+      }
+      bulk_state_lagPos1 = lagPosL1;
+      lagCapL2 = bulk_state_lagCap2;
+      lagPosL2 = bulk_state_lagPos2;
+      sp->lagBuf2[lagPosL2] = lagIn2;
+      lagPosL2 = lagPosL2 + 1;
+      if( lagPosL2 >= lagCapL2 )
+      {
+         lagPosL2 = 0;
+      }
+      bulk_state_lagPos2 = lagPosL2;
+      lagCapL3 = bulk_state_lagCap3;
+      lagPosL3 = bulk_state_lagPos3;
+      sp->lagBuf3[lagPosL3] = lagIn3;
+      lagPosL3 = lagPosL3 + 1;
+      if( lagPosL3 >= lagCapL3 )
+      {
+         lagPosL3 = 0;
+      }
+      bulk_state_lagPos3 = lagPosL3;
+      *outUpper = cur_outUpper;
+      *outLower = cur_outLower;
+      bulk_state_cur_outUpper = *outUpper;
+      bulk_state_cur_outLower = *outLower;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outLower = bulk_state_cur_outLower;
+   sp->cur_outUpper = bulk_state_cur_outUpper;
+   sp->lagCap0 = bulk_state_lagCap0;
+   sp->lagCap1 = bulk_state_lagCap1;
+   sp->lagCap2 = bulk_state_lagCap2;
+   sp->lagCap3 = bulk_state_lagCap3;
+   sp->lagPos0 = bulk_state_lagPos0;
+   sp->lagPos1 = bulk_state_lagPos1;
+   sp->lagPos2 = bulk_state_lagPos2;
+   sp->lagPos3 = bulk_state_lagPos3;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_GATOR_Value( const TA_GATOR_Stream *stream, double *outUpper, double *outLower )
@@ -1490,115 +1636,5 @@ TA_LIB_API TA_RetCode TA_GATOR_Clone( const TA_GATOR_Stream *stream, TA_GATOR_St
      if( subRc != TA_SUCCESS ) { TA_GATOR_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_GATOR_PackState( const struct TA_GATOR_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->lagBuf0 )
-   {
-      size_t count = (size_t)(sp->lagCap0 > 0 ? sp->lagCap0 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->lagBuf0, bytes );
-      used += bytes;
-   }
-   if( sp->lagBuf1 )
-   {
-      size_t count = (size_t)(sp->lagCap1 > 0 ? sp->lagCap1 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->lagBuf1, bytes );
-      used += bytes;
-   }
-   if( sp->lagBuf2 )
-   {
-      size_t count = (size_t)(sp->lagCap2 > 0 ? sp->lagCap2 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->lagBuf2, bytes );
-      used += bytes;
-   }
-   if( sp->lagBuf3 )
-   {
-      size_t count = (size_t)(sp->lagCap3 > 0 ? sp->lagCap3 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->lagBuf3, bytes );
-      used += bytes;
-   }
-   if( sp->sub0 )
-   {
-      bytes = TA_MEDPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_RMA_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub2 )
-   {
-      bytes = TA_RMA_PackState( sp->sub2, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub3 )
-   {
-      bytes = TA_RMA_PackState( sp->sub3, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub4 )
-   {
-      bytes = TA_RMA_PackState( sp->sub4, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_GATOR_UnpackState( struct TA_GATOR_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->lagBuf0 )
-   {
-      size_t bytes = (size_t)(sp->lagCap0 > 0 ? sp->lagCap0 : 1) * sizeof(double);
-      memcpy( sp->lagBuf0, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->lagBuf1 )
-   {
-      size_t bytes = (size_t)(sp->lagCap1 > 0 ? sp->lagCap1 : 1) * sizeof(double);
-      memcpy( sp->lagBuf1, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->lagBuf2 )
-   {
-      size_t bytes = (size_t)(sp->lagCap2 > 0 ? sp->lagCap2 : 1) * sizeof(double);
-      memcpy( sp->lagBuf2, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->lagBuf3 )
-   {
-      size_t bytes = (size_t)(sp->lagCap3 > 0 ? sp->lagCap3 : 1) * sizeof(double);
-      memcpy( sp->lagBuf3, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->sub0 ) TA_MEDPRICE_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_RMA_UnpackState( sp->sub1, &cursor );
-   if( sp->sub2 ) TA_RMA_UnpackState( sp->sub2, &cursor );
-   if( sp->sub3 ) TA_RMA_UnpackState( sp->sub3, &cursor );
-   if( sp->sub4 ) TA_RMA_UnpackState( sp->sub4, &cursor );
-   *src = cursor;
 }
 

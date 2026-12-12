@@ -139,9 +139,8 @@ TA_LIB_API TA_RetCode TA_AC_Update( TA_AC_Stream *stream, double inHigh, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_AC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_AC_UpdateMany( TA_AC_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -243,9 +242,8 @@ TA_LIB_API TA_RetCode TA_ACCBANDS_Update( TA_ACCBANDS_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ACCBANDS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ACCBANDS_UpdateMany( TA_ACCBANDS_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 ;
@@ -331,9 +329,8 @@ TA_LIB_API TA_RetCode TA_ACOS_Update( TA_ACOS_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ACOS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ACOS_UpdateMany( TA_ACOS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -425,9 +422,8 @@ TA_LIB_API TA_RetCode TA_AD_Update( TA_AD_Stream *stream, double inHigh, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_AD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_AD_UpdateMany( TA_AD_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -515,9 +511,8 @@ TA_LIB_API TA_RetCode TA_ADD_Update( TA_ADD_Stream *stream, double inReal0, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ADD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ADD_UpdateMany( TA_ADD_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
 ;
@@ -623,9 +618,8 @@ TA_LIB_API TA_RetCode TA_ADOSC_Update( TA_ADOSC_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ADOSC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ADOSC_UpdateMany( TA_ADOSC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -721,9 +715,8 @@ TA_LIB_API TA_RetCode TA_ADR_Update( TA_ADR_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ADR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ADR_UpdateMany( TA_ADR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -821,9 +814,8 @@ TA_LIB_API TA_RetCode TA_ADX_Update( TA_ADX_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ADX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ADX_UpdateMany( TA_ADX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -921,9 +913,8 @@ TA_LIB_API TA_RetCode TA_ADXR_Update( TA_ADXR_Stream *stream, double inHigh, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ADXR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ADXR_UpdateMany( TA_ADXR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -1053,9 +1044,8 @@ TA_LIB_API TA_RetCode TA_ALLIGATOR_Update( TA_ALLIGATOR_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ALLIGATOR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ALLIGATOR_UpdateMany( TA_ALLIGATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outJaw[], double outTeeth[], double outLips[] );
 ;
@@ -1161,9 +1151,8 @@ TA_LIB_API TA_RetCode TA_ALMA_Update( TA_ALMA_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ALMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ALMA_UpdateMany( TA_ALMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -1265,9 +1254,8 @@ TA_LIB_API TA_RetCode TA_AO_Update( TA_AO_Stream *stream, double inHigh, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_AO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_AO_UpdateMany( TA_AO_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -1372,9 +1360,8 @@ TA_LIB_API TA_RetCode TA_APO_Update( TA_APO_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_APO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_APO_UpdateMany( TA_APO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -1472,9 +1459,8 @@ TA_LIB_API TA_RetCode TA_AROON_Update( TA_AROON_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_AROON_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_AROON_UpdateMany( TA_AROON_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outAroonDown[], double outAroonUp[] );
 ;
@@ -1570,9 +1556,8 @@ TA_LIB_API TA_RetCode TA_AROONOSC_Update( TA_AROONOSC_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_AROONOSC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_AROONOSC_UpdateMany( TA_AROONOSC_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -1672,9 +1657,8 @@ TA_LIB_API TA_RetCode TA_ASI_Update( TA_ASI_Stream *stream, double inOpen, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ASI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ASI_UpdateMany( TA_ASI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -1760,9 +1744,8 @@ TA_LIB_API TA_RetCode TA_ASIN_Update( TA_ASIN_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ASIN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ASIN_UpdateMany( TA_ASIN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -1848,9 +1831,8 @@ TA_LIB_API TA_RetCode TA_ATAN_Update( TA_ATAN_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ATAN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ATAN_UpdateMany( TA_ATAN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -1948,9 +1930,8 @@ TA_LIB_API TA_RetCode TA_ATR_Update( TA_ATR_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ATR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ATR_UpdateMany( TA_ATR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -2044,9 +2025,8 @@ TA_LIB_API TA_RetCode TA_AVGDEV_Update( TA_AVGDEV_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_AVGDEV_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_AVGDEV_UpdateMany( TA_AVGDEV_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -2138,9 +2118,8 @@ TA_LIB_API TA_RetCode TA_AVGPRICE_Update( TA_AVGPRICE_Stream *stream, double inO
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_AVGPRICE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_AVGPRICE_UpdateMany( TA_AVGPRICE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -2255,9 +2234,8 @@ TA_LIB_API TA_RetCode TA_BBANDS_Update( TA_BBANDS_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_BBANDS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_BBANDS_UpdateMany( TA_BBANDS_Stream *stream, const double inReal[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 ;
@@ -2368,9 +2346,8 @@ TA_LIB_API TA_RetCode TA_BBW_Update( TA_BBW_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_BBW_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_BBW_UpdateMany( TA_BBW_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -2466,9 +2443,8 @@ TA_LIB_API TA_RetCode TA_BETA_Update( TA_BETA_Stream *stream, double inReal0, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_BETA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_BETA_UpdateMany( TA_BETA_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
 ;
@@ -2560,9 +2536,8 @@ TA_LIB_API TA_RetCode TA_BOP_Update( TA_BOP_Stream *stream, double inOpen, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_BOP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_BOP_UpdateMany( TA_BOP_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -2660,9 +2635,8 @@ TA_LIB_API TA_RetCode TA_CCI_Update( TA_CCI_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CCI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CCI_UpdateMany( TA_CCI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -2754,9 +2728,8 @@ TA_LIB_API TA_RetCode TA_CDL2CROWS_Update( TA_CDL2CROWS_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDL2CROWS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDL2CROWS_UpdateMany( TA_CDL2CROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -2848,9 +2821,8 @@ TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_Update( TA_CDL3BLACKCROWS_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDL3BLACKCROWS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDL3BLACKCROWS_UpdateMany( TA_CDL3BLACKCROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -2942,9 +2914,8 @@ TA_LIB_API TA_RetCode TA_CDL3INSIDE_Update( TA_CDL3INSIDE_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDL3INSIDE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDL3INSIDE_UpdateMany( TA_CDL3INSIDE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3036,9 +3007,8 @@ TA_LIB_API TA_RetCode TA_CDL3LINESTRIKE_Update( TA_CDL3LINESTRIKE_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDL3LINESTRIKE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDL3LINESTRIKE_UpdateMany( TA_CDL3LINESTRIKE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3130,9 +3100,8 @@ TA_LIB_API TA_RetCode TA_CDL3OUTSIDE_Update( TA_CDL3OUTSIDE_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDL3OUTSIDE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDL3OUTSIDE_UpdateMany( TA_CDL3OUTSIDE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3224,9 +3193,8 @@ TA_LIB_API TA_RetCode TA_CDL3STARSINSOUTH_Update( TA_CDL3STARSINSOUTH_Stream *st
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDL3STARSINSOUTH_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDL3STARSINSOUTH_UpdateMany( TA_CDL3STARSINSOUTH_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3318,9 +3286,8 @@ TA_LIB_API TA_RetCode TA_CDL3WHITESOLDIERS_Update( TA_CDL3WHITESOLDIERS_Stream *
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDL3WHITESOLDIERS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDL3WHITESOLDIERS_UpdateMany( TA_CDL3WHITESOLDIERS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3420,9 +3387,8 @@ TA_LIB_API TA_RetCode TA_CDLABANDONEDBABY_Update( TA_CDLABANDONEDBABY_Stream *st
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLABANDONEDBABY_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLABANDONEDBABY_UpdateMany( TA_CDLABANDONEDBABY_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3514,9 +3480,8 @@ TA_LIB_API TA_RetCode TA_CDLADVANCEBLOCK_Update( TA_CDLADVANCEBLOCK_Stream *stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLADVANCEBLOCK_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLADVANCEBLOCK_UpdateMany( TA_CDLADVANCEBLOCK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3608,9 +3573,8 @@ TA_LIB_API TA_RetCode TA_CDLBELTHOLD_Update( TA_CDLBELTHOLD_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLBELTHOLD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLBELTHOLD_UpdateMany( TA_CDLBELTHOLD_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3702,9 +3666,8 @@ TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_Update( TA_CDLBREAKAWAY_Stream *stream, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLBREAKAWAY_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLBREAKAWAY_UpdateMany( TA_CDLBREAKAWAY_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3796,9 +3759,8 @@ TA_LIB_API TA_RetCode TA_CDLCLOSINGMARUBOZU_Update( TA_CDLCLOSINGMARUBOZU_Stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLCLOSINGMARUBOZU_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLCLOSINGMARUBOZU_UpdateMany( TA_CDLCLOSINGMARUBOZU_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3890,9 +3852,8 @@ TA_LIB_API TA_RetCode TA_CDLCONCEALBABYSWALL_Update( TA_CDLCONCEALBABYSWALL_Stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLCONCEALBABYSWALL_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLCONCEALBABYSWALL_UpdateMany( TA_CDLCONCEALBABYSWALL_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -3984,9 +3945,8 @@ TA_LIB_API TA_RetCode TA_CDLCOUNTERATTACK_Update( TA_CDLCOUNTERATTACK_Stream *st
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLCOUNTERATTACK_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLCOUNTERATTACK_UpdateMany( TA_CDLCOUNTERATTACK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4086,9 +4046,8 @@ TA_LIB_API TA_RetCode TA_CDLDARKCLOUDCOVER_Update( TA_CDLDARKCLOUDCOVER_Stream *
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLDARKCLOUDCOVER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLDARKCLOUDCOVER_UpdateMany( TA_CDLDARKCLOUDCOVER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4180,9 +4139,8 @@ TA_LIB_API TA_RetCode TA_CDLDOJI_Update( TA_CDLDOJI_Stream *stream, double inOpe
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLDOJI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLDOJI_UpdateMany( TA_CDLDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4274,9 +4232,8 @@ TA_LIB_API TA_RetCode TA_CDLDOJISTAR_Update( TA_CDLDOJISTAR_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLDOJISTAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLDOJISTAR_UpdateMany( TA_CDLDOJISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4368,9 +4325,8 @@ TA_LIB_API TA_RetCode TA_CDLDRAGONFLYDOJI_Update( TA_CDLDRAGONFLYDOJI_Stream *st
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLDRAGONFLYDOJI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLDRAGONFLYDOJI_UpdateMany( TA_CDLDRAGONFLYDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4462,9 +4418,8 @@ TA_LIB_API TA_RetCode TA_CDLENGULFING_Update( TA_CDLENGULFING_Stream *stream, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLENGULFING_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLENGULFING_UpdateMany( TA_CDLENGULFING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4564,9 +4519,8 @@ TA_LIB_API TA_RetCode TA_CDLEVENINGDOJISTAR_Update( TA_CDLEVENINGDOJISTAR_Stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLEVENINGDOJISTAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLEVENINGDOJISTAR_UpdateMany( TA_CDLEVENINGDOJISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4666,9 +4620,8 @@ TA_LIB_API TA_RetCode TA_CDLEVENINGSTAR_Update( TA_CDLEVENINGSTAR_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLEVENINGSTAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLEVENINGSTAR_UpdateMany( TA_CDLEVENINGSTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4760,9 +4713,8 @@ TA_LIB_API TA_RetCode TA_CDLGAPSIDESIDEWHITE_Update( TA_CDLGAPSIDESIDEWHITE_Stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLGAPSIDESIDEWHITE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLGAPSIDESIDEWHITE_UpdateMany( TA_CDLGAPSIDESIDEWHITE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4854,9 +4806,8 @@ TA_LIB_API TA_RetCode TA_CDLGRAVESTONEDOJI_Update( TA_CDLGRAVESTONEDOJI_Stream *
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLGRAVESTONEDOJI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLGRAVESTONEDOJI_UpdateMany( TA_CDLGRAVESTONEDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -4948,9 +4899,8 @@ TA_LIB_API TA_RetCode TA_CDLHAMMER_Update( TA_CDLHAMMER_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHAMMER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHAMMER_UpdateMany( TA_CDLHAMMER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5042,9 +4992,8 @@ TA_LIB_API TA_RetCode TA_CDLHANGINGMAN_Update( TA_CDLHANGINGMAN_Stream *stream, 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHANGINGMAN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHANGINGMAN_UpdateMany( TA_CDLHANGINGMAN_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5136,9 +5085,8 @@ TA_LIB_API TA_RetCode TA_CDLHARAMI_Update( TA_CDLHARAMI_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHARAMI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHARAMI_UpdateMany( TA_CDLHARAMI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5230,9 +5178,8 @@ TA_LIB_API TA_RetCode TA_CDLHARAMICROSS_Update( TA_CDLHARAMICROSS_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHARAMICROSS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHARAMICROSS_UpdateMany( TA_CDLHARAMICROSS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5324,9 +5271,8 @@ TA_LIB_API TA_RetCode TA_CDLHIGHWAVE_Update( TA_CDLHIGHWAVE_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHIGHWAVE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHIGHWAVE_UpdateMany( TA_CDLHIGHWAVE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5418,9 +5364,8 @@ TA_LIB_API TA_RetCode TA_CDLHIKKAKE_Update( TA_CDLHIKKAKE_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHIKKAKE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHIKKAKE_UpdateMany( TA_CDLHIKKAKE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5512,9 +5457,8 @@ TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_Update( TA_CDLHIKKAKEMOD_Stream *stream, 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHIKKAKEMOD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHIKKAKEMOD_UpdateMany( TA_CDLHIKKAKEMOD_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5606,9 +5550,8 @@ TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_Update( TA_CDLHOMINGPIGEON_Stream *stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLHOMINGPIGEON_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLHOMINGPIGEON_UpdateMany( TA_CDLHOMINGPIGEON_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5700,9 +5643,8 @@ TA_LIB_API TA_RetCode TA_CDLIDENTICAL3CROWS_Update( TA_CDLIDENTICAL3CROWS_Stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLIDENTICAL3CROWS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLIDENTICAL3CROWS_UpdateMany( TA_CDLIDENTICAL3CROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5794,9 +5736,8 @@ TA_LIB_API TA_RetCode TA_CDLINNECK_Update( TA_CDLINNECK_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLINNECK_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLINNECK_UpdateMany( TA_CDLINNECK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5888,9 +5829,8 @@ TA_LIB_API TA_RetCode TA_CDLINVERTEDHAMMER_Update( TA_CDLINVERTEDHAMMER_Stream *
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLINVERTEDHAMMER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLINVERTEDHAMMER_UpdateMany( TA_CDLINVERTEDHAMMER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -5982,9 +5922,8 @@ TA_LIB_API TA_RetCode TA_CDLKICKING_Update( TA_CDLKICKING_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLKICKING_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLKICKING_UpdateMany( TA_CDLKICKING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6076,9 +6015,8 @@ TA_LIB_API TA_RetCode TA_CDLKICKINGBYLENGTH_Update( TA_CDLKICKINGBYLENGTH_Stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLKICKINGBYLENGTH_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLKICKINGBYLENGTH_UpdateMany( TA_CDLKICKINGBYLENGTH_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6170,9 +6108,8 @@ TA_LIB_API TA_RetCode TA_CDLLADDERBOTTOM_Update( TA_CDLLADDERBOTTOM_Stream *stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLLADDERBOTTOM_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLLADDERBOTTOM_UpdateMany( TA_CDLLADDERBOTTOM_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6264,9 +6201,8 @@ TA_LIB_API TA_RetCode TA_CDLLONGLEGGEDDOJI_Update( TA_CDLLONGLEGGEDDOJI_Stream *
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLLONGLEGGEDDOJI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLLONGLEGGEDDOJI_UpdateMany( TA_CDLLONGLEGGEDDOJI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6358,9 +6294,8 @@ TA_LIB_API TA_RetCode TA_CDLLONGLINE_Update( TA_CDLLONGLINE_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLLONGLINE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLLONGLINE_UpdateMany( TA_CDLLONGLINE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6452,9 +6387,8 @@ TA_LIB_API TA_RetCode TA_CDLMARUBOZU_Update( TA_CDLMARUBOZU_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLMARUBOZU_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLMARUBOZU_UpdateMany( TA_CDLMARUBOZU_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6546,9 +6480,8 @@ TA_LIB_API TA_RetCode TA_CDLMATCHINGLOW_Update( TA_CDLMATCHINGLOW_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLMATCHINGLOW_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLMATCHINGLOW_UpdateMany( TA_CDLMATCHINGLOW_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6648,9 +6581,8 @@ TA_LIB_API TA_RetCode TA_CDLMATHOLD_Update( TA_CDLMATHOLD_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLMATHOLD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLMATHOLD_UpdateMany( TA_CDLMATHOLD_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6750,9 +6682,8 @@ TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_Update( TA_CDLMORNINGDOJISTAR_Stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLMORNINGDOJISTAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLMORNINGDOJISTAR_UpdateMany( TA_CDLMORNINGDOJISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6852,9 +6783,8 @@ TA_LIB_API TA_RetCode TA_CDLMORNINGSTAR_Update( TA_CDLMORNINGSTAR_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLMORNINGSTAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLMORNINGSTAR_UpdateMany( TA_CDLMORNINGSTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -6946,9 +6876,8 @@ TA_LIB_API TA_RetCode TA_CDLONNECK_Update( TA_CDLONNECK_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLONNECK_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLONNECK_UpdateMany( TA_CDLONNECK_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7040,9 +6969,8 @@ TA_LIB_API TA_RetCode TA_CDLPIERCING_Update( TA_CDLPIERCING_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLPIERCING_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLPIERCING_UpdateMany( TA_CDLPIERCING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7134,9 +7062,8 @@ TA_LIB_API TA_RetCode TA_CDLRICKSHAWMAN_Update( TA_CDLRICKSHAWMAN_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLRICKSHAWMAN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLRICKSHAWMAN_UpdateMany( TA_CDLRICKSHAWMAN_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7228,9 +7155,8 @@ TA_LIB_API TA_RetCode TA_CDLRISEFALL3METHODS_Update( TA_CDLRISEFALL3METHODS_Stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLRISEFALL3METHODS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLRISEFALL3METHODS_UpdateMany( TA_CDLRISEFALL3METHODS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7322,9 +7248,8 @@ TA_LIB_API TA_RetCode TA_CDLSEPARATINGLINES_Update( TA_CDLSEPARATINGLINES_Stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLSEPARATINGLINES_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLSEPARATINGLINES_UpdateMany( TA_CDLSEPARATINGLINES_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7416,9 +7341,8 @@ TA_LIB_API TA_RetCode TA_CDLSHOOTINGSTAR_Update( TA_CDLSHOOTINGSTAR_Stream *stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLSHOOTINGSTAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLSHOOTINGSTAR_UpdateMany( TA_CDLSHOOTINGSTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7510,9 +7434,8 @@ TA_LIB_API TA_RetCode TA_CDLSHORTLINE_Update( TA_CDLSHORTLINE_Stream *stream, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLSHORTLINE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLSHORTLINE_UpdateMany( TA_CDLSHORTLINE_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7604,9 +7527,8 @@ TA_LIB_API TA_RetCode TA_CDLSPINNINGTOP_Update( TA_CDLSPINNINGTOP_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLSPINNINGTOP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLSPINNINGTOP_UpdateMany( TA_CDLSPINNINGTOP_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7698,9 +7620,8 @@ TA_LIB_API TA_RetCode TA_CDLSTALLEDPATTERN_Update( TA_CDLSTALLEDPATTERN_Stream *
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLSTALLEDPATTERN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLSTALLEDPATTERN_UpdateMany( TA_CDLSTALLEDPATTERN_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7792,9 +7713,8 @@ TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_Update( TA_CDLSTICKSANDWICH_Stream *st
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLSTICKSANDWICH_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLSTICKSANDWICH_UpdateMany( TA_CDLSTICKSANDWICH_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7886,9 +7806,8 @@ TA_LIB_API TA_RetCode TA_CDLTAKURI_Update( TA_CDLTAKURI_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLTAKURI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLTAKURI_UpdateMany( TA_CDLTAKURI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -7980,9 +7899,8 @@ TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_Update( TA_CDLTASUKIGAP_Stream *stream, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLTASUKIGAP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLTASUKIGAP_UpdateMany( TA_CDLTASUKIGAP_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -8074,9 +7992,8 @@ TA_LIB_API TA_RetCode TA_CDLTHRUSTING_Update( TA_CDLTHRUSTING_Stream *stream, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLTHRUSTING_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLTHRUSTING_UpdateMany( TA_CDLTHRUSTING_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -8168,9 +8085,8 @@ TA_LIB_API TA_RetCode TA_CDLTRISTAR_Update( TA_CDLTRISTAR_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLTRISTAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLTRISTAR_UpdateMany( TA_CDLTRISTAR_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -8262,9 +8178,8 @@ TA_LIB_API TA_RetCode TA_CDLUNIQUE3RIVER_Update( TA_CDLUNIQUE3RIVER_Stream *stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLUNIQUE3RIVER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLUNIQUE3RIVER_UpdateMany( TA_CDLUNIQUE3RIVER_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -8356,9 +8271,8 @@ TA_LIB_API TA_RetCode TA_CDLUPSIDEGAP2CROWS_Update( TA_CDLUPSIDEGAP2CROWS_Stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLUPSIDEGAP2CROWS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLUPSIDEGAP2CROWS_UpdateMany( TA_CDLUPSIDEGAP2CROWS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -8450,9 +8364,8 @@ TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_Update( TA_CDLXSIDEGAP3METHODS_Stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CDLXSIDEGAP3METHODS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CDLXSIDEGAP3METHODS_UpdateMany( TA_CDLXSIDEGAP3METHODS_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, int outInteger[] );
 ;
@@ -8558,9 +8471,8 @@ TA_LIB_API TA_RetCode TA_CE_Update( TA_CE_Stream *stream, double inHigh, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CE_UpdateMany( TA_CE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealLong[], double outRealShort[] );
 ;
@@ -8646,9 +8558,8 @@ TA_LIB_API TA_RetCode TA_CEIL_Update( TA_CEIL_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CEIL_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CEIL_UpdateMany( TA_CEIL_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -8742,9 +8653,8 @@ TA_LIB_API TA_RetCode TA_CG_Update( TA_CG_Stream *stream, double inReal, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CG_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CG_UpdateMany( TA_CG_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -8842,9 +8752,8 @@ TA_LIB_API TA_RetCode TA_CHOP_Update( TA_CHOP_Stream *stream, double inHigh, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CHOP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CHOP_UpdateMany( TA_CHOP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -8942,9 +8851,8 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Update( TA_CHOPTR_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CHOPTR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CHOPTR_UpdateMany( TA_CHOPTR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -9056,9 +8964,8 @@ TA_LIB_API TA_RetCode TA_CKSP_Update( TA_CKSP_Stream *stream, double inHigh, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CKSP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CKSP_UpdateMany( TA_CKSP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outHighStop[], double outLowStop[] );
 ;
@@ -9158,9 +9065,8 @@ TA_LIB_API TA_RetCode TA_CMF_Update( TA_CMF_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CMF_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CMF_UpdateMany( TA_CMF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -9254,9 +9160,8 @@ TA_LIB_API TA_RetCode TA_CMO_Update( TA_CMO_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CMO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CMO_UpdateMany( TA_CMO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -9350,9 +9255,8 @@ TA_LIB_API TA_RetCode TA_CMOU_Update( TA_CMOU_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CMOU_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CMOU_UpdateMany( TA_CMOU_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -9458,9 +9362,8 @@ TA_LIB_API TA_RetCode TA_COPPOCK_Update( TA_COPPOCK_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_COPPOCK_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_COPPOCK_UpdateMany( TA_COPPOCK_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -9556,9 +9459,8 @@ TA_LIB_API TA_RetCode TA_CORREL_Update( TA_CORREL_Stream *stream, double inReal0
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CORREL_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CORREL_UpdateMany( TA_CORREL_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
 ;
@@ -9644,9 +9546,8 @@ TA_LIB_API TA_RetCode TA_COS_Update( TA_COS_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_COS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_COS_UpdateMany( TA_COS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -9732,9 +9633,8 @@ TA_LIB_API TA_RetCode TA_COSH_Update( TA_COSH_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_COSH_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_COSH_UpdateMany( TA_COSH_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -9828,9 +9728,8 @@ TA_LIB_API TA_RetCode TA_CPR_Update( TA_CPR_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CPR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CPR_UpdateMany( TA_CPR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 ;
@@ -9936,9 +9835,8 @@ TA_LIB_API TA_RetCode TA_CRSI_Update( TA_CRSI_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CRSI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CRSI_UpdateMany( TA_CRSI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -10032,9 +9930,8 @@ TA_LIB_API TA_RetCode TA_CTI_Update( TA_CTI_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CTI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CTI_UpdateMany( TA_CTI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -10120,9 +10017,8 @@ TA_LIB_API TA_RetCode TA_CUMSUM_Update( TA_CUMSUM_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CUMSUM_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CUMSUM_UpdateMany( TA_CUMSUM_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -10224,9 +10120,8 @@ TA_LIB_API TA_RetCode TA_CVI_Update( TA_CVI_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_CVI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_CVI_UpdateMany( TA_CVI_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -10320,9 +10215,8 @@ TA_LIB_API TA_RetCode TA_DEMA_Update( TA_DEMA_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_DEMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_DEMA_UpdateMany( TA_DEMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -10410,9 +10304,8 @@ TA_LIB_API TA_RetCode TA_DIV_Update( TA_DIV_Stream *stream, double inReal0, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_DIV_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_DIV_UpdateMany( TA_DIV_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
 ;
@@ -10512,9 +10405,8 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_Update( TA_DONCHIAN_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_DONCHIAN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_DONCHIAN_UpdateMany( TA_DONCHIAN_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 ;
@@ -10626,9 +10518,8 @@ TA_LIB_API TA_RetCode TA_DOSC_Update( TA_DOSC_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_DOSC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_DOSC_UpdateMany( TA_DOSC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -10722,9 +10613,8 @@ TA_LIB_API TA_RetCode TA_DPO_Update( TA_DPO_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_DPO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_DPO_UpdateMany( TA_DPO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -10822,9 +10712,8 @@ TA_LIB_API TA_RetCode TA_DX_Update( TA_DX_Stream *stream, double inHigh, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_DX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_DX_UpdateMany( TA_DX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -10920,9 +10809,8 @@ TA_LIB_API TA_RetCode TA_EFI_Update( TA_EFI_Stream *stream, double inClose, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_EFI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_EFI_UpdateMany( TA_EFI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -11016,9 +10904,8 @@ TA_LIB_API TA_RetCode TA_EMA_Update( TA_EMA_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_EMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_EMA_UpdateMany( TA_EMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -11122,9 +11009,8 @@ TA_LIB_API TA_RetCode TA_EMV_Update( TA_EMV_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_EMV_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_EMV_UpdateMany( TA_EMV_Stream *stream, const double inHigh[], const double inLow[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -11218,9 +11104,8 @@ TA_LIB_API TA_RetCode TA_ER_Update( TA_ER_Stream *stream, double inReal, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ER_UpdateMany( TA_ER_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -11320,9 +11205,8 @@ TA_LIB_API TA_RetCode TA_ERI_Update( TA_ERI_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ERI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ERI_UpdateMany( TA_ERI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outBullPower[], double outBearPower[] );
 ;
@@ -11408,9 +11292,8 @@ TA_LIB_API TA_RetCode TA_EXP_Update( TA_EXP_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_EXP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_EXP_UpdateMany( TA_EXP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -11508,9 +11391,8 @@ TA_LIB_API TA_RetCode TA_FISHER_Update( TA_FISHER_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_FISHER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_FISHER_UpdateMany( TA_FISHER_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outFisher[], double outTrigger[] );
 ;
@@ -11596,9 +11478,8 @@ TA_LIB_API TA_RetCode TA_FLOOR_Update( TA_FLOOR_Stream *stream, double inReal, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_FLOOR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_FLOOR_UpdateMany( TA_FLOOR_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -11692,9 +11573,8 @@ TA_LIB_API TA_RetCode TA_FOSC_Update( TA_FOSC_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_FOSC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_FOSC_UpdateMany( TA_FOSC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -11798,9 +11678,8 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Update( TA_FRACTAL_Stream *stream, double inHig
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_FRACTAL_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_FRACTAL_UpdateMany( TA_FRACTAL_Stream *stream, const double inHigh[], const double inLow[], int nbBars, int outSwingHigh[], int outSwingLow[] );
 ;
@@ -11896,9 +11775,8 @@ TA_LIB_API TA_RetCode TA_FRAMA_Update( TA_FRAMA_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_FRAMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_FRAMA_UpdateMany( TA_FRAMA_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -12026,9 +11904,8 @@ TA_LIB_API TA_RetCode TA_GATOR_Update( TA_GATOR_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_GATOR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_GATOR_UpdateMany( TA_GATOR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outUpper[], double outLower[] );
 ;
@@ -12126,9 +12003,8 @@ TA_LIB_API TA_RetCode TA_HA_Update( TA_HA_Stream *stream, double inOpen, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HA_UpdateMany( TA_HA_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outHAOpen[], double outHAHigh[], double outHALow[], double outHAClose[] );
 ;
@@ -12222,9 +12098,8 @@ TA_LIB_API TA_RetCode TA_HMA_Update( TA_HMA_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HMA_UpdateMany( TA_HMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -12310,9 +12185,8 @@ TA_LIB_API TA_RetCode TA_HT_DCPERIOD_Update( TA_HT_DCPERIOD_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HT_DCPERIOD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HT_DCPERIOD_UpdateMany( TA_HT_DCPERIOD_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -12398,9 +12272,8 @@ TA_LIB_API TA_RetCode TA_HT_DCPHASE_Update( TA_HT_DCPHASE_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HT_DCPHASE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HT_DCPHASE_UpdateMany( TA_HT_DCPHASE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -12488,9 +12361,8 @@ TA_LIB_API TA_RetCode TA_HT_PHASOR_Update( TA_HT_PHASOR_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HT_PHASOR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HT_PHASOR_UpdateMany( TA_HT_PHASOR_Stream *stream, const double inReal[], int nbBars, double outInPhase[], double outQuadrature[] );
 ;
@@ -12578,9 +12450,8 @@ TA_LIB_API TA_RetCode TA_HT_SINE_Update( TA_HT_SINE_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HT_SINE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HT_SINE_UpdateMany( TA_HT_SINE_Stream *stream, const double inReal[], int nbBars, double outSine[], double outLeadSine[] );
 ;
@@ -12666,9 +12537,8 @@ TA_LIB_API TA_RetCode TA_HT_TRENDLINE_Update( TA_HT_TRENDLINE_Stream *stream, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HT_TRENDLINE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HT_TRENDLINE_UpdateMany( TA_HT_TRENDLINE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -12754,9 +12624,8 @@ TA_LIB_API TA_RetCode TA_HT_TRENDMODE_Update( TA_HT_TRENDMODE_Stream *stream, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_HT_TRENDMODE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_HT_TRENDMODE_UpdateMany( TA_HT_TRENDMODE_Stream *stream, const double inReal[], int nbBars, int outInteger[] );
 ;
@@ -12846,9 +12715,8 @@ TA_LIB_API TA_RetCode TA_IBS_Update( TA_IBS_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_IBS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_IBS_UpdateMany( TA_IBS_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -12962,9 +12830,8 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_Update( TA_ICHIMOKU_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ICHIMOKU_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] );
 ;
@@ -13060,9 +12927,8 @@ TA_LIB_API TA_RetCode TA_IMI_Update( TA_IMI_Stream *stream, double inOpen, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_IMI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_IMI_UpdateMany( TA_IMI_Stream *stream, const double inOpen[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -13156,9 +13022,8 @@ TA_LIB_API TA_RetCode TA_KAMA_Update( TA_KAMA_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_KAMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_KAMA_UpdateMany( TA_KAMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -13272,9 +13137,8 @@ TA_LIB_API TA_RetCode TA_KC_Update( TA_KC_Stream *stream, double inHigh, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_KC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_KC_UpdateMany( TA_KC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 ;
@@ -13399,9 +13263,8 @@ TA_LIB_API TA_RetCode TA_KDJ_Update( TA_KDJ_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_KDJ_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_KDJ_UpdateMany( TA_KDJ_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outK[], double outD[], double outJ[] );
 ;
@@ -13545,9 +13408,8 @@ TA_LIB_API TA_RetCode TA_KST_Update( TA_KST_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_KST_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_KST_UpdateMany( TA_KST_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] );
 ;
@@ -13702,9 +13564,8 @@ TA_LIB_API TA_RetCode TA_KSTEXT_Update( TA_KSTEXT_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_KSTEXT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_KSTEXT_UpdateMany( TA_KSTEXT_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] );
 ;
@@ -13798,9 +13659,8 @@ TA_LIB_API TA_RetCode TA_KURTOSIS_Update( TA_KURTOSIS_Stream *stream, double inR
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_KURTOSIS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_KURTOSIS_UpdateMany( TA_KURTOSIS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -13914,9 +13774,8 @@ TA_LIB_API TA_RetCode TA_KVO_Update( TA_KVO_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_KVO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_KVO_UpdateMany( TA_KVO_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outKVO[], double outKVOSignal[] );
 ;
@@ -14010,9 +13869,8 @@ TA_LIB_API TA_RetCode TA_LINEARREG_Update( TA_LINEARREG_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_LINEARREG_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_LINEARREG_UpdateMany( TA_LINEARREG_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -14106,9 +13964,8 @@ TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_Update( TA_LINEARREG_ANGLE_Stream *stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_LINEARREG_ANGLE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_LINEARREG_ANGLE_UpdateMany( TA_LINEARREG_ANGLE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -14202,9 +14059,8 @@ TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_Update( TA_LINEARREG_INTERCEPT_Stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_LINEARREG_INTERCEPT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_LINEARREG_INTERCEPT_UpdateMany( TA_LINEARREG_INTERCEPT_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -14298,9 +14154,8 @@ TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_Update( TA_LINEARREG_SLOPE_Stream *stre
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_LINEARREG_SLOPE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_LINEARREG_SLOPE_UpdateMany( TA_LINEARREG_SLOPE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -14386,9 +14241,8 @@ TA_LIB_API TA_RetCode TA_LN_Update( TA_LN_Stream *stream, double inReal, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_LN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_LN_UpdateMany( TA_LN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -14474,9 +14328,8 @@ TA_LIB_API TA_RetCode TA_LOG10_Update( TA_LOG10_Stream *stream, double inReal, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_LOG10_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_LOG10_UpdateMany( TA_LOG10_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -14575,9 +14428,8 @@ TA_LIB_API TA_RetCode TA_MA_Update( TA_MA_Stream *stream, double inReal, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MA_UpdateMany( TA_MA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -14687,9 +14539,8 @@ TA_LIB_API TA_RetCode TA_MACD_Update( TA_MACD_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MACD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MACD_UpdateMany( TA_MACD_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] );
 ;
@@ -14816,9 +14667,8 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Update( TA_MACDEXT_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MACDEXT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] );
 ;
@@ -14916,9 +14766,8 @@ TA_LIB_API TA_RetCode TA_MACDFIX_Update( TA_MACDFIX_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MACDFIX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MACDFIX_UpdateMany( TA_MACDFIX_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] );
 ;
@@ -15032,9 +14881,8 @@ TA_LIB_API TA_RetCode TA_MACDV_Update( TA_MACDV_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MACDV_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MACDV_UpdateMany( TA_MACDV_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] );
 ;
@@ -15149,9 +14997,8 @@ TA_LIB_API TA_RetCode TA_MAENV_Update( TA_MAENV_Stream *stream, double inReal, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MAENV_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MAENV_UpdateMany( TA_MAENV_Stream *stream, const double inReal[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 ;
@@ -15253,9 +15100,8 @@ TA_LIB_API TA_RetCode TA_MAMA_Update( TA_MAMA_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MAMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MAMA_UpdateMany( TA_MAMA_Stream *stream, const double inReal[], int nbBars, double outMAMA[], double outFAMA[] );
 ;
@@ -15345,9 +15191,8 @@ TA_LIB_API TA_RetCode TA_MARKETFI_Update( TA_MARKETFI_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MARKETFI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MARKETFI_UpdateMany( TA_MARKETFI_Stream *stream, const double inHigh[], const double inLow[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -15449,9 +15294,8 @@ TA_LIB_API TA_RetCode TA_MASSI_Update( TA_MASSI_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MASSI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MASSI_UpdateMany( TA_MASSI_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -15558,9 +15402,8 @@ TA_LIB_API TA_RetCode TA_MAVP_Update( TA_MAVP_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MAVP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MAVP_UpdateMany( TA_MAVP_Stream *stream, const double inReal[], const double inPeriods[], int nbBars, double outReal[] );
 ;
@@ -15654,9 +15497,8 @@ TA_LIB_API TA_RetCode TA_MAX_Update( TA_MAX_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MAX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MAX_UpdateMany( TA_MAX_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -15750,9 +15592,8 @@ TA_LIB_API TA_RetCode TA_MAXINDEX_Update( TA_MAXINDEX_Stream *stream, double inR
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MAXINDEX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MAXINDEX_UpdateMany( TA_MAXINDEX_Stream *stream, const double inReal[], int nbBars, int outInteger[] );
 ;
@@ -15846,9 +15687,8 @@ TA_LIB_API TA_RetCode TA_MCGD_Update( TA_MCGD_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MCGD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MCGD_UpdateMany( TA_MCGD_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -15942,9 +15782,8 @@ TA_LIB_API TA_RetCode TA_MEDIAN_Update( TA_MEDIAN_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MEDIAN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MEDIAN_UpdateMany( TA_MEDIAN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -16032,9 +15871,8 @@ TA_LIB_API TA_RetCode TA_MEDPRICE_Update( TA_MEDPRICE_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MEDPRICE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MEDPRICE_UpdateMany( TA_MEDPRICE_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -16134,9 +15972,8 @@ TA_LIB_API TA_RetCode TA_MFI_Update( TA_MFI_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MFI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MFI_UpdateMany( TA_MFI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -16230,9 +16067,8 @@ TA_LIB_API TA_RetCode TA_MIDPOINT_Update( TA_MIDPOINT_Stream *stream, double inR
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MIDPOINT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MIDPOINT_UpdateMany( TA_MIDPOINT_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -16328,9 +16164,8 @@ TA_LIB_API TA_RetCode TA_MIDPRICE_Update( TA_MIDPRICE_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MIDPRICE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MIDPRICE_UpdateMany( TA_MIDPRICE_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -16424,9 +16259,8 @@ TA_LIB_API TA_RetCode TA_MIN_Update( TA_MIN_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MIN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MIN_UpdateMany( TA_MIN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -16520,9 +16354,8 @@ TA_LIB_API TA_RetCode TA_MININDEX_Update( TA_MININDEX_Stream *stream, double inR
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MININDEX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MININDEX_UpdateMany( TA_MININDEX_Stream *stream, const double inReal[], int nbBars, int outInteger[] );
 ;
@@ -16618,9 +16451,8 @@ TA_LIB_API TA_RetCode TA_MINMAX_Update( TA_MINMAX_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MINMAX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MINMAX_UpdateMany( TA_MINMAX_Stream *stream, const double inReal[], int nbBars, double outMin[], double outMax[] );
 ;
@@ -16716,9 +16548,8 @@ TA_LIB_API TA_RetCode TA_MINMAXINDEX_Update( TA_MINMAXINDEX_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MINMAXINDEX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MINMAXINDEX_UpdateMany( TA_MINMAXINDEX_Stream *stream, const double inReal[], int nbBars, int outMinIdx[], int outMaxIdx[] );
 ;
@@ -16816,9 +16647,8 @@ TA_LIB_API TA_RetCode TA_MINUS_DI_Update( TA_MINUS_DI_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MINUS_DI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MINUS_DI_UpdateMany( TA_MINUS_DI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -16914,9 +16744,8 @@ TA_LIB_API TA_RetCode TA_MINUS_DM_Update( TA_MINUS_DM_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MINUS_DM_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MINUS_DM_UpdateMany( TA_MINUS_DM_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -17010,9 +16839,8 @@ TA_LIB_API TA_RetCode TA_MOM_Update( TA_MOM_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MOM_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MOM_UpdateMany( TA_MOM_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -17100,9 +16928,8 @@ TA_LIB_API TA_RetCode TA_MULT_Update( TA_MULT_Stream *stream, double inReal0, do
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_MULT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_MULT_UpdateMany( TA_MULT_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
 ;
@@ -17200,9 +17027,8 @@ TA_LIB_API TA_RetCode TA_NATR_Update( TA_NATR_Stream *stream, double inHigh, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_NATR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_NATR_UpdateMany( TA_NATR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -17290,9 +17116,8 @@ TA_LIB_API TA_RetCode TA_NVI_Update( TA_NVI_Stream *stream, double inClose, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_NVI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_NVI_UpdateMany( TA_NVI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -17380,9 +17205,8 @@ TA_LIB_API TA_RetCode TA_OBV_Update( TA_OBV_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_OBV_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_OBV_UpdateMany( TA_OBV_Stream *stream, const double inReal[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -17493,9 +17317,8 @@ TA_LIB_API TA_RetCode TA_PERCENTB_Update( TA_PERCENTB_Stream *stream, double inR
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PERCENTB_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PERCENTB_UpdateMany( TA_PERCENTB_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -17595,9 +17418,8 @@ TA_LIB_API TA_RetCode TA_PERCENTILE_Update( TA_PERCENTILE_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PERCENTILE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PERCENTILE_UpdateMany( TA_PERCENTILE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -17691,9 +17513,8 @@ TA_LIB_API TA_RetCode TA_PERCENTRANK_Update( TA_PERCENTRANK_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PERCENTRANK_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PERCENTRANK_UpdateMany( TA_PERCENTRANK_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -17791,9 +17612,8 @@ TA_LIB_API TA_RetCode TA_PLUS_DI_Update( TA_PLUS_DI_Stream *stream, double inHig
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PLUS_DI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PLUS_DI_UpdateMany( TA_PLUS_DI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -17889,9 +17709,8 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Update( TA_PLUS_DM_Stream *stream, double inHig
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PLUS_DM_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PLUS_DM_UpdateMany( TA_PLUS_DM_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -17996,9 +17815,8 @@ TA_LIB_API TA_RetCode TA_PPO_Update( TA_PPO_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PPO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PPO_UpdateMany( TA_PPO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -18102,9 +17920,8 @@ TA_LIB_API TA_RetCode TA_PSO_Update( TA_PSO_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PSO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PSO_UpdateMany( TA_PSO_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -18198,9 +18015,8 @@ TA_LIB_API TA_RetCode TA_PSY_Update( TA_PSY_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PSY_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PSY_UpdateMany( TA_PSY_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -18288,9 +18104,8 @@ TA_LIB_API TA_RetCode TA_PVI_Update( TA_PVI_Stream *stream, double inClose, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PVI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PVI_UpdateMany( TA_PVI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -18395,9 +18210,8 @@ TA_LIB_API TA_RetCode TA_PVO_Update( TA_PVO_Stream *stream, double inVolume, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PVO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PVO_UpdateMany( TA_PVO_Stream *stream, const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -18485,9 +18299,8 @@ TA_LIB_API TA_RetCode TA_PVT_Update( TA_PVT_Stream *stream, double inClose, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_PVT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_PVT_UpdateMany( TA_PVT_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -18583,9 +18396,8 @@ TA_LIB_API TA_RetCode TA_QSTICK_Update( TA_QSTICK_Stream *stream, double inOpen,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_QSTICK_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_QSTICK_UpdateMany( TA_QSTICK_Stream *stream, const double inOpen[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -18679,9 +18491,8 @@ TA_LIB_API TA_RetCode TA_RMA_Update( TA_RMA_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_RMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_RMA_UpdateMany( TA_RMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -18775,9 +18586,8 @@ TA_LIB_API TA_RetCode TA_ROC_Update( TA_ROC_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ROC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ROC_UpdateMany( TA_ROC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -18871,9 +18681,8 @@ TA_LIB_API TA_RetCode TA_ROCP_Update( TA_ROCP_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ROCP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ROCP_UpdateMany( TA_ROCP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -18967,9 +18776,8 @@ TA_LIB_API TA_RetCode TA_ROCR_Update( TA_ROCR_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ROCR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ROCR_UpdateMany( TA_ROCR_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -19063,9 +18871,8 @@ TA_LIB_API TA_RetCode TA_ROCR100_Update( TA_ROCR100_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ROCR100_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ROCR100_UpdateMany( TA_ROCR100_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -19171,9 +18978,8 @@ TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Update( TA_ROGERSSATCHELL_Stream *stream
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ROGERSSATCHELL_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_UpdateMany( TA_ROGERSSATCHELL_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -19267,9 +19073,8 @@ TA_LIB_API TA_RetCode TA_RSI_Update( TA_RSI_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_RSI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_RSI_UpdateMany( TA_RSI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -19369,9 +19174,8 @@ TA_LIB_API TA_RetCode TA_RVI_Update( TA_RVI_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_RVI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_RVI_UpdateMany( TA_RVI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -19473,9 +19277,8 @@ TA_LIB_API TA_RetCode TA_RVIR_Update( TA_RVIR_Stream *stream, double inHigh, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_RVIR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_RVIR_UpdateMany( TA_RVIR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -19569,9 +19372,8 @@ TA_LIB_API TA_RetCode TA_RVOL_Update( TA_RVOL_Stream *stream, double inVolume, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_RVOL_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_RVOL_UpdateMany( TA_RVOL_Stream *stream, const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -19673,9 +19475,8 @@ TA_LIB_API TA_RetCode TA_SAR_Update( TA_SAR_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SAR_UpdateMany( TA_SAR_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -19813,9 +19614,8 @@ TA_LIB_API TA_RetCode TA_SAREXT_Update( TA_SAREXT_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SAREXT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SAREXT_UpdateMany( TA_SAREXT_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] );
 ;
@@ -19921,9 +19721,8 @@ TA_LIB_API TA_RetCode TA_SHARPE_Update( TA_SHARPE_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SHARPE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SHARPE_UpdateMany( TA_SHARPE_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -20023,9 +19822,8 @@ TA_LIB_API TA_RetCode TA_SI_Update( TA_SI_Stream *stream, double inOpen, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SI_UpdateMany( TA_SI_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -20111,9 +19909,8 @@ TA_LIB_API TA_RetCode TA_SIN_Update( TA_SIN_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SIN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SIN_UpdateMany( TA_SIN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -20199,9 +19996,8 @@ TA_LIB_API TA_RetCode TA_SINH_Update( TA_SINH_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SINH_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SINH_UpdateMany( TA_SINH_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -20295,9 +20091,8 @@ TA_LIB_API TA_RetCode TA_SKEW_Update( TA_SKEW_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SKEW_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SKEW_UpdateMany( TA_SKEW_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -20391,9 +20186,8 @@ TA_LIB_API TA_RetCode TA_SMA_Update( TA_SMA_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SMA_UpdateMany( TA_SMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -20511,9 +20305,8 @@ TA_LIB_API TA_RetCode TA_SMI_Update( TA_SMI_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SMI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SMI_UpdateMany( TA_SMI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSMI[], double outSMISignal[] );
 ;
@@ -20619,9 +20412,8 @@ TA_LIB_API TA_RetCode TA_SORTINO_Update( TA_SORTINO_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SORTINO_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SORTINO_UpdateMany( TA_SORTINO_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -20707,9 +20499,8 @@ TA_LIB_API TA_RetCode TA_SQRT_Update( TA_SQRT_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SQRT_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SQRT_UpdateMany( TA_SQRT_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -20839,9 +20630,8 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Update( TA_SQZMOM_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SQZMOM_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SQZMOM_UpdateMany( TA_SQZMOM_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMomentum[], int outSqueeze[] );
 ;
@@ -20935,9 +20725,8 @@ TA_LIB_API TA_RetCode TA_SSF_Update( TA_SSF_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SSF_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SSF_UpdateMany( TA_SSF_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -21043,9 +20832,8 @@ TA_LIB_API TA_RetCode TA_STC_Update( TA_STC_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_STC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_STC_UpdateMany( TA_STC_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -21145,9 +20933,8 @@ TA_LIB_API TA_RetCode TA_STDDEV_Update( TA_STDDEV_Stream *stream, double inReal,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_STDDEV_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_STDDEV_UpdateMany( TA_STDDEV_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -21270,9 +21057,8 @@ TA_LIB_API TA_RetCode TA_STOCH_Update( TA_STOCH_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_STOCH_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_STOCH_UpdateMany( TA_STOCH_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSlowK[], double outSlowD[] );
 ;
@@ -21383,9 +21169,8 @@ TA_LIB_API TA_RetCode TA_STOCHF_Update( TA_STOCHF_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_STOCHF_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_STOCHF_UpdateMany( TA_STOCHF_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outFastK[], double outFastD[] );
 ;
@@ -21498,9 +21283,8 @@ TA_LIB_API TA_RetCode TA_STOCHRSI_Update( TA_STOCHRSI_Stream *stream, double inR
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_STOCHRSI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_STOCHRSI_UpdateMany( TA_STOCHRSI_Stream *stream, const double inReal[], int nbBars, double outFastK[], double outFastD[] );
 ;
@@ -21588,9 +21372,8 @@ TA_LIB_API TA_RetCode TA_SUB_Update( TA_SUB_Stream *stream, double inReal0, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SUB_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SUB_UpdateMany( TA_SUB_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] );
 ;
@@ -21684,9 +21467,8 @@ TA_LIB_API TA_RetCode TA_SUM_Update( TA_SUM_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SUM_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SUM_UpdateMany( TA_SUM_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -21792,9 +21574,8 @@ TA_LIB_API TA_RetCode TA_SUPERTREND_Update( TA_SUPERTREND_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SUPERTREND_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SUPERTREND_UpdateMany( TA_SUPERTREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSupertrend[], int outTrend[] );
 ;
@@ -21888,9 +21669,8 @@ TA_LIB_API TA_RetCode TA_SWAK_2PHP_Update( TA_SWAK_2PHP_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SWAK_2PHP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SWAK_2PHP_UpdateMany( TA_SWAK_2PHP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -21990,9 +21770,8 @@ TA_LIB_API TA_RetCode TA_SWAK_BP_Update( TA_SWAK_BP_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SWAK_BP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SWAK_BP_UpdateMany( TA_SWAK_BP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22086,9 +21865,8 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Update( TA_SWAK_BUTTER_Stream *stream, doub
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SWAK_BUTTER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SWAK_BUTTER_UpdateMany( TA_SWAK_BUTTER_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22182,9 +21960,8 @@ TA_LIB_API TA_RetCode TA_SWAK_GAUSS_Update( TA_SWAK_GAUSS_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SWAK_GAUSS_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SWAK_GAUSS_UpdateMany( TA_SWAK_GAUSS_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22278,9 +22055,8 @@ TA_LIB_API TA_RetCode TA_SWAK_HP_Update( TA_SWAK_HP_Stream *stream, double inRea
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_SWAK_HP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_SWAK_HP_UpdateMany( TA_SWAK_HP_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22380,9 +22156,8 @@ TA_LIB_API TA_RetCode TA_T3_Update( TA_T3_Stream *stream, double inReal, double 
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_T3_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_T3_UpdateMany( TA_T3_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22468,9 +22243,8 @@ TA_LIB_API TA_RetCode TA_TAN_Update( TA_TAN_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TAN_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TAN_UpdateMany( TA_TAN_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22556,9 +22330,8 @@ TA_LIB_API TA_RetCode TA_TANH_Update( TA_TANH_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TANH_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TANH_UpdateMany( TA_TANH_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22652,9 +22425,8 @@ TA_LIB_API TA_RetCode TA_TEMA_Update( TA_TEMA_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TEMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TEMA_UpdateMany( TA_TEMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22744,9 +22516,8 @@ TA_LIB_API TA_RetCode TA_TRANGE_Update( TA_TRANGE_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TRANGE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TRANGE_UpdateMany( TA_TRANGE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -22840,9 +22611,8 @@ TA_LIB_API TA_RetCode TA_TRIMA_Update( TA_TRIMA_Stream *stream, double inReal, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TRIMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TRIMA_UpdateMany( TA_TRIMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -22936,9 +22706,8 @@ TA_LIB_API TA_RetCode TA_TRIX_Update( TA_TRIX_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TRIX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TRIX_UpdateMany( TA_TRIX_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23032,9 +22801,8 @@ TA_LIB_API TA_RetCode TA_TSF_Update( TA_TSF_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TSF_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TSF_UpdateMany( TA_TSF_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23134,9 +22902,8 @@ TA_LIB_API TA_RetCode TA_TSI_Update( TA_TSI_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TSI_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TSI_UpdateMany( TA_TSI_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23226,9 +22993,8 @@ TA_LIB_API TA_RetCode TA_TYPPRICE_Update( TA_TYPPRICE_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_TYPPRICE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_TYPPRICE_UpdateMany( TA_TYPPRICE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -23322,9 +23088,8 @@ TA_LIB_API TA_RetCode TA_ULCER_Update( TA_ULCER_Stream *stream, double inReal, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ULCER_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ULCER_UpdateMany( TA_ULCER_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23418,9 +23183,8 @@ TA_LIB_API TA_RetCode TA_ULCER_ROLL_Update( TA_ULCER_ROLL_Stream *stream, double
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ULCER_ROLL_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ULCER_ROLL_UpdateMany( TA_ULCER_ROLL_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23530,9 +23294,8 @@ TA_LIB_API TA_RetCode TA_ULTOSC_Update( TA_ULTOSC_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ULTOSC_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ULTOSC_UpdateMany( TA_ULTOSC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -23632,9 +23395,8 @@ TA_LIB_API TA_RetCode TA_VAR_Update( TA_VAR_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_VAR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_VAR_UpdateMany( TA_VAR_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23728,9 +23490,8 @@ TA_LIB_API TA_RetCode TA_VHF_Update( TA_VHF_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_VHF_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_VHF_UpdateMany( TA_VHF_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23830,9 +23591,8 @@ TA_LIB_API TA_RetCode TA_VIDYA_Update( TA_VIDYA_Stream *stream, double inReal, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_VIDYA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_VIDYA_UpdateMany( TA_VIDYA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -23932,9 +23692,8 @@ TA_LIB_API TA_RetCode TA_VORTEX_Update( TA_VORTEX_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_VORTEX_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_VORTEX_UpdateMany( TA_VORTEX_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outPlusVI[], double outMinusVI[] );
 ;
@@ -24026,9 +23785,8 @@ TA_LIB_API TA_RetCode TA_VWAP_Update( TA_VWAP_Stream *stream, double inHigh, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_VWAP_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_VWAP_UpdateMany( TA_VWAP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -24124,9 +23882,8 @@ TA_LIB_API TA_RetCode TA_VWMA_Update( TA_VWMA_Stream *stream, double inReal, dou
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_VWMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_VWMA_UpdateMany( TA_VWMA_Stream *stream, const double inReal[], const double inVolume[], int nbBars, double outReal[] );
 ;
@@ -24216,9 +23973,8 @@ TA_LIB_API TA_RetCode TA_WAD_Update( TA_WAD_Stream *stream, double inHigh, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_WAD_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_WAD_UpdateMany( TA_WAD_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -24330,9 +24086,8 @@ TA_LIB_API TA_RetCode TA_WAVETREND_Update( TA_WAVETREND_Stream *stream, double i
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_WAVETREND_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_WAVETREND_UpdateMany( TA_WAVETREND_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outWT1[], double outWT2[] );
 ;
@@ -24422,9 +24177,8 @@ TA_LIB_API TA_RetCode TA_WCLPRICE_Update( TA_WCLPRICE_Stream *stream, double inH
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_WCLPRICE_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_WCLPRICE_UpdateMany( TA_WCLPRICE_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -24522,9 +24276,8 @@ TA_LIB_API TA_RetCode TA_WILLR_Update( TA_WILLR_Stream *stream, double inHigh, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_WILLR_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_WILLR_UpdateMany( TA_WILLR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] );
 ;
@@ -24618,9 +24371,8 @@ TA_LIB_API TA_RetCode TA_WMA_Update( TA_WMA_Stream *stream, double inReal, doubl
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_WMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_WMA_UpdateMany( TA_WMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;
@@ -24726,9 +24478,8 @@ TA_LIB_API TA_RetCode TA_ZIGZAG_Update( TA_ZIGZAG_Stream *stream, double inHigh,
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ZIGZAG_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ZIGZAG_UpdateMany( TA_ZIGZAG_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outZigZag[], int outTrend[], int outPivotIdx[] );
 ;
@@ -24822,9 +24573,8 @@ TA_LIB_API TA_RetCode TA_ZLEMA_Update( TA_ZLEMA_Stream *stream, double inReal, d
 
 
 /*
- * UpdateMany: consume up to nbBars consecutive bars using the same
- * transition as Update. If a bar is rejected, earlier bars in the chunk remain
- * committed; query TA_ZLEMA_OutRange to see how far the stream advanced.
+ * UpdateMany: consume nbBars consecutive bars. Output arrays must not overlap
+ * inputs or each other. On failure, close the stream; its state is not recoverable.
  */
 TA_LIB_API TA_RetCode TA_ZLEMA_UpdateMany( TA_ZLEMA_Stream *stream, const double inReal[], int nbBars, double outReal[] );
 ;

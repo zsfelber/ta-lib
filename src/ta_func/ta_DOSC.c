@@ -1384,21 +1384,113 @@ TA_LIB_API TA_RetCode TA_DOSC_UpdateMany( TA_DOSC_Stream *stream, const double i
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_DOSC_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_DOSC_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_DOSC_UpdateManyInternal( struct TA_DOSC_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_DOSC_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_DOSC_Stream *sp = stream;
+   int i;
+   double bulk_state_beta1;
+   double bulk_state_beta2;
+   double bulk_state_cur_outReal;
+   int bulk_state_dsBuffer_Idx;
+   double bulk_state_ema1;
+   double bulk_state_ema2;
+   double bulk_state_invPeriod;
+   double bulk_state_k1;
+   double bulk_state_k2;
+   int bulk_state_maxIdx_dsBuffer;
+   double bulk_state_prevGain;
+   double bulk_state_prevLoss;
+   double bulk_state_prevValue;
+   double bulk_state_sumSignal;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_beta1 = sp->beta1;
+   bulk_state_beta2 = sp->beta2;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_dsBuffer_Idx = sp->dsBuffer_Idx;
+   bulk_state_ema1 = sp->ema1;
+   bulk_state_ema2 = sp->ema2;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_k1 = sp->k1;
+   bulk_state_k2 = sp->k2;
+   bulk_state_maxIdx_dsBuffer = sp->maxIdx_dsBuffer;
+   bulk_state_prevGain = sp->prevGain;
+   bulk_state_prevLoss = sp->prevLoss;
+   bulk_state_prevValue = sp->prevValue;
+   bulk_state_sumSignal = sp->sumSignal;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double gainDelta;
+      double tempValue1;
+      double tempValue2;
+      double rsiValue;
+      double ema2;
+      double sumSignal;
+      ema2 = bulk_state_ema2;
+      sumSignal = bulk_state_sumSignal;
+      tempValue1 = inReal;
+      tempValue2 = tempValue1 - bulk_state_prevValue;
+      bulk_state_prevValue = tempValue1;
+      bulk_state_prevLoss *= (double)(sp->optInTimePeriod - 1);
+      bulk_state_prevGain *= (double)(sp->optInTimePeriod - 1);
+      gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
+      bulk_state_prevGain += gainDelta;
+      bulk_state_prevLoss += gainDelta - tempValue2;
+      bulk_state_prevLoss *= bulk_state_invPeriod;
+      bulk_state_prevGain *= bulk_state_invPeriod;
+      tempValue1 = bulk_state_prevGain + bulk_state_prevLoss;
+      if( tempValue1 >= 2.2250738585072014e-308 )
+      {
+         rsiValue = 100.0 * (bulk_state_prevGain / tempValue1);
+      } else
+      {
+         rsiValue = 50.0;
+      }
+      bulk_state_ema1 = fma(bulk_state_beta1, bulk_state_ema1, bulk_state_k1 * rsiValue);
+      ema2 = fma(bulk_state_beta2, ema2, bulk_state_k2 * bulk_state_ema1);
+      sp->cb_dsBuffer[bulk_state_dsBuffer_Idx] = ema2;
+      sumSignal = sumSignal + ema2;
+      *outReal= ema2 - sumSignal / (double)sp->optInSignalPeriod;
+      bulk_state_dsBuffer_Idx = bulk_state_dsBuffer_Idx + 1;
+      if( bulk_state_dsBuffer_Idx > bulk_state_maxIdx_dsBuffer )
+      {
+         bulk_state_dsBuffer_Idx = 0;
+      }
+      sumSignal = sumSignal - sp->cb_dsBuffer[bulk_state_dsBuffer_Idx];
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_ema2 = ema2;
+      bulk_state_sumSignal = sumSignal;
+   }
+   sp->beta1 = bulk_state_beta1;
+   sp->beta2 = bulk_state_beta2;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->dsBuffer_Idx = bulk_state_dsBuffer_Idx;
+   sp->ema1 = bulk_state_ema1;
+   sp->ema2 = bulk_state_ema2;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->k1 = bulk_state_k1;
+   sp->k2 = bulk_state_k2;
+   sp->maxIdx_dsBuffer = bulk_state_maxIdx_dsBuffer;
+   sp->prevGain = bulk_state_prevGain;
+   sp->prevLoss = bulk_state_prevLoss;
+   sp->prevValue = bulk_state_prevValue;
+   sp->sumSignal = bulk_state_sumSignal;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_DOSC_Value( const TA_DOSC_Stream *stream, double *outReal )
@@ -1443,35 +1535,5 @@ TA_LIB_API TA_RetCode TA_DOSC_Clone( const TA_DOSC_Stream *stream, TA_DOSC_Strea
      memcpy( sp->cb_dsBuffer, stream->cb_dsBuffer, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_DOSC_PackState( const struct TA_DOSC_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_dsBuffer )
-   {
-      size_t count = (size_t)(sp->cbSize_dsBuffer);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_dsBuffer, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_DOSC_UnpackState( struct TA_DOSC_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_dsBuffer )
-   {
-      size_t bytes = (size_t)(sp->cbSize_dsBuffer) * sizeof(double);
-      memcpy( sp->cb_dsBuffer, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

@@ -746,23 +746,132 @@ TA_LIB_API TA_RetCode TA_HA_UpdateMany( TA_HA_Stream *stream, const double inOpe
    if( nbBars > 0 && !outHAHigh ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outHALow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outHAClose ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_HA_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outHAOpen[i], &outHAHigh[i], &outHALow[i], &outHAClose[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outHAOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outHAHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outHALow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outHAOpen ? (uintptr_t)outHAOpen - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outHAOpen < (size_t)nbBars * sizeof(*outHAOpen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outHAHigh ? (uintptr_t)outHAHigh - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outHAHigh < (size_t)nbBars * sizeof(*outHAHigh) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outHALow ? (uintptr_t)outHALow - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outHALow < (size_t)nbBars * sizeof(*outHALow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outHAClose ? (uintptr_t)outHAClose - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outHAClose < (size_t)nbBars * sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outHAOpen ? (uintptr_t)outHAOpen - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outHAOpen < (size_t)nbBars * sizeof(*outHAOpen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outHAHigh ? (uintptr_t)outHAHigh - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outHAHigh < (size_t)nbBars * sizeof(*outHAHigh) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outHALow ? (uintptr_t)outHALow - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outHALow < (size_t)nbBars * sizeof(*outHALow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outHAClose ? (uintptr_t)outHAClose - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outHAClose < (size_t)nbBars * sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outHAOpen ? (uintptr_t)outHAOpen - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outHAOpen < (size_t)nbBars * sizeof(*outHAOpen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outHAHigh ? (uintptr_t)outHAHigh - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outHAHigh < (size_t)nbBars * sizeof(*outHAHigh) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outHALow ? (uintptr_t)outHALow - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outHALow < (size_t)nbBars * sizeof(*outHALow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outHAClose ? (uintptr_t)outHAClose - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outHAClose < (size_t)nbBars * sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outHAOpen ? (uintptr_t)outHAOpen - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outHAOpen < (size_t)nbBars * sizeof(*outHAOpen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outHAHigh ? (uintptr_t)outHAHigh - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outHAHigh < (size_t)nbBars * sizeof(*outHAHigh) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outHALow ? (uintptr_t)outHALow - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outHALow < (size_t)nbBars * sizeof(*outHALow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outHAClose ? (uintptr_t)outHAClose - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outHAClose < (size_t)nbBars * sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outHAOpen <= (uintptr_t)outHAHigh ? (uintptr_t)outHAHigh - (uintptr_t)outHAOpen < (size_t)nbBars * sizeof(*outHAOpen) : (uintptr_t)outHAOpen - (uintptr_t)outHAHigh < (size_t)nbBars * sizeof(*outHAHigh) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outHAOpen <= (uintptr_t)outHALow ? (uintptr_t)outHALow - (uintptr_t)outHAOpen < (size_t)nbBars * sizeof(*outHAOpen) : (uintptr_t)outHAOpen - (uintptr_t)outHALow < (size_t)nbBars * sizeof(*outHALow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outHAOpen <= (uintptr_t)outHAClose ? (uintptr_t)outHAClose - (uintptr_t)outHAOpen < (size_t)nbBars * sizeof(*outHAOpen) : (uintptr_t)outHAOpen - (uintptr_t)outHAClose < (size_t)nbBars * sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outHAHigh <= (uintptr_t)outHALow ? (uintptr_t)outHALow - (uintptr_t)outHAHigh < (size_t)nbBars * sizeof(*outHAHigh) : (uintptr_t)outHAHigh - (uintptr_t)outHALow < (size_t)nbBars * sizeof(*outHALow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outHAHigh <= (uintptr_t)outHAClose ? (uintptr_t)outHAClose - (uintptr_t)outHAHigh < (size_t)nbBars * sizeof(*outHAHigh) : (uintptr_t)outHAHigh - (uintptr_t)outHAClose < (size_t)nbBars * sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outHALow <= (uintptr_t)outHAClose ? (uintptr_t)outHAClose - (uintptr_t)outHALow < (size_t)nbBars * sizeof(*outHALow) : (uintptr_t)outHALow - (uintptr_t)outHAClose < (size_t)nbBars * sizeof(*outHAClose) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_HA_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outHAOpen, outHAHigh, outHALow, outHAClose );
 }
 
 TA_RetCode TA_HA_UpdateManyInternal( struct TA_HA_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outHAOpen[], double outHAHigh[], double outHALow[], double outHAClose[] )
 {
-   return TA_HA_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outHAOpen, outHAHigh, outHALow, outHAClose );
+   struct TA_HA_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outHAClose;
+   double bulk_state_cur_outHAHigh;
+   double bulk_state_cur_outHALow;
+   double bulk_state_cur_outHAOpen;
+   double bulk_state_haClose;
+   double bulk_state_haOpen;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outHAOpen = outHAOpen;
+   double *bulk_output_outHAHigh = outHAHigh;
+   double *bulk_output_outHALow = outHALow;
+   double *bulk_output_outHAClose = outHAClose;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outHAClose = sp->cur_outHAClose;
+   bulk_state_cur_outHAHigh = sp->cur_outHAHigh;
+   bulk_state_cur_outHALow = sp->cur_outHALow;
+   bulk_state_cur_outHAOpen = sp->cur_outHAOpen;
+   bulk_state_haClose = sp->haClose;
+   bulk_state_haOpen = sp->haOpen;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outHAOpen = &bulk_output_outHAOpen[i];
+      double *outHAHigh = &bulk_output_outHAHigh[i];
+      double *outHALow = &bulk_output_outHALow[i];
+      double *outHAClose = &bulk_output_outHAClose[i];
+      double haHigh;
+      double haLow;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double haClose;
+      haClose = bulk_state_haClose;
+      /* Every price of the bar is read into a local before any output is
+       * written, which is what lets an output alias any input: at startIdx 0
+       * the store lands on the very slot the high and low were just read from.
+       */
+      tempOpen = inOpen;
+      tempHigh = inHigh;
+      tempLow = inLow;
+      tempClose = inClose;
+      bulk_state_haOpen = (bulk_state_haOpen + haClose) / 2.0;
+      haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+      haHigh = tempHigh;
+      if( bulk_state_haOpen > haHigh )
+      {
+         haHigh = bulk_state_haOpen;
+      }
+      if( haClose > haHigh )
+      {
+         haHigh = haClose;
+      }
+      haLow = tempLow;
+      if( bulk_state_haOpen < haLow )
+      {
+         haLow = bulk_state_haOpen;
+      }
+      if( haClose < haLow )
+      {
+         haLow = haClose;
+      }
+      *outHAOpen= bulk_state_haOpen;
+      *outHAHigh= haHigh;
+      *outHALow= haLow;
+      *outHAClose= haClose;
+      bulk_state_cur_outHAOpen = *outHAOpen;
+      bulk_state_cur_outHAHigh = *outHAHigh;
+      bulk_state_cur_outHALow = *outHALow;
+      bulk_state_cur_outHAClose = *outHAClose;
+      bulk_state_haClose = haClose;
+   }
+   sp->cur_outHAClose = bulk_state_cur_outHAClose;
+   sp->cur_outHAHigh = bulk_state_cur_outHAHigh;
+   sp->cur_outHALow = bulk_state_cur_outHALow;
+   sp->cur_outHAOpen = bulk_state_cur_outHAOpen;
+   sp->haClose = bulk_state_haClose;
+   sp->haOpen = bulk_state_haOpen;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_HA_Value( const TA_HA_Stream *stream, double *outHAOpen, double *outHAHigh, double *outHALow, double *outHAClose )
@@ -804,21 +913,5 @@ TA_LIB_API TA_RetCode TA_HA_Clone( const TA_HA_Stream *stream, TA_HA_Stream **cl
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_HA_PackState( const struct TA_HA_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_HA_UnpackState( struct TA_HA_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

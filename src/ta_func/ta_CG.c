@@ -2444,20 +2444,487 @@ TA_LIB_API TA_RetCode TA_CG_UpdateMany( TA_CG_Stream *stream, const double inRea
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_CG_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CG_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_CG_UpdateManyInternal( struct TA_CG_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_CG_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_CG_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_den;
+   double bulk_state_denA;
+   double bulk_state_denB;
+   double bulk_state_denC;
+   double bulk_state_flatValue;
+   double bulk_state_half;
+   double bulk_state_head2;
+   double bulk_state_head3;
+   double bulk_state_invWidth;
+   double bulk_state_invWidthSq;
+   int bulk_state_limbs;
+   int bulk_state_lookbackTotal;
+   double bulk_state_num;
+   double bulk_state_numA;
+   double bulk_state_numB;
+   double bulk_state_numC;
+   double bulk_state_periodDouble;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringPos_trailingIdx;
+   double bulk_state_scale;
+   int bulk_state_stickyBars;
+   double bulk_state_width;
+   double bulk_state_width2;
+   double bulk_state_width3;
+   double bulk_state_widthSq;
+   int bulk_state_winCap_j;
+   int bulk_state_winPos_j;
+   double bulk_state_ylim;
+   double bulk_state_ylim2;
+   double bulk_state_ylim3;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_den = sp->den;
+   bulk_state_denA = sp->denA;
+   bulk_state_denB = sp->denB;
+   bulk_state_denC = sp->denC;
+   bulk_state_flatValue = sp->flatValue;
+   bulk_state_half = sp->half;
+   bulk_state_head2 = sp->head2;
+   bulk_state_head3 = sp->head3;
+   bulk_state_invWidth = sp->invWidth;
+   bulk_state_invWidthSq = sp->invWidthSq;
+   bulk_state_limbs = sp->limbs;
+   bulk_state_lookbackTotal = sp->lookbackTotal;
+   bulk_state_num = sp->num;
+   bulk_state_numA = sp->numA;
+   bulk_state_numB = sp->numB;
+   bulk_state_numC = sp->numC;
+   bulk_state_periodDouble = sp->periodDouble;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   bulk_state_scale = sp->scale;
+   bulk_state_stickyBars = sp->stickyBars;
+   bulk_state_width = sp->width;
+   bulk_state_width2 = sp->width2;
+   bulk_state_width3 = sp->width3;
+   bulk_state_widthSq = sp->widthSq;
+   bulk_state_winCap_j = sp->winCap_j;
+   bulk_state_winPos_j = sp->winPos_j;
+   bulk_state_ylim = sp->ylim;
+   bulk_state_ylim2 = sp->ylim2;
+   bulk_state_ylim3 = sp->ylim3;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      int j;
+      int k;
+      int fits;
+      int maxAt;
+      int failAt;
+      int fit2Mid;
+      int fit2Lo;
+      int fit3Mid;
+      double value;
+      double maxAbs;
+      double scale2Mid;
+      double scale2Lo;
+      double scale3Mid;
+      double scale3Lo;
+      double x;
+      double y;
+      double a;
+      double b;
+      double c;
+      double q;
+      double t;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      sp->win_j_inReal[bulk_state_winPos_j] = inReal;
+      /* Between bars the sums hold the window less its oldest value. */
+      fits = 0;
+      x = inReal;
+      y = x * bulk_state_scale;
+      if( bulk_state_limbs == 2 )
+      {
+         if( fabs(y) < bulk_state_ylim && (y != 0.0 || x == 0.0) )
+         {
+            t = y * bulk_state_invWidth;
+            a = t + 6.755399441055744e15 - 6.755399441055744e15;
+            t = a * bulk_state_width;
+            c = y - t;
+            if( c + 6.755399441055744e15 - 6.755399441055744e15 == c )
+            {
+               bulk_state_denA += a;
+               bulk_state_denC += c;
+               bulk_state_numA += bulk_state_denA;
+               bulk_state_numC += bulk_state_denC;
+               fits = 1;
+            }
+         }
+      } else if( bulk_state_limbs == 3 )
+      {
+         if( fabs(y) < bulk_state_ylim && (y != 0.0 || x == 0.0) )
+         {
+            t = y * bulk_state_invWidthSq;
+            a = t + 6.755399441055744e15 - 6.755399441055744e15;
+            t = a * bulk_state_widthSq;
+            q = y - t;
+            t = q * bulk_state_invWidth;
+            b = t + 6.755399441055744e15 - 6.755399441055744e15;
+            t = b * bulk_state_width;
+            c = q - t;
+            if( c + 6.755399441055744e15 - 6.755399441055744e15 == c )
+            {
+               bulk_state_denA += a;
+               bulk_state_denB += b;
+               bulk_state_denC += c;
+               bulk_state_numA += bulk_state_denA;
+               bulk_state_numB += bulk_state_denB;
+               bulk_state_numC += bulk_state_denC;
+               fits = 1;
+            }
+         }
+      }
+      if( fits == 0 && bulk_state_limbs == 0 && bulk_state_stickyBars > 0 )
+      {
+         /* Both witnesses of the last failed fit are still in the window, so
+          * it cannot fit either: its largest value can only be larger, which
+          * only coarsens the scale the failing value already missed.
+          */
+         bulk_state_stickyBars -= 1;
+         bulk_state_num = 0.0;
+         bulk_state_den = 0.0;
+         for( j = bulk_state_lookbackTotal; j >= 0; j -= 1 )
+         {
+            bulk_state_den += sp->win_j_inReal[(bulk_state_winPos_j + bulk_state_winCap_j - j >= bulk_state_winCap_j) ? bulk_state_winPos_j + bulk_state_winCap_j - j - bulk_state_winCap_j : bulk_state_winPos_j + bulk_state_winCap_j - j];
+            bulk_state_num += bulk_state_den;
+         }
+      } else if( fits == 0 )
+      {
+         /* The incoming value does not fit the scale: pick one from the
+          * window alone.
+          */
+         maxAbs = 0.0;
+         maxAt = 0;
+         k = 0;
+         for( j = bulk_state_lookbackTotal; j >= 0; j -= 1 )
+         {
+            x = fabs(sp->win_j_inReal[(bulk_state_winPos_j + bulk_state_winCap_j - j >= bulk_state_winCap_j) ? bulk_state_winPos_j + bulk_state_winCap_j - j - bulk_state_winCap_j : bulk_state_winPos_j + bulk_state_winCap_j - j]);
+            if( x >= maxAbs )
+            {
+               maxAbs = x;
+               maxAt = k;
+            }
+            k += 1;
+         }
+         /* The largest power of two not above the window's largest
+          * magnitude. The search may start from any finite power of two, so
+          * it starts from the last window's; keep it uncapped, or a start far
+          * from the answer stops short and the fit then depends on the
+          * previous window. A window with an infinite magnitude fails the fit
+          * at any scale, so it keeps the last one.
+          */
+         if( maxAbs > 0.0 && maxAbs <= 1.7976931348623157e308 )
+         {
+            while( bulk_state_half * 65536.0 <= maxAbs )
+            {
+               bulk_state_half *= 65536.0;
+            }
+            while( bulk_state_half * 2.0 <= maxAbs )
+            {
+               bulk_state_half *= 2.0;
+            }
+            while( bulk_state_half > maxAbs * 65536.0 )
+            {
+               bulk_state_half *= 0.0000152587890625;
+            }
+            while( bulk_state_half > maxAbs )
+            {
+               bulk_state_half *= 0.5;
+            }
+         }
+         /* The largest scale each limb count allows, and the same with
+          * headroom, at most 2^1022 so that the scale itself is finite. The
+          * largest 3-limb scale is the most permissive there is: the window
+          * fits some scale only if every value is an integer at that one. A
+          * scale below 1 can round a small value to 0, which is not a fit.
+          */
+         scale2Lo = bulk_state_ylim2 * 0.5 / bulk_state_half;
+         if( scale2Lo > 4.49423283715579e307 )
+         {
+            scale2Lo = 4.49423283715579e307;
+         }
+         scale2Mid = scale2Lo / bulk_state_head2;
+         scale3Lo = bulk_state_ylim3 * 0.5 / bulk_state_half;
+         if( scale3Lo > 4.49423283715579e307 )
+         {
+            scale3Lo = 4.49423283715579e307;
+         }
+         scale3Mid = scale3Lo / bulk_state_head3;
+         /* The same pass sums the window as it stands, oldest first, for when
+          * nothing fits: non-finite values, bits below 2^-1022, or too wide a
+          * span of magnitudes.
+          */
+         fit2Mid = 1;
+         fit2Lo = 1;
+         fit3Mid = 1;
+         failAt = -1;
+         bulk_state_num = 0.0;
+         bulk_state_den = 0.0;
+         k = 0;
+         for( j = bulk_state_lookbackTotal; j >= 0; j -= 1 )
+         {
+            x = sp->win_j_inReal[(bulk_state_winPos_j + bulk_state_winCap_j - j >= bulk_state_winCap_j) ? bulk_state_winPos_j + bulk_state_winCap_j - j - bulk_state_winCap_j : bulk_state_winPos_j + bulk_state_winCap_j - j];
+            bulk_state_den += x;
+            bulk_state_num += bulk_state_den;
+            y = fabs(x * scale2Mid);
+            if( !(y < bulk_state_ylim2) || (y < 4.503599627370496e15 && y + 4.503599627370496e15 - 4.503599627370496e15 != y) || (y == 0.0 && x != 0.0) )
+            {
+               fit2Mid = 0;
+            }
+            y = fabs(x * scale2Lo);
+            if( !(y < bulk_state_ylim2) || (y < 4.503599627370496e15 && y + 4.503599627370496e15 - 4.503599627370496e15 != y) || (y == 0.0 && x != 0.0) )
+            {
+               fit2Lo = 0;
+            }
+            y = fabs(x * scale3Mid);
+            if( !(y < bulk_state_ylim3) || (y < 4.503599627370496e15 && y + 4.503599627370496e15 - 4.503599627370496e15 != y) || (y == 0.0 && x != 0.0) )
+            {
+               fit3Mid = 0;
+            }
+            y = fabs(x * scale3Lo);
+            if( !(y < bulk_state_ylim3) || (y < 4.503599627370496e15 && y + 4.503599627370496e15 - 4.503599627370496e15 != y) || (y == 0.0 && x != 0.0) )
+            {
+               failAt = k;
+            }
+            k += 1;
+         }
+         bulk_state_limbs = 0;
+         if( failAt >= 0 )
+         {
+            if( failAt < maxAt )
+            {
+               bulk_state_stickyBars = failAt;
+            } else
+            {
+               bulk_state_stickyBars = maxAt;
+            }
+         } else
+         {
+            if( fit2Mid == 1 || fit2Lo == 1 )
+            {
+               bulk_state_limbs = 2;
+               bulk_state_width = bulk_state_width2;
+               bulk_state_ylim = bulk_state_ylim2;
+               if( fit2Mid == 1 )
+               {
+                  bulk_state_scale = scale2Mid;
+               } else
+               {
+                  bulk_state_scale = scale2Lo;
+               }
+            } else
+            {
+               bulk_state_limbs = 3;
+               bulk_state_width = bulk_state_width3;
+               bulk_state_ylim = bulk_state_ylim3;
+               if( fit3Mid == 1 )
+               {
+                  bulk_state_scale = scale3Mid;
+               } else
+               {
+                  bulk_state_scale = scale3Lo;
+               }
+            }
+            bulk_state_invWidth = 1.0 / bulk_state_width;
+            bulk_state_widthSq = bulk_state_width * bulk_state_width;
+            bulk_state_invWidthSq = bulk_state_invWidth * bulk_state_invWidth;
+            bulk_state_denA = 0.0;
+            bulk_state_denB = 0.0;
+            bulk_state_denC = 0.0;
+            bulk_state_numA = 0.0;
+            bulk_state_numB = 0.0;
+            bulk_state_numC = 0.0;
+            if( bulk_state_limbs == 2 )
+            {
+               for( j = bulk_state_lookbackTotal; j >= 0; j -= 1 )
+               {
+                  y = sp->win_j_inReal[(bulk_state_winPos_j + bulk_state_winCap_j - j >= bulk_state_winCap_j) ? bulk_state_winPos_j + bulk_state_winCap_j - j - bulk_state_winCap_j : bulk_state_winPos_j + bulk_state_winCap_j - j] * bulk_state_scale;
+                  t = y * bulk_state_invWidth;
+                  a = t + 6.755399441055744e15 - 6.755399441055744e15;
+                  t = a * bulk_state_width;
+                  c = y - t;
+                  bulk_state_denA += a;
+                  bulk_state_denC += c;
+                  bulk_state_numA += bulk_state_denA;
+                  bulk_state_numC += bulk_state_denC;
+               }
+            } else
+            {
+               for( j = bulk_state_lookbackTotal; j >= 0; j -= 1 )
+               {
+                  y = sp->win_j_inReal[(bulk_state_winPos_j + bulk_state_winCap_j - j >= bulk_state_winCap_j) ? bulk_state_winPos_j + bulk_state_winCap_j - j - bulk_state_winCap_j : bulk_state_winPos_j + bulk_state_winCap_j - j] * bulk_state_scale;
+                  t = y * bulk_state_invWidthSq;
+                  a = t + 6.755399441055744e15 - 6.755399441055744e15;
+                  t = a * bulk_state_widthSq;
+                  q = y - t;
+                  t = q * bulk_state_invWidth;
+                  b = t + 6.755399441055744e15 - 6.755399441055744e15;
+                  t = b * bulk_state_width;
+                  c = q - t;
+                  bulk_state_denA += a;
+                  bulk_state_denB += b;
+                  bulk_state_denC += c;
+                  bulk_state_numA += bulk_state_denA;
+                  bulk_state_numB += bulk_state_denB;
+                  bulk_state_numC += bulk_state_denC;
+               }
+            }
+         }
+      }
+      /* One rounding each: the limbs are carried into range first, so the
+       * last add sees two exact values.
+       */
+      if( bulk_state_limbs == 2 )
+      {
+         t = bulk_state_denA * bulk_state_width;
+         bulk_state_den = t + bulk_state_denC;
+         t = bulk_state_numA * bulk_state_width;
+         bulk_state_num = t + bulk_state_numC;
+      } else if( bulk_state_limbs == 3 )
+      {
+         t = bulk_state_denC * bulk_state_invWidth;
+         q = t + 6.755399441055744e15 - 6.755399441055744e15;
+         b = bulk_state_denB + q;
+         t = q * bulk_state_width;
+         c = bulk_state_denC - t;
+         t = b * bulk_state_invWidth;
+         q = t + 6.755399441055744e15 - 6.755399441055744e15;
+         t = q * bulk_state_width;
+         b = b - t;
+         t = b * bulk_state_width;
+         c = t + c;
+         t = bulk_state_denA + q;
+         t = t * bulk_state_widthSq;
+         bulk_state_den = t + c;
+         t = bulk_state_numC * bulk_state_invWidth;
+         q = t + 6.755399441055744e15 - 6.755399441055744e15;
+         b = bulk_state_numB + q;
+         t = q * bulk_state_width;
+         c = bulk_state_numC - t;
+         t = b * bulk_state_invWidth;
+         q = t + 6.755399441055744e15 - 6.755399441055744e15;
+         t = q * bulk_state_width;
+         b = b - t;
+         t = b * bulk_state_width;
+         c = t + c;
+         t = bulk_state_numA + q;
+         t = t * bulk_state_widthSq;
+         bulk_state_num = t + c;
+      }
+      /* The denominator is a signed sum, so only an exact zero is degenerate.
+       * It is answered with the flat-window value, which keeps every output a
+       * function of its own window; an epsilon band would carry the quote unit
+       * (#253).
+       */
+      if( bulk_state_den != 0.0 )
+      {
+         value = -bulk_state_num / bulk_state_den;
+      } else
+      {
+         value = bulk_state_flatValue;
+      }
+      if( bulk_state_limbs == 2 )
+      {
+         y = sp->ring_trailingIdx_inReal[bulk_state_ringPos_trailingIdx] * bulk_state_scale;
+         t = y * bulk_state_invWidth;
+         a = t + 6.755399441055744e15 - 6.755399441055744e15;
+         t = a * bulk_state_width;
+         c = y - t;
+         bulk_state_denA -= a;
+         bulk_state_denC -= c;
+         bulk_state_numA -= bulk_state_periodDouble * a;
+         bulk_state_numC -= bulk_state_periodDouble * c;
+      } else if( bulk_state_limbs == 3 )
+      {
+         y = sp->ring_trailingIdx_inReal[bulk_state_ringPos_trailingIdx] * bulk_state_scale;
+         t = y * bulk_state_invWidthSq;
+         a = t + 6.755399441055744e15 - 6.755399441055744e15;
+         t = a * bulk_state_widthSq;
+         q = y - t;
+         t = q * bulk_state_invWidth;
+         b = t + 6.755399441055744e15 - 6.755399441055744e15;
+         t = b * bulk_state_width;
+         c = q - t;
+         bulk_state_denA -= a;
+         bulk_state_denB -= b;
+         bulk_state_denC -= c;
+         bulk_state_numA -= bulk_state_periodDouble * a;
+         bulk_state_numB -= bulk_state_periodDouble * b;
+         bulk_state_numC -= bulk_state_periodDouble * c;
+      }
+      /* After the trailing value is read: outReal may be inReal. */
+      *outReal= value;
+      bulk_state_cur_outReal = *outReal;
+      ringCapL_trailingIdx = bulk_state_ringCap_trailingIdx;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      sp->ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+      bulk_state_winPos_j = bulk_state_winPos_j + 1;
+      if( bulk_state_winPos_j >= bulk_state_winCap_j )
+      {
+         bulk_state_winPos_j = 0;
+      }
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->den = bulk_state_den;
+   sp->denA = bulk_state_denA;
+   sp->denB = bulk_state_denB;
+   sp->denC = bulk_state_denC;
+   sp->flatValue = bulk_state_flatValue;
+   sp->half = bulk_state_half;
+   sp->head2 = bulk_state_head2;
+   sp->head3 = bulk_state_head3;
+   sp->invWidth = bulk_state_invWidth;
+   sp->invWidthSq = bulk_state_invWidthSq;
+   sp->limbs = bulk_state_limbs;
+   sp->lookbackTotal = bulk_state_lookbackTotal;
+   sp->num = bulk_state_num;
+   sp->numA = bulk_state_numA;
+   sp->numB = bulk_state_numB;
+   sp->numC = bulk_state_numC;
+   sp->periodDouble = bulk_state_periodDouble;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   sp->scale = bulk_state_scale;
+   sp->stickyBars = bulk_state_stickyBars;
+   sp->width = bulk_state_width;
+   sp->width2 = bulk_state_width2;
+   sp->width3 = bulk_state_width3;
+   sp->widthSq = bulk_state_widthSq;
+   sp->winCap_j = bulk_state_winCap_j;
+   sp->winPos_j = bulk_state_winPos_j;
+   sp->ylim = bulk_state_ylim;
+   sp->ylim2 = bulk_state_ylim2;
+   sp->ylim3 = bulk_state_ylim3;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CG_Value( const TA_CG_Stream *stream, double *outReal )
@@ -2508,50 +2975,5 @@ TA_LIB_API TA_RetCode TA_CG_Clone( const TA_CG_Stream *stream, TA_CG_Stream **cl
      memcpy( sp->win_j_inReal, stream->win_j_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CG_PackState( const struct TA_CG_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->win_j_inReal )
-   {
-      size_t count = (size_t)(sp->winCap_j);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_j_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CG_UnpackState( struct TA_CG_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->win_j_inReal )
-   {
-      size_t bytes = (size_t)(sp->winCap_j) * sizeof(double);
-      memcpy( sp->win_j_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

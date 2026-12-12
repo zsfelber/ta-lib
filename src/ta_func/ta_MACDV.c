@@ -1623,23 +1623,163 @@ TA_LIB_API TA_RetCode TA_MACDV_UpdateMany( TA_MACDV_Stream *stream, const double
    if( nbBars > 0 && !outMACDV ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMACDVSignal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMACDVHist ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_MACDV_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outMACDV[i], &outMACDVSignal[i], &outMACDVHist[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMACDV) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMACDVSignal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMACDVHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outMACDV ? (uintptr_t)outMACDV - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outMACDV < (size_t)nbBars * sizeof(*outMACDV) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outMACDVSignal ? (uintptr_t)outMACDVSignal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outMACDVSignal < (size_t)nbBars * sizeof(*outMACDVSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outMACDVHist ? (uintptr_t)outMACDVHist - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outMACDVHist < (size_t)nbBars * sizeof(*outMACDVHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outMACDV ? (uintptr_t)outMACDV - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outMACDV < (size_t)nbBars * sizeof(*outMACDV) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outMACDVSignal ? (uintptr_t)outMACDVSignal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outMACDVSignal < (size_t)nbBars * sizeof(*outMACDVSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outMACDVHist ? (uintptr_t)outMACDVHist - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outMACDVHist < (size_t)nbBars * sizeof(*outMACDVHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outMACDV ? (uintptr_t)outMACDV - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outMACDV < (size_t)nbBars * sizeof(*outMACDV) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outMACDVSignal ? (uintptr_t)outMACDVSignal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outMACDVSignal < (size_t)nbBars * sizeof(*outMACDVSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outMACDVHist ? (uintptr_t)outMACDVHist - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outMACDVHist < (size_t)nbBars * sizeof(*outMACDVHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMACDV <= (uintptr_t)outMACDVSignal ? (uintptr_t)outMACDVSignal - (uintptr_t)outMACDV < (size_t)nbBars * sizeof(*outMACDV) : (uintptr_t)outMACDV - (uintptr_t)outMACDVSignal < (size_t)nbBars * sizeof(*outMACDVSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMACDV <= (uintptr_t)outMACDVHist ? (uintptr_t)outMACDVHist - (uintptr_t)outMACDV < (size_t)nbBars * sizeof(*outMACDV) : (uintptr_t)outMACDV - (uintptr_t)outMACDVHist < (size_t)nbBars * sizeof(*outMACDVHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMACDVSignal <= (uintptr_t)outMACDVHist ? (uintptr_t)outMACDVHist - (uintptr_t)outMACDVSignal < (size_t)nbBars * sizeof(*outMACDVSignal) : (uintptr_t)outMACDVSignal - (uintptr_t)outMACDVHist < (size_t)nbBars * sizeof(*outMACDVHist) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MACDV_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outMACDV, outMACDVSignal, outMACDVHist );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_MACDV_UpdateManyInternal( struct TA_MACDV_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outMACDV[], double outMACDVSignal[], double outMACDVHist[] )
 {
-   return TA_MACDV_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outMACDV, outMACDVSignal, outMACDVHist );
+   struct TA_MACDV_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outMACDV;
+   double bulk_state_cur_outMACDVHist;
+   double bulk_state_cur_outMACDVSignal;
+   double bulk_state_fastBeta;
+   double bulk_state_fastK;
+   double bulk_state_lag1_inClose;
+   double bulk_state_periodScale;
+   double bulk_state_prevATR;
+   double bulk_state_prevFast;
+   double bulk_state_prevSignal;
+   double bulk_state_prevSlow;
+   double bulk_state_signalBeta;
+   double bulk_state_signalK;
+   double bulk_state_slowBeta;
+   double bulk_state_slowK;
+   double bulk_state_wAlpha;
+   double bulk_state_wBeta;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outMACDV = outMACDV;
+   double *bulk_output_outMACDVSignal = outMACDVSignal;
+   double *bulk_output_outMACDVHist = outMACDVHist;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outMACDV = sp->cur_outMACDV;
+   bulk_state_cur_outMACDVHist = sp->cur_outMACDVHist;
+   bulk_state_cur_outMACDVSignal = sp->cur_outMACDVSignal;
+   bulk_state_fastBeta = sp->fastBeta;
+   bulk_state_fastK = sp->fastK;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_periodScale = sp->periodScale;
+   bulk_state_prevATR = sp->prevATR;
+   bulk_state_prevFast = sp->prevFast;
+   bulk_state_prevSignal = sp->prevSignal;
+   bulk_state_prevSlow = sp->prevSlow;
+   bulk_state_signalBeta = sp->signalBeta;
+   bulk_state_signalK = sp->signalK;
+   bulk_state_slowBeta = sp->slowBeta;
+   bulk_state_slowK = sp->slowK;
+   bulk_state_wAlpha = sp->wAlpha;
+   bulk_state_wBeta = sp->wBeta;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outMACDV = &bulk_output_outMACDV[i];
+      double *outMACDVSignal = &bulk_output_outMACDVSignal[i];
+      double *outMACDVHist = &bulk_output_outMACDVHist[i];
+      double lineValue;
+      double tempReal;
+      double val2;
+      double val3;
+      double greatest;
+      double spread;
+      double bandScale;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double prevSignal;
+      prevSignal = bulk_state_prevSignal;
+      tempLT = inLow;
+      tempHT = inHigh;
+      tempCY = bulk_state_lag1_inClose;
+      tempReal = inClose;
+      greatest = tempHT - tempLT;
+      /* val1 */
+      val2 = fabs(tempCY - tempHT);
+      if( val2 > greatest )
+      {
+         greatest = val2;
+      }
+      val3 = fabs(tempCY - tempLT);
+      if( val3 > greatest )
+      {
+         greatest = val3;
+      }
+      bulk_state_prevATR = fma(bulk_state_wBeta, bulk_state_prevATR, bulk_state_wAlpha * greatest);
+      bulk_state_prevFast = fma(bulk_state_fastBeta, bulk_state_prevFast, bulk_state_fastK * tempReal);
+      bulk_state_prevSlow = fma(bulk_state_slowBeta, bulk_state_prevSlow, bulk_state_slowK * tempReal);
+      spread = bulk_state_prevFast - bulk_state_prevSlow;
+      bandScale = fabs(bulk_state_prevFast);
+      if( fabs(bulk_state_prevSlow) > bandScale )
+      {
+         bandScale = fabs(bulk_state_prevSlow);
+      }
+      bandScale = bandScale * bulk_state_periodScale;
+      lineValue = 0.0;
+      if( !TA_IS_ZERO_SCALED(spread, bandScale) && !TA_IS_ZERO_SCALED(bulk_state_prevATR, bandScale) && bulk_state_prevATR >= 2.2250738585072014e-308 )
+      {
+         lineValue = spread / bulk_state_prevATR * 100.0;
+      }
+      if( sp->optInSignalPeriod == 1 )
+      {
+         prevSignal = lineValue;
+      } else
+      {
+         prevSignal = fma(bulk_state_signalBeta, prevSignal, bulk_state_signalK * lineValue);
+      }
+      *outMACDV= lineValue;
+      *outMACDVSignal= prevSignal;
+      *outMACDVHist= lineValue - prevSignal;
+      bulk_state_cur_outMACDV = *outMACDV;
+      bulk_state_cur_outMACDVSignal = *outMACDVSignal;
+      bulk_state_cur_outMACDVHist = *outMACDVHist;
+      bulk_state_lag1_inClose = inClose;
+      bulk_state_prevSignal = prevSignal;
+   }
+   sp->cur_outMACDV = bulk_state_cur_outMACDV;
+   sp->cur_outMACDVHist = bulk_state_cur_outMACDVHist;
+   sp->cur_outMACDVSignal = bulk_state_cur_outMACDVSignal;
+   sp->fastBeta = bulk_state_fastBeta;
+   sp->fastK = bulk_state_fastK;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->periodScale = bulk_state_periodScale;
+   sp->prevATR = bulk_state_prevATR;
+   sp->prevFast = bulk_state_prevFast;
+   sp->prevSignal = bulk_state_prevSignal;
+   sp->prevSlow = bulk_state_prevSlow;
+   sp->signalBeta = bulk_state_signalBeta;
+   sp->signalK = bulk_state_signalK;
+   sp->slowBeta = bulk_state_slowBeta;
+   sp->slowK = bulk_state_slowK;
+   sp->wAlpha = bulk_state_wAlpha;
+   sp->wBeta = bulk_state_wBeta;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MACDV_Value( const TA_MACDV_Stream *stream, double *outMACDV, double *outMACDVSignal, double *outMACDVHist )
@@ -1680,21 +1820,5 @@ TA_LIB_API TA_RetCode TA_MACDV_Clone( const TA_MACDV_Stream *stream, TA_MACDV_St
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MACDV_PackState( const struct TA_MACDV_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_MACDV_UnpackState( struct TA_MACDV_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

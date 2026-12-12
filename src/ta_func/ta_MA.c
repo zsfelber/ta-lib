@@ -1360,661 +1360,169 @@ TA_LIB_API TA_RetCode TA_MA_Close( TA_MA_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_MA_UpdateMany( TA_MA_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   if( !( stream->optInTimePeriod == 1 || stream->optInMAType == TA_MAType_DISABLED ) && nbBars >= 16 )
-   {
-      switch( stream->optInMAType )
-      {
-      case TA_MAType_SMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_SMA_OutRange( (TA_SMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_SMA_UpdateMany( (TA_SMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_SMA_OutRange( (TA_SMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_EMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_EMA_OutRange( (TA_EMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_EMA_UpdateMany( (TA_EMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_EMA_OutRange( (TA_EMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_WMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_WMA_OutRange( (TA_WMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_WMA_UpdateMany( (TA_WMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_WMA_OutRange( (TA_WMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_DEMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_DEMA_OutRange( (TA_DEMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_DEMA_UpdateMany( (TA_DEMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_DEMA_OutRange( (TA_DEMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_TEMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_TEMA_OutRange( (TA_TEMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_TEMA_UpdateMany( (TA_TEMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_TEMA_OutRange( (TA_TEMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_TRIMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_TRIMA_OutRange( (TA_TRIMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_TRIMA_UpdateMany( (TA_TRIMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_TRIMA_OutRange( (TA_TRIMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_KAMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_KAMA_OutRange( (TA_KAMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_KAMA_UpdateMany( (TA_KAMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_KAMA_OutRange( (TA_KAMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_T3:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_T3_OutRange( (TA_T3_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_T3_UpdateMany( (TA_T3_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_T3_OutRange( (TA_T3_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_HMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_HMA_OutRange( (TA_HMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_HMA_UpdateMany( (TA_HMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_HMA_OutRange( (TA_HMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_ZLEMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_ZLEMA_OutRange( (TA_ZLEMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_ZLEMA_UpdateMany( (TA_ZLEMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_ZLEMA_OutRange( (TA_ZLEMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_RMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_RMA_OutRange( (TA_RMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_RMA_UpdateMany( (TA_RMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_RMA_OutRange( (TA_RMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_VIDYA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_VIDYA_OutRange( (TA_VIDYA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_VIDYA_UpdateMany( (TA_VIDYA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_VIDYA_OutRange( (TA_VIDYA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_ALMA:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_ALMA_OutRange( (TA_ALMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_ALMA_UpdateMany( (TA_ALMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_ALMA_OutRange( (TA_ALMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      case TA_MAType_SSF:
-      {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_SSF_OutRange( (TA_SSF_Stream *)stream->sub, &beforeBeg, &beforeCount );
-         if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_SSF_UpdateMany( (TA_SSF_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_SSF_OutRange( (TA_SSF_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
-      }
-      default: break;
-      }
-   }
-   for( i = 0; i < nbBars; i++ )
-   {
-      retCode = TA_MA_Update( stream, inReal[i], &outReal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MA_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_MA_UpdateManyInternal( struct TA_MA_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
    TA_RetCode retCode;
    int i;
-   if( !( stream->optInTimePeriod == 1 || stream->optInMAType == TA_MAType_DISABLED ) && nbBars >= 16 )
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( stream->optInTimePeriod == 1 || stream->optInMAType == TA_MAType_DISABLED )
+   {
+      for( i = 0; i < nbBars; i++ )
+      {
+         outReal[i] = inReal[i];
+      }
+      stream->cur_outReal = outReal[nbBars - 1];
+      stream->outRangeCount += nbBars;
+      return TA_SUCCESS;
+   }
    {
       switch( stream->optInMAType )
       {
       case TA_MAType_SMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_SMA_OutRange( (TA_SMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_SMA_UpdateManyInternal( (TA_SMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_SMA_UpdateManyInternal( (TA_SMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_SMA_OutRange( (TA_SMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_EMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_EMA_OutRange( (TA_EMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_EMA_UpdateManyInternal( (TA_EMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_EMA_UpdateManyInternal( (TA_EMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_EMA_OutRange( (TA_EMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_WMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_WMA_OutRange( (TA_WMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_WMA_UpdateManyInternal( (TA_WMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_WMA_UpdateManyInternal( (TA_WMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_WMA_OutRange( (TA_WMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_DEMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_DEMA_OutRange( (TA_DEMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_DEMA_UpdateManyInternal( (TA_DEMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_DEMA_UpdateManyInternal( (TA_DEMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_DEMA_OutRange( (TA_DEMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_TEMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_TEMA_OutRange( (TA_TEMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_TEMA_UpdateManyInternal( (TA_TEMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_TEMA_UpdateManyInternal( (TA_TEMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_TEMA_OutRange( (TA_TEMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_TRIMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_TRIMA_OutRange( (TA_TRIMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_TRIMA_UpdateManyInternal( (TA_TRIMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_TRIMA_UpdateManyInternal( (TA_TRIMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_TRIMA_OutRange( (TA_TRIMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_KAMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_KAMA_OutRange( (TA_KAMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_KAMA_UpdateManyInternal( (TA_KAMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_KAMA_UpdateManyInternal( (TA_KAMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_KAMA_OutRange( (TA_KAMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
+      }
+      case TA_MAType_MAMA:
+      {
+         double *discard1;
+         if( (size_t)nbBars > (size_t)-1 / sizeof(double) ) { return TA_ALLOC_ERR; }
+         discard1 = (double *)TA_Malloc( (size_t)nbBars * sizeof(double) );
+         if( !discard1 ) { return TA_ALLOC_ERR; }
+         retCode = TA_MAMA_UpdateManyInternal( (TA_MAMA_Stream *)stream->sub, inReal, nbBars, outReal, discard1 );
+         TA_Free( discard1 );
          if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_T3:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_T3_OutRange( (TA_T3_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_T3_UpdateManyInternal( (TA_T3_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_T3_UpdateManyInternal( (TA_T3_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_T3_OutRange( (TA_T3_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_HMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_HMA_OutRange( (TA_HMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_HMA_UpdateManyInternal( (TA_HMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_HMA_UpdateManyInternal( (TA_HMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_HMA_OutRange( (TA_HMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_ZLEMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_ZLEMA_OutRange( (TA_ZLEMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_ZLEMA_UpdateManyInternal( (TA_ZLEMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_ZLEMA_UpdateManyInternal( (TA_ZLEMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_ZLEMA_OutRange( (TA_ZLEMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_RMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_RMA_OutRange( (TA_RMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_RMA_UpdateManyInternal( (TA_RMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_RMA_UpdateManyInternal( (TA_RMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_RMA_OutRange( (TA_RMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_VIDYA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_VIDYA_OutRange( (TA_VIDYA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_VIDYA_UpdateManyInternal( (TA_VIDYA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_VIDYA_UpdateManyInternal( (TA_VIDYA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_VIDYA_OutRange( (TA_VIDYA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_ALMA:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_ALMA_OutRange( (TA_ALMA_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_ALMA_UpdateManyInternal( (TA_ALMA_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_ALMA_UpdateManyInternal( (TA_ALMA_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_ALMA_OutRange( (TA_ALMA_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       case TA_MAType_SSF:
       {
-         int beforeBeg, beforeCount, afterBeg, afterCount, progress;
-         int limit = TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1;
-         if( limit <= 0 ) return TA_OUT_OF_RANGE_END_INDEX;
-         if( limit > nbBars ) limit = nbBars;
-         retCode = TA_SSF_OutRange( (TA_SSF_Stream *)stream->sub, &beforeBeg, &beforeCount );
+         retCode = TA_SSF_UpdateManyInternal( (TA_SSF_Stream *)stream->sub, inReal, nbBars, outReal );
          if( retCode != TA_SUCCESS ) return retCode;
-         retCode = TA_SSF_UpdateManyInternal( (TA_SSF_Stream *)stream->sub, inReal, limit, outReal );
-         {
-            TA_RetCode rangeRc = TA_SSF_OutRange( (TA_SSF_Stream *)stream->sub, &afterBeg, &afterCount );
-            if( rangeRc != TA_SUCCESS ) return rangeRc;
-         }
-         progress = afterCount - beforeCount;
-         if( progress > 0 )
-         {
-            stream->cur_outReal = outReal[progress - 1];
-            stream->outRangeCount += progress;
-         }
-         if( retCode != TA_SUCCESS ) return retCode;
-         return limit < nbBars ? TA_OUT_OF_RANGE_END_INDEX : TA_SUCCESS;
+         stream->cur_outReal = outReal[nbBars - 1];
+         stream->outRangeCount += nbBars;
+         return TA_SUCCESS;
       }
       default: break;
       }
    }
-   for( i = 0; i < nbBars; i++ )
-   {
-      retCode = TA_MA_Update( stream, inReal[i], &outReal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-   }
-   return TA_SUCCESS;
+   return TA_INTERNAL_ERROR(343);
 }
 
 TA_LIB_API TA_RetCode TA_MA_Value( const TA_MA_Stream *stream, double *outReal )
@@ -2170,118 +1678,5 @@ TA_LIB_API TA_RetCode TA_MA_Clone( const TA_MA_Stream *stream, TA_MA_Stream **cl
    }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MA_PackState( const struct TA_MA_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub ) switch( sp->optInMAType )
-   {
-   case TA_MAType_SMA:
-      bytes = TA_SMA_PackState( (const TA_SMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_EMA:
-      bytes = TA_EMA_PackState( (const TA_EMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_WMA:
-      bytes = TA_WMA_PackState( (const TA_WMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_DEMA:
-      bytes = TA_DEMA_PackState( (const TA_DEMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_TEMA:
-      bytes = TA_TEMA_PackState( (const TA_TEMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_TRIMA:
-      bytes = TA_TRIMA_PackState( (const TA_TRIMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_KAMA:
-      bytes = TA_KAMA_PackState( (const TA_KAMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_MAMA:
-      bytes = TA_MAMA_PackState( (const TA_MAMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_T3:
-      bytes = TA_T3_PackState( (const TA_T3_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_HMA:
-      bytes = TA_HMA_PackState( (const TA_HMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_ZLEMA:
-      bytes = TA_ZLEMA_PackState( (const TA_ZLEMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_RMA:
-      bytes = TA_RMA_PackState( (const TA_RMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_VIDYA:
-      bytes = TA_VIDYA_PackState( (const TA_VIDYA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_ALMA:
-      bytes = TA_ALMA_PackState( (const TA_ALMA_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   case TA_MAType_SSF:
-      bytes = TA_SSF_PackState( (const TA_SSF_Stream *)sp->sub, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-      break;
-   default: return (size_t)-1;
-   }
-   return used;
-}
-
-void TA_MA_UnpackState( struct TA_MA_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub ) switch( sp->optInMAType )
-   {
-   case TA_MAType_SMA: TA_SMA_UnpackState( (TA_SMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_EMA: TA_EMA_UnpackState( (TA_EMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_WMA: TA_WMA_UnpackState( (TA_WMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_DEMA: TA_DEMA_UnpackState( (TA_DEMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_TEMA: TA_TEMA_UnpackState( (TA_TEMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_TRIMA: TA_TRIMA_UnpackState( (TA_TRIMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_KAMA: TA_KAMA_UnpackState( (TA_KAMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_MAMA: TA_MAMA_UnpackState( (TA_MAMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_T3: TA_T3_UnpackState( (TA_T3_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_HMA: TA_HMA_UnpackState( (TA_HMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_ZLEMA: TA_ZLEMA_UnpackState( (TA_ZLEMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_RMA: TA_RMA_UnpackState( (TA_RMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_VIDYA: TA_VIDYA_UnpackState( (TA_VIDYA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_ALMA: TA_ALMA_UnpackState( (TA_ALMA_Stream *)sp->sub, &cursor ); break;
-   case TA_MAType_SSF: TA_SSF_UnpackState( (TA_SSF_Stream *)sp->sub, &cursor ); break;
-   default: break;
-   }
-   *src = cursor;
 }
 

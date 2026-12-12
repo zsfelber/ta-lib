@@ -771,20 +771,102 @@ TA_LIB_API TA_RetCode TA_ER_UpdateMany( TA_ER_Stream *stream, const double inRea
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_ER_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ER_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_ER_UpdateManyInternal( struct TA_ER_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_ER_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_ER_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_lag1_inReal;
+   int bulk_state_nullRun;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringPos_trailingIdx;
+   double bulk_state_sumROC1;
+   double bulk_state_trailingValue;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_lag1_inReal = sp->lag1_inReal;
+   bulk_state_nullRun = sp->nullRun;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   bulk_state_sumROC1 = sp->sumROC1;
+   bulk_state_trailingValue = sp->trailingValue;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      int live;
+      double periodROC;
+      double tempReal;
+      double tempReal2;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      tempReal = inReal;
+      tempReal2 = sp->ring_trailingIdx_inReal[bulk_state_ringPos_trailingIdx];
+      periodROC = tempReal - tempReal2;
+      /* Subtract-then-add, TA_SUM's own order. */
+      bulk_state_sumROC1 -= fabs(bulk_state_trailingValue - tempReal2);
+      bulk_state_sumROC1 += fabs(tempReal - bulk_state_lag1_inReal);
+      /* Once a whole window of one-bar changes is exactly zero, the sum's
+       * only content is rounding residue from the subtract/add carry --
+       * purge it so the flat window is recognized exactly (kama.c #253).
+       */
+      live = (fabs(tempReal - bulk_state_lag1_inReal) <= 0.0) ? 0 : 1;
+      bulk_state_nullRun = (bulk_state_nullRun + 1) & (live - 1);
+      if( TA_UNLIKELY(bulk_state_nullRun >= sp->optInTimePeriod) )
+      {
+         bulk_state_nullRun = sp->optInTimePeriod;
+         bulk_state_sumROC1 = 0.0;
+         *outReal= 1.0;
+      } else if( bulk_state_sumROC1 <= 0.0 || bulk_state_sumROC1 <= periodROC )
+      {
+         *outReal= 1.0;
+      } else
+      {
+         tempReal = fabs(periodROC / bulk_state_sumROC1);
+         if( tempReal > 1.0 )
+         {
+            tempReal = 1.0;
+         }
+         *outReal= tempReal;
+      }
+      /* Save the trailing value: outReal may alias inReal, and the next
+       * iteration's subtraction needs the ORIGINAL bar, not the slot the
+       * write above may have clobbered.
+       */
+      bulk_state_trailingValue = tempReal2;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_lag1_inReal = inReal;
+      ringCapL_trailingIdx = bulk_state_ringCap_trailingIdx;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      sp->ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->lag1_inReal = bulk_state_lag1_inReal;
+   sp->nullRun = bulk_state_nullRun;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   sp->sumROC1 = bulk_state_sumROC1;
+   sp->trailingValue = bulk_state_trailingValue;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ER_Value( const TA_ER_Stream *stream, double *outReal )
@@ -829,35 +911,5 @@ TA_LIB_API TA_RetCode TA_ER_Clone( const TA_ER_Stream *stream, TA_ER_Stream **cl
      memcpy( sp->ring_trailingIdx_inReal, stream->ring_trailingIdx_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ER_PackState( const struct TA_ER_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ER_UnpackState( struct TA_ER_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

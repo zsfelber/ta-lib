@@ -877,21 +877,85 @@ TA_LIB_API TA_RetCode TA_T3_UpdateMany( TA_T3_Stream *stream, const double inRea
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_T3_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_T3_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_T3_UpdateManyInternal( struct TA_T3_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_T3_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_T3_Stream *sp = stream;
+   int i;
+   double bulk_state_c1;
+   double bulk_state_c2;
+   double bulk_state_c3;
+   double bulk_state_c4;
+   double bulk_state_cur_outReal;
+   double bulk_state_e1;
+   double bulk_state_e2;
+   double bulk_state_e3;
+   double bulk_state_e4;
+   double bulk_state_e5;
+   double bulk_state_e6;
+   double bulk_state_k;
+   double bulk_state_one_minus_k;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_c1 = sp->c1;
+   bulk_state_c2 = sp->c2;
+   bulk_state_c3 = sp->c3;
+   bulk_state_c4 = sp->c4;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_e1 = sp->e1;
+   bulk_state_e2 = sp->e2;
+   bulk_state_e3 = sp->e3;
+   bulk_state_e4 = sp->e4;
+   bulk_state_e5 = sp->e5;
+   bulk_state_e6 = sp->e6;
+   bulk_state_k = sp->k;
+   bulk_state_one_minus_k = sp->one_minus_k;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      if( sp->optInTimePeriod == 1 )
+      {
+         *outReal= inReal;
+         bulk_state_cur_outReal = *outReal;
+         goto bulk_step_done;
+      }
+      bulk_state_e1 = fma(bulk_state_one_minus_k, bulk_state_e1, bulk_state_k * inReal);
+      bulk_state_e2 = fma(bulk_state_one_minus_k, bulk_state_e2, bulk_state_k * bulk_state_e1);
+      bulk_state_e3 = fma(bulk_state_one_minus_k, bulk_state_e3, bulk_state_k * bulk_state_e2);
+      bulk_state_e4 = fma(bulk_state_one_minus_k, bulk_state_e4, bulk_state_k * bulk_state_e3);
+      bulk_state_e5 = fma(bulk_state_one_minus_k, bulk_state_e5, bulk_state_k * bulk_state_e4);
+      bulk_state_e6 = fma(bulk_state_one_minus_k, bulk_state_e6, bulk_state_k * bulk_state_e5);
+      *outReal= fma(bulk_state_c4, bulk_state_e3, fma(bulk_state_c3, bulk_state_e4, fma(bulk_state_c1, bulk_state_e6, bulk_state_c2 * bulk_state_e5)));
+      bulk_state_cur_outReal = *outReal;
+   bulk_step_done: ;
+   }
+   sp->c1 = bulk_state_c1;
+   sp->c2 = bulk_state_c2;
+   sp->c3 = bulk_state_c3;
+   sp->c4 = bulk_state_c4;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->e1 = bulk_state_e1;
+   sp->e2 = bulk_state_e2;
+   sp->e3 = bulk_state_e3;
+   sp->e4 = bulk_state_e4;
+   sp->e5 = bulk_state_e5;
+   sp->e6 = bulk_state_e6;
+   sp->k = bulk_state_k;
+   sp->one_minus_k = bulk_state_one_minus_k;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_T3_Value( const TA_T3_Stream *stream, double *outReal )
@@ -930,21 +994,5 @@ TA_LIB_API TA_RetCode TA_T3_Clone( const TA_T3_Stream *stream, TA_T3_Stream **cl
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_T3_PackState( const struct TA_T3_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_T3_UnpackState( struct TA_T3_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

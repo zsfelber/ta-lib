@@ -724,21 +724,122 @@ TA_LIB_API TA_RetCode TA_ZIGZAG_UpdateMany( TA_ZIGZAG_Stream *stream, const doub
    if( nbBars > 0 && !outZigZag ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outTrend ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outPivotIdx ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      TA_ZIGZAG_StepImpl( stream, inHigh[i], inLow[i], &outZigZag[i], &outTrend[i], &outPivotIdx[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outZigZag) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outPivotIdx) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outZigZag ? (uintptr_t)outZigZag - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outZigZag < (size_t)nbBars * sizeof(*outZigZag) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outTrend ? (uintptr_t)outTrend - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outPivotIdx ? (uintptr_t)outPivotIdx - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outPivotIdx < (size_t)nbBars * sizeof(*outPivotIdx) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outZigZag ? (uintptr_t)outZigZag - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outZigZag < (size_t)nbBars * sizeof(*outZigZag) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outTrend ? (uintptr_t)outTrend - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outPivotIdx ? (uintptr_t)outPivotIdx - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outPivotIdx < (size_t)nbBars * sizeof(*outPivotIdx) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outZigZag <= (uintptr_t)outTrend ? (uintptr_t)outTrend - (uintptr_t)outZigZag < (size_t)nbBars * sizeof(*outZigZag) : (uintptr_t)outZigZag - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outZigZag <= (uintptr_t)outPivotIdx ? (uintptr_t)outPivotIdx - (uintptr_t)outZigZag < (size_t)nbBars * sizeof(*outZigZag) : (uintptr_t)outZigZag - (uintptr_t)outPivotIdx < (size_t)nbBars * sizeof(*outPivotIdx) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outTrend <= (uintptr_t)outPivotIdx ? (uintptr_t)outPivotIdx - (uintptr_t)outTrend < (size_t)nbBars * sizeof(*outTrend) : (uintptr_t)outTrend - (uintptr_t)outPivotIdx < (size_t)nbBars * sizeof(*outPivotIdx) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ZIGZAG_UpdateManyInternal( stream, inHigh, inLow, nbBars, outZigZag, outTrend, outPivotIdx );
 }
 
 TA_RetCode TA_ZIGZAG_UpdateManyInternal( struct TA_ZIGZAG_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outZigZag[], int outTrend[], int outPivotIdx[] )
 {
-   return TA_ZIGZAG_UpdateMany( stream, inHigh, inLow, nbBars, outZigZag, outTrend, outPivotIdx );
+   struct TA_ZIGZAG_Stream *sp = stream;
+   int i;
+   int bulk_state_barIdx;
+   int bulk_state_barsSincePivot;
+   int bulk_state_cur_outPivotIdx;
+   int bulk_state_cur_outTrend;
+   double bulk_state_cur_outZigZag;
+   double bulk_state_dn;
+   double bulk_state_pivot;
+   int bulk_state_trend;
+   double bulk_state_up;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outZigZag = outZigZag;
+   int *bulk_output_outTrend = outTrend;
+   int *bulk_output_outPivotIdx = outPivotIdx;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barIdx = sp->barIdx;
+   bulk_state_barsSincePivot = sp->barsSincePivot;
+   bulk_state_cur_outPivotIdx = sp->cur_outPivotIdx;
+   bulk_state_cur_outTrend = sp->cur_outTrend;
+   bulk_state_cur_outZigZag = sp->cur_outZigZag;
+   bulk_state_dn = sp->dn;
+   bulk_state_pivot = sp->pivot;
+   bulk_state_trend = sp->trend;
+   bulk_state_up = sp->up;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outZigZag = &bulk_output_outZigZag[i];
+      int *outTrend = &bulk_output_outTrend[i];
+      int *outPivotIdx = &bulk_output_outPivotIdx[i];
+      int isExt;
+      /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
+       * has no cursor to read a bar number from.
+       */
+      bulk_state_barsSincePivot = bulk_state_barsSincePivot + 1;
+      bulk_state_barIdx = bulk_state_barIdx + 1;
+      /* Reversal is tested BEFORE extension. On an outside bar that both makes
+       * a new extreme and clears the threshold, the leg reverses and the old
+       * pivot stays where it was; testing extension first would move the pivot
+       * and lose the reversal, which is a whole leg of difference rather than a
+       * rounding.
+       */
+      if( bulk_state_trend == -1 )
+      {
+         if( inHigh >= bulk_state_pivot * bulk_state_up && bulk_state_barsSincePivot >= sp->optInMinTrendLength )
+         {
+            bulk_state_trend = 1;
+            bulk_state_pivot = inHigh;
+            bulk_state_barsSincePivot = 0;
+         } else
+         {
+            /* Ties extend: at an equal price the pivot moves to the later bar,
+             * which only outPivotIdx shows.
+             *
+             * A select, not a branch: on moving prices the extension is taken
+             * on a share of the bars no predictor follows.
+             */
+            isExt = (inLow <= bulk_state_pivot) ? 1 : 0;
+            bulk_state_pivot = TA_MIN_LT(bulk_state_pivot, inLow);
+            bulk_state_barsSincePivot = bulk_state_barsSincePivot - isExt * bulk_state_barsSincePivot;
+         }
+      } else if( inLow <= bulk_state_pivot * bulk_state_dn && bulk_state_barsSincePivot >= sp->optInMinTrendLength )
+      {
+         bulk_state_trend = -1;
+         bulk_state_pivot = inLow;
+         bulk_state_barsSincePivot = 0;
+      } else
+      {
+         isExt = (inHigh >= bulk_state_pivot) ? 1 : 0;
+         bulk_state_pivot = TA_MAX_GT(bulk_state_pivot, inHigh);
+         bulk_state_barsSincePivot = bulk_state_barsSincePivot - isExt * bulk_state_barsSincePivot;
+      }
+      *outZigZag= bulk_state_pivot;
+      *outTrend= bulk_state_trend;
+      *outPivotIdx= bulk_state_barIdx - bulk_state_barsSincePivot;
+      bulk_state_cur_outZigZag = *outZigZag;
+      bulk_state_cur_outTrend = *outTrend;
+      bulk_state_cur_outPivotIdx = *outPivotIdx;
+   }
+   sp->barIdx = bulk_state_barIdx;
+   sp->barsSincePivot = bulk_state_barsSincePivot;
+   sp->cur_outPivotIdx = bulk_state_cur_outPivotIdx;
+   sp->cur_outTrend = bulk_state_cur_outTrend;
+   sp->cur_outZigZag = bulk_state_cur_outZigZag;
+   sp->dn = bulk_state_dn;
+   sp->pivot = bulk_state_pivot;
+   sp->trend = bulk_state_trend;
+   sp->up = bulk_state_up;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ZIGZAG_Value( const TA_ZIGZAG_Stream *stream, double *outZigZag, int *outTrend, int *outPivotIdx )
@@ -779,21 +880,5 @@ TA_LIB_API TA_RetCode TA_ZIGZAG_Clone( const TA_ZIGZAG_Stream *stream, TA_ZIGZAG
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ZIGZAG_PackState( const struct TA_ZIGZAG_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_ZIGZAG_UnpackState( struct TA_ZIGZAG_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

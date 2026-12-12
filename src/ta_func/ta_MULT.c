@@ -307,21 +307,39 @@ TA_LIB_API TA_RetCode TA_MULT_UpdateMany( TA_MULT_Stream *stream, const double i
    if( nbBars > 0 && !inReal0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal1 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal0[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inReal1[i] ) ) return TA_BAD_PARAM;
-      TA_MULT_StepImpl( stream, inReal0[i], inReal1[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal0) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal1) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal0 <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal0 < (size_t)nbBars * sizeof(*inReal0) : (uintptr_t)inReal0 - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal1 <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal1 < (size_t)nbBars * sizeof(*inReal1) : (uintptr_t)inReal1 - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal0[i] ) && TA_IS_FINITE( inReal1[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MULT_UpdateManyInternal( stream, inReal0, inReal1, nbBars, outReal );
 }
 
 TA_RetCode TA_MULT_UpdateManyInternal( struct TA_MULT_Stream *stream, const double inReal0[], const double inReal1[], int nbBars, double outReal[] )
 {
-   return TA_MULT_UpdateMany( stream, inReal0, inReal1, nbBars, outReal );
+   struct TA_MULT_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   const double *bulk_input_inReal0 = inReal0;
+   const double *bulk_input_inReal1 = inReal1;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal0 = bulk_input_inReal0[i];
+      double inReal1 = bulk_input_inReal1[i];
+      double *outReal = &bulk_output_outReal[i];
+      *outReal= inReal0 * inReal1;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MULT_Value( const TA_MULT_Stream *stream, double *outReal )
@@ -360,21 +378,5 @@ TA_LIB_API TA_RetCode TA_MULT_Clone( const TA_MULT_Stream *stream, TA_MULT_Strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MULT_PackState( const struct TA_MULT_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_MULT_UnpackState( struct TA_MULT_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

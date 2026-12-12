@@ -1003,23 +1003,145 @@ TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_UpdateMany( TA_ROGERSSATCHELL_Stream *st
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inOpen[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_ROGERSSATCHELL_StepImpl( stream, inOpen[i], inHigh[i], inLow[i], inClose[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inOpen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inOpen <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inOpen < (size_t)nbBars * sizeof(*inOpen) : (uintptr_t)inOpen - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inOpen[i] ) && TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ROGERSSATCHELL_UpdateManyInternal( stream, inOpen, inHigh, inLow, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_ROGERSSATCHELL_UpdateManyInternal( struct TA_ROGERSSATCHELL_Stream *stream, const double inOpen[], const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_ROGERSSATCHELL_UpdateMany( stream, inOpen, inHigh, inLow, inClose, nbBars, outReal );
+   struct TA_ROGERSSATCHELL_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceRebuild;
+   double bulk_state_cur_outReal;
+   int bulk_state_maxIdx_termRing;
+   double bulk_state_peakTotal;
+   double bulk_state_periodTotal;
+   double bulk_state_sqrtA;
+   int bulk_state_termRing_Idx;
+   const double *bulk_input_inOpen = inOpen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceRebuild = sp->barsSinceRebuild;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_maxIdx_termRing = sp->maxIdx_termRing;
+   bulk_state_peakTotal = sp->peakTotal;
+   bulk_state_periodTotal = sp->periodTotal;
+   bulk_state_sqrtA = sp->sqrtA;
+   bulk_state_termRing_Idx = sp->termRing_Idx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inOpen = bulk_input_inOpen[i];
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      double o;
+      double h;
+      double l;
+      double c;
+      double p1;
+      double p2;
+      double term;
+      double windowTotal;
+      double windowMagnitude;
+      int j;
+      o = inOpen;
+      h = inHigh;
+      l = inLow;
+      c = inClose;
+      if( o > 0.0 && h > 0.0 && l > 0.0 && c > 0.0 )
+      {
+         p1 = log(h / c) * log(h / o);
+         p2 = log(l / c) * log(l / o);
+         term = p1 + p2;
+      } else
+      {
+         term = 0.0;
+      }
+      /* Add, publish, subtract: the slot written here was taken out of the
+       * sum at the end of the previous bar, and the advance lands on the
+       * oldest term, the one that leaves next.
+       */
+      sp->cb_termRing[bulk_state_termRing_Idx] = term;
+      bulk_state_periodTotal += term;
+      windowTotal = bulk_state_periodTotal;
+      windowMagnitude = fabs(windowTotal);
+      bulk_state_peakTotal = (windowMagnitude > bulk_state_peakTotal) ? windowMagnitude : bulk_state_peakTotal;
+      bulk_state_termRing_Idx = bulk_state_termRing_Idx + 1;
+      if( bulk_state_termRing_Idx > bulk_state_maxIdx_termRing )
+      {
+         bulk_state_termRing_Idx = 0;
+      }
+      bulk_state_periodTotal -= sp->cb_termRing[bulk_state_termRing_Idx];
+      /* A running sum carries rounding at the scale of the largest window it
+       * has held, so it is rebuilt as a fresh sum once it falls below 1e-6 of
+       * that peak, and at least every 32 windows. Compare against the peak,
+       * not the current sum: after a quiet stretch arrives the current sum
+       * can be nothing but that rounding, of either sign, where a fresh sum
+       * of an all-flat window is exactly 0.0.
+       *
+       * Compare magnitudes. A window holding a bar whose high or low sits
+       * inside its open and close can sum below zero, and a signed test
+       * would then rebuild on every bar for as long as it does.
+       *
+       * Sum oldest first, so the rebuilt value is the one a fresh pass over
+       * the bars gives.
+       */
+      bulk_state_barsSinceRebuild -= 1;
+      if( windowMagnitude < 0.000001 * bulk_state_peakTotal || bulk_state_barsSinceRebuild <= 0 )
+      {
+         bulk_state_barsSinceRebuild = 32 * sp->optInTimePeriod;
+         windowTotal = 0.0;
+         for( j = bulk_state_termRing_Idx; j < sp->optInTimePeriod; j += 1 )
+         {
+            windowTotal += sp->cb_termRing[j];
+         }
+         for( j = 0; j < bulk_state_termRing_Idx; j += 1 )
+         {
+            windowTotal += sp->cb_termRing[j];
+         }
+         bulk_state_peakTotal = fabs(windowTotal);
+         bulk_state_periodTotal = windowTotal;
+         bulk_state_periodTotal -= sp->cb_termRing[bulk_state_termRing_Idx];
+      }
+      /* Divide, then root, then scale. A sum at or below zero answers 0.0
+       * instead of reaching the root: only a bar whose high or low sits
+       * strictly inside its open and close can make a fresh sum negative,
+       * and the estimator is not defined on such a bar.
+       */
+      if( windowTotal > 0.0 )
+      {
+         *outReal= bulk_state_sqrtA * sqrt(windowTotal / (double)sp->optInTimePeriod);
+      } else
+      {
+         *outReal= 0.0;
+      }
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->barsSinceRebuild = bulk_state_barsSinceRebuild;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->maxIdx_termRing = bulk_state_maxIdx_termRing;
+   sp->peakTotal = bulk_state_peakTotal;
+   sp->periodTotal = bulk_state_periodTotal;
+   sp->sqrtA = bulk_state_sqrtA;
+   sp->termRing_Idx = bulk_state_termRing_Idx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Value( const TA_ROGERSSATCHELL_Stream *stream, double *outReal )
@@ -1064,35 +1186,5 @@ TA_LIB_API TA_RetCode TA_ROGERSSATCHELL_Clone( const TA_ROGERSSATCHELL_Stream *s
      memcpy( sp->cb_termRing, stream->cb_termRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ROGERSSATCHELL_PackState( const struct TA_ROGERSSATCHELL_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_termRing )
-   {
-      size_t count = (size_t)(sp->cbSize_termRing);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_termRing, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ROGERSSATCHELL_UnpackState( struct TA_ROGERSSATCHELL_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_termRing )
-   {
-      size_t bytes = (size_t)(sp->cbSize_termRing) * sizeof(double);
-      memcpy( sp->cb_termRing, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

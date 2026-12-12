@@ -967,20 +967,155 @@ TA_LIB_API TA_RetCode TA_VAR_UpdateMany( TA_VAR_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_VAR_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_VAR_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_VAR_UpdateManyInternal( struct TA_VAR_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_VAR_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_VAR_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_cur_outReal;
+   int bulk_state_i;
+   double bulk_state_invPeriod;
+   int bulk_state_nbInitialElementNeeded;
+   double bulk_state_peakTotal2;
+   double bulk_state_periodTotal1;
+   double bulk_state_periodTotal2;
+   double bulk_state_shift;
+   int bulk_state_windowStart;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_i = sp->i;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_nbInitialElementNeeded = sp->nbInitialElementNeeded;
+   bulk_state_peakTotal2 = sp->peakTotal2;
+   bulk_state_periodTotal1 = sp->periodTotal1;
+   bulk_state_periodTotal2 = sp->periodTotal2;
+   bulk_state_shift = sp->shift;
+   bulk_state_windowStart = sp->windowStart;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double meanValue1;
+      double variance;
+      sp->x_inReal[bulk_state_i & bulk_state_xMask] = inReal;
+      /* Add the incoming value, measured against the shift. */
+      tempReal = sp->x_inReal[bulk_state_i & bulk_state_xMask] - bulk_state_shift;
+      bulk_state_periodTotal1 += tempReal;
+      tempReal *= tempReal;
+      bulk_state_periodTotal2 += tempReal;
+      bulk_state_peakTotal2 = (bulk_state_periodTotal2 > bulk_state_peakTotal2) ? bulk_state_periodTotal2 : bulk_state_peakTotal2;
+      meanValue1 = bulk_state_periodTotal1 * bulk_state_invPeriod;
+      variance = bulk_state_periodTotal2 * bulk_state_invPeriod - meanValue1 * meanValue1;
+      /* Remove the trailing value (prepares the next window). */
+      tempReal = sp->x_inReal[sp->trailingIdx & bulk_state_xMask] - bulk_state_shift;
+      bulk_state_periodTotal1 -= tempReal;
+      tempReal *= tempReal;
+      bulk_state_periodTotal2 -= tempReal;
+      sp->trailingIdx += 1;
+      /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+       * of the LARGEST mean squared deviation held since the last rebuild, or at
+       * least every 32 windows. Measure against that peak, not the current sum:
+       * the rounding the running sums carry scales with the peak, so once a
+       * series settles back near the shift, or an outlier leaves the window,
+       * the current sum holds nothing but that rounding. The collapse is seen
+       * on the first bar whose sums carry it, and the rebuild recomputes that
+       * bar.
+       */
+      bulk_state_barsSinceReseed -= 1;
+      if( variance < 0.000001 * (bulk_state_peakTotal2 * bulk_state_invPeriod) || bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = 32 * sp->optInTimePeriod;
+         bulk_state_windowStart = bulk_state_i - bulk_state_nbInitialElementNeeded;
+         tempReal = 0.0;
+         for( sp->j = bulk_state_windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+         {
+            tempReal += sp->x_inReal[sp->j & bulk_state_xMask];
+         }
+         bulk_state_shift = tempReal * bulk_state_invPeriod;
+         bulk_state_periodTotal1 = 0.0;
+         bulk_state_periodTotal2 = 0.0;
+         for( sp->j = bulk_state_windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+         {
+            tempReal = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+            bulk_state_periodTotal1 += tempReal;
+            tempReal *= tempReal;
+            bulk_state_periodTotal2 += tempReal;
+         }
+         meanValue1 = bulk_state_periodTotal1 * bulk_state_invPeriod;
+         variance = bulk_state_periodTotal2 * bulk_state_invPeriod - meanValue1 * meanValue1;
+         /* A window flat to within the rounding of its own mean leaves the
+          * variance at that rounding, which would fire the trigger again on
+          * every bar. Anchored on one of its own values it cannot: the variance
+          * is then at least 1/(2n) of the mean square it is extracted from.
+          */
+         if( variance < 0.000001 * (bulk_state_periodTotal2 * bulk_state_invPeriod) )
+         {
+            bulk_state_shift = sp->x_inReal[bulk_state_i & bulk_state_xMask];
+            bulk_state_periodTotal1 = 0.0;
+            bulk_state_periodTotal2 = 0.0;
+            for( sp->j = bulk_state_windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+            {
+               tempReal = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+               bulk_state_periodTotal1 += tempReal;
+               tempReal *= tempReal;
+               bulk_state_periodTotal2 += tempReal;
+            }
+            meanValue1 = bulk_state_periodTotal1 * bulk_state_invPeriod;
+            variance = bulk_state_periodTotal2 * bulk_state_invPeriod - meanValue1 * meanValue1;
+         }
+         /* Before the re-remove below: the peak must hold the whole window. */
+         bulk_state_peakTotal2 = bulk_state_periodTotal2;
+         /* After the re-anchor a window with any spread sits orders above this
+          * floor, so it catches only a variance that rounding left at or below
+          * 0. That keeps the output non-negative, which lets STDDEV and BBANDS
+          * square-root it unconditionally (#243). A negative variance always
+          * gets here: the peak is never negative, so the trigger fires on it.
+          */
+         if( variance < 0.000000000001 * (bulk_state_periodTotal2 * bulk_state_invPeriod) )
+         {
+            variance = 0.0;
+         }
+         /* Re-remove the trailing value under the new shift so the carried state
+          * matches the non-reseed path.
+          */
+         tempReal = sp->x_inReal[bulk_state_windowStart & bulk_state_xMask] - bulk_state_shift;
+         bulk_state_periodTotal1 -= tempReal;
+         tempReal *= tempReal;
+         bulk_state_periodTotal2 -= tempReal;
+      }
+      *outReal= variance;
+      bulk_state_i += 1;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->i = bulk_state_i;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->nbInitialElementNeeded = bulk_state_nbInitialElementNeeded;
+   sp->peakTotal2 = bulk_state_peakTotal2;
+   sp->periodTotal1 = bulk_state_periodTotal1;
+   sp->periodTotal2 = bulk_state_periodTotal2;
+   sp->shift = bulk_state_shift;
+   sp->windowStart = bulk_state_windowStart;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_VAR_Value( const TA_VAR_Stream *stream, double *outReal )
@@ -1025,35 +1160,5 @@ TA_LIB_API TA_RetCode TA_VAR_Clone( const TA_VAR_Stream *stream, TA_VAR_Stream *
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_VAR_PackState( const struct TA_VAR_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_VAR_UnpackState( struct TA_VAR_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

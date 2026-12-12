@@ -460,22 +460,95 @@ TA_LIB_API TA_RetCode TA_CPR_UpdateMany( TA_CPR_Stream *stream, const double inH
    if( nbBars > 0 && !outRealUpperBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealMiddleBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealLowerBand ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CPR_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealUpperBand <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) : (uintptr_t)outRealUpperBand - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealUpperBand <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) : (uintptr_t)outRealUpperBand - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealMiddleBand <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) : (uintptr_t)outRealMiddleBand - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CPR_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
 }
 
 TA_RetCode TA_CPR_UpdateManyInternal( struct TA_CPR_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
 {
-   return TA_CPR_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
+   struct TA_CPR_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outRealLowerBand;
+   double bulk_state_cur_outRealMiddleBand;
+   double bulk_state_cur_outRealUpperBand;
+   double bulk_state_lag1_inClose;
+   double bulk_state_lag1_inHigh;
+   double bulk_state_lag1_inLow;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outRealUpperBand = outRealUpperBand;
+   double *bulk_output_outRealMiddleBand = outRealMiddleBand;
+   double *bulk_output_outRealLowerBand = outRealLowerBand;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outRealLowerBand = sp->cur_outRealLowerBand;
+   bulk_state_cur_outRealMiddleBand = sp->cur_outRealMiddleBand;
+   bulk_state_cur_outRealUpperBand = sp->cur_outRealUpperBand;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_lag1_inHigh = sp->lag1_inHigh;
+   bulk_state_lag1_inLow = sp->lag1_inLow;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outRealUpperBand = &bulk_output_outRealUpperBand[i];
+      double *outRealMiddleBand = &bulk_output_outRealMiddleBand[i];
+      double *outRealLowerBand = &bulk_output_outRealLowerBand[i];
+      double h;
+      double l;
+      double c;
+      double p;
+      double bc;
+      double tc;
+      /* Read all three inputs before any store: an output may alias an input,
+       * and at startIdx 1 the slot written is the slot read.
+       */
+      h = bulk_state_lag1_inHigh;
+      l = bulk_state_lag1_inLow;
+      c = bulk_state_lag1_inClose;
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      *outRealMiddleBand= p;
+      *outRealUpperBand= (tc < bc) ? bc : tc;
+      *outRealLowerBand= (tc < bc) ? tc : bc;
+      bulk_state_cur_outRealUpperBand = *outRealUpperBand;
+      bulk_state_cur_outRealMiddleBand = *outRealMiddleBand;
+      bulk_state_cur_outRealLowerBand = *outRealLowerBand;
+      bulk_state_lag1_inHigh = inHigh;
+      bulk_state_lag1_inLow = inLow;
+      bulk_state_lag1_inClose = inClose;
+   }
+   sp->cur_outRealLowerBand = bulk_state_cur_outRealLowerBand;
+   sp->cur_outRealMiddleBand = bulk_state_cur_outRealMiddleBand;
+   sp->cur_outRealUpperBand = bulk_state_cur_outRealUpperBand;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->lag1_inHigh = bulk_state_lag1_inHigh;
+   sp->lag1_inLow = bulk_state_lag1_inLow;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CPR_Value( const TA_CPR_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
@@ -516,21 +589,5 @@ TA_LIB_API TA_RetCode TA_CPR_Clone( const TA_CPR_Stream *stream, TA_CPR_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CPR_PackState( const struct TA_CPR_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_CPR_UnpackState( struct TA_CPR_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

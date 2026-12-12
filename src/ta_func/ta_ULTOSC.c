@@ -1749,22 +1749,261 @@ TA_LIB_API TA_RetCode TA_ULTOSC_UpdateMany( TA_ULTOSC_Stream *stream, const doub
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_ULTOSC_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ULTOSC_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_ULTOSC_UpdateManyInternal( struct TA_ULTOSC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_ULTOSC_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+   struct TA_ULTOSC_Stream *sp = stream;
+   int i;
+   double bulk_state_a1Total;
+   double bulk_state_a2Total;
+   double bulk_state_a3Total;
+   double bulk_state_b1Total;
+   double bulk_state_b2Total;
+   double bulk_state_b3Total;
+   double bulk_state_cur_outReal;
+   double bulk_state_lag1_inClose;
+   int bulk_state_negSlot;
+   int bulk_state_nullRun;
+   int bulk_state_term_Idx;
+   int bulk_state_trailingPos1;
+   int bulk_state_trailingPos2;
+   int bulk_state_trailingPos3;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_a1Total = sp->a1Total;
+   bulk_state_a2Total = sp->a2Total;
+   bulk_state_a3Total = sp->a3Total;
+   bulk_state_b1Total = sp->b1Total;
+   bulk_state_b2Total = sp->b2Total;
+   bulk_state_b3Total = sp->b3Total;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_lag1_inClose = sp->lag1_inClose;
+   bulk_state_negSlot = sp->negSlot;
+   bulk_state_nullRun = sp->nullRun;
+   bulk_state_term_Idx = sp->term_Idx;
+   bulk_state_trailingPos1 = sp->trailingPos1;
+   bulk_state_trailingPos2 = sp->trailingPos2;
+   bulk_state_trailingPos3 = sp->trailingPos3;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      double trueLow;
+      double trueRange;
+      double closeMinusTrueLow;
+      double tempDouble;
+      double output;
+      double tempHT;
+      double tempLT;
+      double tempCY;
+      double lowest;
+      int i;
+      int j;
+      int live;
+      double a1Total;
+      double a2Total;
+      double a3Total;
+      a1Total = bulk_state_a1Total;
+      a2Total = bulk_state_a2Total;
+      a3Total = bulk_state_a3Total;
+      /* Add on today's terms */
+      tempLT = inLow;
+      tempHT = inHigh;
+      tempCY = bulk_state_lag1_inClose;
+      trueLow = min(tempLT,tempCY);
+      closeMinusTrueLow = inClose - trueLow;
+      trueRange = tempHT - tempLT;
+      tempDouble = fabs(tempCY - tempHT);
+      if( tempDouble > trueRange )
+      {
+         trueRange = tempDouble;
+      }
+      tempDouble = fabs(tempCY - tempLT);
+      if( tempDouble > trueRange )
+      {
+         trueRange = tempDouble;
+      }
+      sp->cb_term_closeMinusTrueLow[bulk_state_term_Idx] = closeMinusTrueLow;
+      sp->cb_term_trueRange[bulk_state_term_Idx] = trueRange;
+      live = (trueRange + fabs(closeMinusTrueLow) <= 0.0) ? 0 : 1;
+      bulk_state_nullRun = (bulk_state_nullRun + 1) & (live - 1);
+      /* Once a whole window of no-contribution bars has gone by, every slot it
+       * spans is 0.0, so its totals are known to be exactly zero and the
+       * residue can be dropped. The periods are sorted shortest-first, so a
+       * run long enough for a longer window is long enough for every shorter
+       * one. A run as long as the longest window skips the adds, the output
+       * and the retire, which would only add and remove zeros: held prices
+       * take this path on most bars.
+       */
+      if( TA_UNLIKELY(bulk_state_nullRun >= sp->optInTimePeriod3) )
+      {
+         bulk_state_nullRun = sp->optInTimePeriod3;
+         a1Total = 0.0;
+         bulk_state_b1Total = 0.0;
+         a2Total = 0.0;
+         bulk_state_b2Total = 0.0;
+         a3Total = 0.0;
+         bulk_state_b3Total = 0.0;
+         output = 0.0;
+      } else
+      {
+         a1Total += closeMinusTrueLow;
+         a2Total += closeMinusTrueLow;
+         a3Total += closeMinusTrueLow;
+         bulk_state_b1Total += trueRange;
+         bulk_state_b2Total += trueRange;
+         bulk_state_b3Total += trueRange;
+         if( TA_UNLIKELY(bulk_state_nullRun >= sp->optInTimePeriod1) )
+         {
+            a1Total = 0.0;
+            bulk_state_b1Total = 0.0;
+            if( bulk_state_nullRun >= sp->optInTimePeriod2 )
+            {
+               a2Total = 0.0;
+               bulk_state_b2Total = 0.0;
+            }
+         }
+         /* Calculate the oscillator value for today. Each window contributes only
+          * when it holds a true range; the totals are sums of non-negative terms
+          * and the reseed above removes their residue, so the test is exact.
+          */
+         output = 0.0;
+         if( bulk_state_b1Total > 0.0 )
+         {
+            output += 4.0 * (a1Total / bulk_state_b1Total);
+         }
+         if( bulk_state_b2Total > 0.0 )
+         {
+            output += 2.0 * (a2Total / bulk_state_b2Total);
+         }
+         if( bulk_state_b3Total > 0.0 )
+         {
+            output += a3Total / bulk_state_b3Total;
+         }
+         a1Total -= sp->cb_term_closeMinusTrueLow[bulk_state_trailingPos1];
+         bulk_state_b1Total -= sp->cb_term_trueRange[bulk_state_trailingPos1];
+         a2Total -= sp->cb_term_closeMinusTrueLow[bulk_state_trailingPos2];
+         bulk_state_b2Total -= sp->cb_term_trueRange[bulk_state_trailingPos2];
+         a3Total -= sp->cb_term_closeMinusTrueLow[bulk_state_trailingPos3];
+         bulk_state_b3Total -= sp->cb_term_trueRange[bulk_state_trailingPos3];
+      }
+      bulk_state_trailingPos1 += 1;
+      if( bulk_state_trailingPos1 >= sp->optInTimePeriod3 )
+      {
+         bulk_state_trailingPos1 = 0;
+      }
+      bulk_state_trailingPos2 += 1;
+      if( bulk_state_trailingPos2 >= sp->optInTimePeriod3 )
+      {
+         bulk_state_trailingPos2 = 0;
+      }
+      bulk_state_term_Idx = bulk_state_trailingPos3;
+      bulk_state_trailingPos3 += 1;
+      if( bulk_state_trailingPos3 >= sp->optInTimePeriod3 )
+      {
+         bulk_state_trailingPos3 = 0;
+      }
+      /* Store only after this bar's last input read: the output array may be
+       * one of the input arrays.
+       */
+      *outReal= 100.0 * (output / 7.0);
+      /* On well-formed bars every term is non-negative, so a total below zero
+       * is the residue a term far larger than the rest of its window left
+       * when it retired. Tested here, on the totals the next bar adds to, and
+       * not before the output: a non-negative total plus a non-negative term
+       * stays non-negative, and after the output nothing a peek returns
+       * depends on it. The rebuild sums each window's retained terms oldest
+       * first, the state a call starting at the next bar primes.
+       * Only the a-totals are tested: a negative b-total fails its division
+       * gate. A close below its low makes an a-term, and so a total,
+       * genuinely negative, and rebuilding it would run on every bar: negSlot
+       * remembers the newest negative term the last rebuild saw, and the
+       * rebuild is skipped while that retained slot still holds a negative
+       * term, which puts a close below its low in the next output's window.
+       * One compare of the smallest a-total, not three: a chain of three
+       * compiles to straight-line selects in Rust. The windows are nested,
+       * so a1 <= a2 <= a3 and either select stays predictable should a
+       * compiler emit it as a branch.
+       */
+      lowest = (a1Total < a2Total) ? a1Total : a2Total;
+      lowest = (a3Total < lowest) ? a3Total : lowest;
+      if( TA_UNLIKELY(lowest < 0.0) )
+      {
+         if( bulk_state_negSlot == bulk_state_term_Idx || sp->cb_term_closeMinusTrueLow[bulk_state_negSlot] >= 0.0 )
+         {
+            a1Total = 0.0;
+            bulk_state_b1Total = 0.0;
+            a2Total = 0.0;
+            bulk_state_b2Total = 0.0;
+            a3Total = 0.0;
+            bulk_state_b3Total = 0.0;
+            for( i = 1; i < sp->optInTimePeriod3; i += 1 )
+            {
+               j = bulk_state_term_Idx + i;
+               if( j >= sp->optInTimePeriod3 )
+               {
+                  j -= sp->optInTimePeriod3;
+               }
+               if( i > sp->optInTimePeriod3 - sp->optInTimePeriod1 )
+               {
+                  a1Total += sp->cb_term_closeMinusTrueLow[j];
+                  bulk_state_b1Total += sp->cb_term_trueRange[j];
+               }
+               if( i > sp->optInTimePeriod3 - sp->optInTimePeriod2 )
+               {
+                  a2Total += sp->cb_term_closeMinusTrueLow[j];
+                  bulk_state_b2Total += sp->cb_term_trueRange[j];
+               }
+               a3Total += sp->cb_term_closeMinusTrueLow[j];
+               bulk_state_b3Total += sp->cb_term_trueRange[j];
+               if( sp->cb_term_closeMinusTrueLow[j] < 0.0 )
+               {
+                  bulk_state_negSlot = j;
+               }
+            }
+         }
+      }
+      /* Increment indexes */
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_lag1_inClose = inClose;
+      bulk_state_a1Total = a1Total;
+      bulk_state_a2Total = a2Total;
+      bulk_state_a3Total = a3Total;
+   }
+   sp->a1Total = bulk_state_a1Total;
+   sp->a2Total = bulk_state_a2Total;
+   sp->a3Total = bulk_state_a3Total;
+   sp->b1Total = bulk_state_b1Total;
+   sp->b2Total = bulk_state_b2Total;
+   sp->b3Total = bulk_state_b3Total;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->lag1_inClose = bulk_state_lag1_inClose;
+   sp->negSlot = bulk_state_negSlot;
+   sp->nullRun = bulk_state_nullRun;
+   sp->term_Idx = bulk_state_term_Idx;
+   sp->trailingPos1 = bulk_state_trailingPos1;
+   sp->trailingPos2 = bulk_state_trailingPos2;
+   sp->trailingPos3 = bulk_state_trailingPos3;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ULTOSC_Value( const TA_ULTOSC_Stream *stream, double *outReal )
@@ -1815,50 +2054,5 @@ TA_LIB_API TA_RetCode TA_ULTOSC_Clone( const TA_ULTOSC_Stream *stream, TA_ULTOSC
      memcpy( sp->cb_term_trueRange, stream->cb_term_trueRange, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ULTOSC_PackState( const struct TA_ULTOSC_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_term_closeMinusTrueLow )
-   {
-      size_t count = (size_t)(sp->cbSize_term);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_term_closeMinusTrueLow, bytes );
-      used += bytes;
-   }
-   if( sp->cb_term_trueRange )
-   {
-      size_t count = (size_t)(sp->cbSize_term);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_term_trueRange, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ULTOSC_UnpackState( struct TA_ULTOSC_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_term_closeMinusTrueLow )
-   {
-      size_t bytes = (size_t)(sp->cbSize_term) * sizeof(double);
-      memcpy( sp->cb_term_closeMinusTrueLow, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_term_trueRange )
-   {
-      size_t bytes = (size_t)(sp->cbSize_term) * sizeof(double);
-      memcpy( sp->cb_term_trueRange, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

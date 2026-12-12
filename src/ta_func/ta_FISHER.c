@@ -1209,22 +1209,175 @@ TA_LIB_API TA_RetCode TA_FISHER_UpdateMany( TA_FISHER_Stream *stream, const doub
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outFisher ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outTrigger ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      TA_FISHER_StepImpl( stream, inHigh[i], inLow[i], &outFisher[i], &outTrigger[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outFisher) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outTrigger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outFisher ? (uintptr_t)outFisher - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outFisher < (size_t)nbBars * sizeof(*outFisher) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outTrigger ? (uintptr_t)outTrigger - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outTrigger < (size_t)nbBars * sizeof(*outTrigger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outFisher ? (uintptr_t)outFisher - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outFisher < (size_t)nbBars * sizeof(*outFisher) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outTrigger ? (uintptr_t)outTrigger - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outTrigger < (size_t)nbBars * sizeof(*outTrigger) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outFisher <= (uintptr_t)outTrigger ? (uintptr_t)outTrigger - (uintptr_t)outFisher < (size_t)nbBars * sizeof(*outFisher) : (uintptr_t)outFisher - (uintptr_t)outTrigger < (size_t)nbBars * sizeof(*outTrigger) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_FISHER_UpdateManyInternal( stream, inHigh, inLow, nbBars, outFisher, outTrigger );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_FISHER_UpdateManyInternal( struct TA_FISHER_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outFisher[], double outTrigger[] )
 {
-   return TA_FISHER_UpdateMany( stream, inHigh, inLow, nbBars, outFisher, outTrigger );
+   struct TA_FISHER_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outFisher;
+   double bulk_state_cur_outTrigger;
+   double bulk_state_highest;
+   int bulk_state_highestIdx;
+   double bulk_state_lowest;
+   int bulk_state_lowestIdx;
+   double bulk_state_prevFish;
+   double bulk_state_smoothed;
+   int bulk_state_today;
+   int bulk_state_xMask;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outFisher = outFisher;
+   double *bulk_output_outTrigger = outTrigger;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outFisher = sp->cur_outFisher;
+   bulk_state_cur_outTrigger = sp->cur_outTrigger;
+   bulk_state_highest = sp->highest;
+   bulk_state_highestIdx = sp->highestIdx;
+   bulk_state_lowest = sp->lowest;
+   bulk_state_lowestIdx = sp->lowestIdx;
+   bulk_state_prevFish = sp->prevFish;
+   bulk_state_smoothed = sp->smoothed;
+   bulk_state_today = sp->today;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outFisher = &bulk_output_outFisher[i];
+      double *outTrigger = &bulk_output_outTrigger[i];
+      double price;
+      double ratio;
+      double fish;
+      double tempReal;
+      double tempHigh;
+      double tempLow;
+      sp->x_inHigh[bulk_state_today & bulk_state_xMask] = inHigh;
+      sp->x_inLow[bulk_state_today & bulk_state_xMask] = inLow;
+      /* The channel, over the midpoints rather than over the highs and the
+       * lows separately: this indicator reads one series, which happens to be
+       * (H+L)/2, so both extremes come from that same series. STOCH's shape,
+       * with the midpoint recomputed on the rare rescan rather than held in a
+       * buffer the caller would have to own.
+       */
+      price = (sp->x_inHigh[bulk_state_today & bulk_state_xMask] + sp->x_inLow[bulk_state_today & bulk_state_xMask]) / 2.0;
+      if( bulk_state_highestIdx < sp->trailingIdx )
+      {
+         bulk_state_highestIdx = sp->trailingIdx;
+         tempHigh = sp->x_inHigh[bulk_state_highestIdx & bulk_state_xMask];
+         tempLow = sp->x_inLow[bulk_state_highestIdx & bulk_state_xMask];
+         bulk_state_highest = (tempHigh + tempLow) / 2.0;
+         sp->i = bulk_state_highestIdx;
+         while( ++sp->i <= bulk_state_today )
+         {
+            tempHigh = sp->x_inHigh[sp->i & bulk_state_xMask];
+            tempLow = sp->x_inLow[sp->i & bulk_state_xMask];
+            tempReal = (tempHigh + tempLow) / 2.0;
+            if( tempReal > bulk_state_highest )
+            {
+               bulk_state_highestIdx = sp->i;
+               bulk_state_highest = tempReal;
+            }
+         }
+      } else if( price >= bulk_state_highest )
+      {
+         bulk_state_highestIdx = bulk_state_today;
+         bulk_state_highest = price;
+      }
+      if( bulk_state_lowestIdx < sp->trailingIdx )
+      {
+         bulk_state_lowestIdx = sp->trailingIdx;
+         tempHigh = sp->x_inHigh[bulk_state_lowestIdx & bulk_state_xMask];
+         tempLow = sp->x_inLow[bulk_state_lowestIdx & bulk_state_xMask];
+         bulk_state_lowest = (tempHigh + tempLow) / 2.0;
+         sp->i = bulk_state_lowestIdx;
+         while( ++sp->i <= bulk_state_today )
+         {
+            tempHigh = sp->x_inHigh[sp->i & bulk_state_xMask];
+            tempLow = sp->x_inLow[sp->i & bulk_state_xMask];
+            tempReal = (tempHigh + tempLow) / 2.0;
+            if( tempReal < bulk_state_lowest )
+            {
+               bulk_state_lowestIdx = sp->i;
+               bulk_state_lowest = tempReal;
+            }
+         }
+      } else if( price <= bulk_state_lowest )
+      {
+         bulk_state_lowestIdx = bulk_state_today;
+         bulk_state_lowest = price;
+      }
+      /* A flat window answers the neutral position rather than dividing by
+       * its own zero range. The band is the range against its own two
+       * extremes, STOCH's test: a fixed constant answers "flat" for every
+       * window of an instrument quoted below it (#253), and an exact test
+       * divides a machine-flat window into noise (#107). At 0.5 the bar
+       * contributes nothing and both recursions decay on their own
+       * coefficients.
+       */
+      tempReal = bulk_state_highest - bulk_state_lowest;
+      if( !TA_IS_ZERO_SCALED(tempReal, fabs(bulk_state_highest) + fabs(bulk_state_lowest)) )
+      {
+         ratio = (price - bulk_state_lowest) / tempReal;
+      } else
+      {
+         ratio = 0.5;
+      }
+      /* The listing's .33*2*(r-.5) + .67*Value1[1]. */
+      bulk_state_smoothed = fma(0.67, bulk_state_smoothed, 0.33 * 2.0 * (ratio - 0.5));
+      /* The clamp is what keeps atanh finite, and the CLAMPED smoothed is what
+       * the next bar's smoothing reads -- the listing assigns it back to
+       * Value1 rather than holding it for the transform alone.
+       */
+      if( bulk_state_smoothed > 0.99 )
+      {
+         bulk_state_smoothed = 0.999;
+      }
+      if( bulk_state_smoothed < -0.99 )
+      {
+         bulk_state_smoothed = -0.999;
+      }
+      fish = fma(0.5, log((1.0 + bulk_state_smoothed) / (1.0 - bulk_state_smoothed)), 0.5 * bulk_state_prevFish);
+      *outFisher= fish;
+      /* The author's second plot is Fish[1]: the previous bar's smoothed,
+       * which at the first output bar is the zero seed when no unstable
+       * period was discarded, and the computed smoothed of the bar before it
+       * when one was.
+       */
+      *outTrigger= bulk_state_prevFish;
+      bulk_state_prevFish = fish;
+      sp->trailingIdx += 1;
+      bulk_state_today += 1;
+      bulk_state_cur_outFisher = *outFisher;
+      bulk_state_cur_outTrigger = *outTrigger;
+   }
+   sp->cur_outFisher = bulk_state_cur_outFisher;
+   sp->cur_outTrigger = bulk_state_cur_outTrigger;
+   sp->highest = bulk_state_highest;
+   sp->highestIdx = bulk_state_highestIdx;
+   sp->lowest = bulk_state_lowest;
+   sp->lowestIdx = bulk_state_lowestIdx;
+   sp->prevFish = bulk_state_prevFish;
+   sp->smoothed = bulk_state_smoothed;
+   sp->today = bulk_state_today;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_FISHER_Value( const TA_FISHER_Stream *stream, double *outFisher, double *outTrigger )
@@ -1276,50 +1429,5 @@ TA_LIB_API TA_RetCode TA_FISHER_Clone( const TA_FISHER_Stream *stream, TA_FISHER
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_FISHER_PackState( const struct TA_FISHER_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inHigh )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_FISHER_UnpackState( struct TA_FISHER_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inHigh )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

@@ -669,21 +669,71 @@ TA_LIB_API TA_RetCode TA_SSF_UpdateMany( TA_SSF_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_SSF_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SSF_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_SSF_UpdateManyInternal( struct TA_SSF_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_SSF_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_SSF_Stream *sp = stream;
+   int i;
+   double bulk_state_c1h;
+   double bulk_state_c2;
+   double bulk_state_c3;
+   double bulk_state_cur_outReal;
+   double bulk_state_x1;
+   double bulk_state_y1;
+   double bulk_state_y2;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_c1h = sp->c1h;
+   bulk_state_c2 = sp->c2;
+   bulk_state_c3 = sp->c3;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_x1 = sp->x1;
+   bulk_state_y1 = sp->y1;
+   bulk_state_y2 = sp->y2;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double x0;
+      double y;
+      if( sp->optInTimePeriod == 1 )
+      {
+         *outReal= inReal;
+         bulk_state_cur_outReal = *outReal;
+         goto bulk_step_done;
+      }
+      /* c2*y1 stays the outermost term: y1 is the newest output, so that keeps
+       * the bar rate at one fused step.
+       */
+      x0 = inReal;
+      y = fma(bulk_state_c2, bulk_state_y1, fma(bulk_state_c3, bulk_state_y2, bulk_state_c1h * (x0 + bulk_state_x1)));
+      bulk_state_x1 = x0;
+      bulk_state_y2 = bulk_state_y1;
+      bulk_state_y1 = y;
+      *outReal= y;
+      bulk_state_cur_outReal = *outReal;
+   bulk_step_done: ;
+   }
+   sp->c1h = bulk_state_c1h;
+   sp->c2 = bulk_state_c2;
+   sp->c3 = bulk_state_c3;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->x1 = bulk_state_x1;
+   sp->y1 = bulk_state_y1;
+   sp->y2 = bulk_state_y2;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SSF_Value( const TA_SSF_Stream *stream, double *outReal )
@@ -722,21 +772,5 @@ TA_LIB_API TA_RetCode TA_SSF_Clone( const TA_SSF_Stream *stream, TA_SSF_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SSF_PackState( const struct TA_SSF_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_SSF_UnpackState( struct TA_SSF_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

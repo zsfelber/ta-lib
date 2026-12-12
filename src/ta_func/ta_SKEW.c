@@ -1044,21 +1044,179 @@ TA_LIB_API TA_RetCode TA_SKEW_UpdateMany( TA_SKEW_Stream *stream, const double i
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_SKEW_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SKEW_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_SKEW_UpdateManyInternal( struct TA_SKEW_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_SKEW_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_SKEW_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_coef;
+   double bulk_state_cur_outReal;
+   double bulk_state_dPeriod;
+   int bulk_state_i;
+   double bulk_state_invPeriod;
+   int bulk_state_nbInitialElementNeeded;
+   double bulk_state_peak2;
+   int bulk_state_reseedPeriod;
+   double bulk_state_shift;
+   double bulk_state_total1;
+   double bulk_state_total2;
+   double bulk_state_total3;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_coef = sp->coef;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_dPeriod = sp->dPeriod;
+   bulk_state_i = sp->i;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_nbInitialElementNeeded = sp->nbInitialElementNeeded;
+   bulk_state_peak2 = sp->peak2;
+   bulk_state_reseedPeriod = sp->reseedPeriod;
+   bulk_state_shift = sp->shift;
+   bulk_state_total1 = sp->total1;
+   bulk_state_total2 = sp->total2;
+   bulk_state_total3 = sp->total3;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment3;
+      double skewness;
+      double denominator;
+      int windowStart;
+      sp->x_inReal[bulk_state_i & bulk_state_xMask] = inReal;
+      dev = sp->x_inReal[bulk_state_i & bulk_state_xMask] - bulk_state_shift;
+      dev2 = dev * dev;
+      bulk_state_total1 += dev;
+      bulk_state_total2 += dev2;
+      bulk_state_total3 += dev2 * dev;
+      if( bulk_state_total2 > bulk_state_peak2 )
+      {
+         bulk_state_peak2 = bulk_state_total2;
+      }
+      residue = bulk_state_total1 * bulk_state_invPeriod;
+      residueSq = residue * residue;
+      moment2 = bulk_state_total2 - bulk_state_dPeriod * residueSq;
+      moment3 = fma(2.0 * bulk_state_dPeriod * residueSq, residue, bulk_state_total3 - 3.0 * residue * bulk_state_total2);
+      /* Each bar rounds the cubic sum by at most eps times the peak second
+       * sum to the power 3/2, so G1's error grows as (peak/M2)^(3/2), at most
+       * 1000x before the rebuild at 1% of the peak.
+       */
+      bulk_state_barsSinceReseed -= 1;
+      if( moment2 < 0.01 * bulk_state_peak2 || bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = bulk_state_reseedPeriod;
+         windowStart = bulk_state_i - bulk_state_nbInitialElementNeeded;
+         tempReal = 0.0;
+         for( sp->j = windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+         {
+            tempReal += sp->x_inReal[sp->j & bulk_state_xMask];
+         }
+         bulk_state_shift = tempReal * bulk_state_invPeriod;
+         bulk_state_total1 = 0.0;
+         bulk_state_total2 = 0.0;
+         bulk_state_total3 = 0.0;
+         for( sp->j = windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+         {
+            dev = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+            dev2 = dev * dev;
+            bulk_state_total1 += dev;
+            bulk_state_total2 += dev2;
+            bulk_state_total3 += dev2 * dev;
+         }
+         residue = bulk_state_total1 * bulk_state_invPeriod;
+         residueSq = residue * residue;
+         moment2 = bulk_state_total2 - bulk_state_dPeriod * residueSq;
+         moment3 = fma(2.0 * bulk_state_dPeriod * residueSq, residue, bulk_state_total3 - 3.0 * residue * bulk_state_total2);
+         /* The left-to-right sum can miss the mean by more than the window's
+          * spread, and the trigger would then fire again on every bar. Adding
+          * the measured miss back lands within about an ulp of the mean, where
+          * a flat window's deviations are exactly 0. Keep this threshold the
+          * trigger's.
+          */
+         if( moment2 < 0.01 * bulk_state_total2 )
+         {
+            bulk_state_shift += residue;
+            bulk_state_total1 = 0.0;
+            bulk_state_total2 = 0.0;
+            bulk_state_total3 = 0.0;
+            for( sp->j = windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+            {
+               dev = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+               dev2 = dev * dev;
+               bulk_state_total1 += dev;
+               bulk_state_total2 += dev2;
+               bulk_state_total3 += dev2 * dev;
+            }
+            residue = bulk_state_total1 * bulk_state_invPeriod;
+            residueSq = residue * residue;
+            moment2 = bulk_state_total2 - bulk_state_dPeriod * residueSq;
+            moment3 = fma(2.0 * bulk_state_dPeriod * residueSq, residue, bulk_state_total3 - 3.0 * residue * bulk_state_total2);
+         }
+         bulk_state_peak2 = bulk_state_total2;
+      }
+      /* A window of equal values is symmetric, and reaches here with every
+       * deviation exactly 0. The bound is the smallest normal double, not a
+       * scale: a denominator under it comes with cubed deviations that have
+       * lost their precision in the subnormals.
+       */
+      denominator = moment2 * sqrt(moment2);
+      if( denominator < 2.2250738585072014e-308 )
+      {
+         skewness = 0.0;
+      } else
+      {
+         skewness = bulk_state_coef * moment3 / denominator;
+      }
+      /* inReal and outReal may be the same buffer: read the trailing value
+       * before the output write.
+       */
+      dev = sp->x_inReal[sp->trailingIdx & bulk_state_xMask] - bulk_state_shift;
+      dev2 = dev * dev;
+      bulk_state_total1 -= dev;
+      bulk_state_total2 -= dev2;
+      bulk_state_total3 -= dev2 * dev;
+      sp->trailingIdx += 1;
+      *outReal= skewness;
+      bulk_state_i += 1;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->coef = bulk_state_coef;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->dPeriod = bulk_state_dPeriod;
+   sp->i = bulk_state_i;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->nbInitialElementNeeded = bulk_state_nbInitialElementNeeded;
+   sp->peak2 = bulk_state_peak2;
+   sp->reseedPeriod = bulk_state_reseedPeriod;
+   sp->shift = bulk_state_shift;
+   sp->total1 = bulk_state_total1;
+   sp->total2 = bulk_state_total2;
+   sp->total3 = bulk_state_total3;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SKEW_Value( const TA_SKEW_Stream *stream, double *outReal )
@@ -1103,35 +1261,5 @@ TA_LIB_API TA_RetCode TA_SKEW_Clone( const TA_SKEW_Stream *stream, TA_SKEW_Strea
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SKEW_PackState( const struct TA_SKEW_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_SKEW_UnpackState( struct TA_SKEW_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

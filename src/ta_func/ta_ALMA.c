@@ -814,20 +814,67 @@ TA_LIB_API TA_RetCode TA_ALMA_UpdateMany( TA_ALMA_Stream *stream, const double i
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_ALMA_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ALMA_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_ALMA_UpdateManyInternal( struct TA_ALMA_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_ALMA_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_ALMA_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_lookbackTotal;
+   int bulk_state_winCap_j;
+   int bulk_state_winPos_j;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_lookbackTotal = sp->lookbackTotal;
+   bulk_state_winCap_j = sp->winCap_j;
+   bulk_state_winPos_j = sp->winPos_j;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double sum;
+      int j;
+      int w;
+      if( sp->optInTimePeriod == 1 )
+      {
+         *outReal= inReal;
+         bulk_state_cur_outReal = *outReal;
+         goto bulk_step_done;
+      }
+      sp->win_j_inReal[bulk_state_winPos_j] = inReal;
+      sum = 0.0;
+      w = 0;
+      for( j = bulk_state_lookbackTotal; j >= 0; j -= 1 )
+      {
+         sum += sp->cb_weights[w] * sp->win_j_inReal[(bulk_state_winPos_j + bulk_state_winCap_j - j >= bulk_state_winCap_j) ? bulk_state_winPos_j + bulk_state_winCap_j - j - bulk_state_winCap_j : bulk_state_winPos_j + bulk_state_winCap_j - j];
+         w += 1;
+      }
+      *outReal= sum;
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_winPos_j = bulk_state_winPos_j + 1;
+      if( bulk_state_winPos_j >= bulk_state_winCap_j )
+      {
+         bulk_state_winPos_j = 0;
+      }
+   bulk_step_done: ;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->lookbackTotal = bulk_state_lookbackTotal;
+   sp->winCap_j = bulk_state_winCap_j;
+   sp->winPos_j = bulk_state_winPos_j;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ALMA_Value( const TA_ALMA_Stream *stream, double *outReal )
@@ -878,50 +925,5 @@ TA_LIB_API TA_RetCode TA_ALMA_Clone( const TA_ALMA_Stream *stream, TA_ALMA_Strea
      memcpy( sp->cb_weights, stream->cb_weights, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ALMA_PackState( const struct TA_ALMA_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->win_j_inReal )
-   {
-      size_t count = (size_t)(sp->winCap_j);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_j_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->cb_weights )
-   {
-      size_t count = (size_t)(sp->cbSize_weights);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_weights, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ALMA_UnpackState( struct TA_ALMA_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->win_j_inReal )
-   {
-      size_t bytes = (size_t)(sp->winCap_j) * sizeof(double);
-      memcpy( sp->win_j_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_weights )
-   {
-      size_t bytes = (size_t)(sp->cbSize_weights) * sizeof(double);
-      memcpy( sp->cb_weights, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

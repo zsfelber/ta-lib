@@ -854,29 +854,87 @@ TA_LIB_API TA_RetCode TA_CRSI_Close( TA_CRSI_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_CRSI_UpdateMany( TA_CRSI_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_CRSI_StepImpl( stream, inReal[i], &outReal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outReal = outReal[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CRSI_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_CRSI_UpdateManyInternal( struct TA_CRSI_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_CRSI_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_CRSI_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_prevClose;
+   double bulk_state_streak;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_prevClose = sp->prevClose;
+   bulk_state_streak = sp->streak;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double cur_tempStreak = 0.0;
+      double cur_tempStreakRSI = 0.0;
+      double cur_tempRSI = 0.0;
+      double cur_outReal = 0.0;
+      double close;
+      close = inReal;
+      if( close > bulk_state_prevClose )
+      {
+         bulk_state_streak = (bulk_state_streak > 0.0) ? bulk_state_streak + 1.0 : 1.0;
+      } else if( close < bulk_state_prevClose )
+      {
+         bulk_state_streak = (bulk_state_streak < 0.0) ? bulk_state_streak - 1.0 : -1.0;
+      } else
+      {
+         bulk_state_streak = 0.0;
+      }
+      cur_tempStreak = bulk_state_streak;
+      bulk_state_prevClose = close;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_RSI_Update( sp->sub0, cur_tempStreak, &cur_tempStreakRSI );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_RSI_Update( sp->sub1, inReal, &cur_tempRSI );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_ROCP_Update( sp->sub2, inReal, &cur_tempStreak );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_PERCENTRANK_Update( sp->sub3, cur_tempStreak, &cur_outReal );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_outReal = (cur_tempRSI + cur_tempStreakRSI + cur_outReal) / 3.0;
+      *outReal = cur_outReal;
+      bulk_state_cur_outReal = *outReal;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->prevClose = bulk_state_prevClose;
+   sp->streak = bulk_state_streak;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CRSI_Value( const TA_CRSI_Stream *stream, double *outReal )
@@ -931,48 +989,5 @@ TA_LIB_API TA_RetCode TA_CRSI_Clone( const TA_CRSI_Stream *stream, TA_CRSI_Strea
      if( subRc != TA_SUCCESS ) { TA_CRSI_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CRSI_PackState( const struct TA_CRSI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_RSI_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_RSI_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub2 )
-   {
-      bytes = TA_ROCP_PackState( sp->sub2, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub3 )
-   {
-      bytes = TA_PERCENTRANK_PackState( sp->sub3, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CRSI_UnpackState( struct TA_CRSI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_RSI_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_RSI_UnpackState( sp->sub1, &cursor );
-   if( sp->sub2 ) TA_ROCP_UnpackState( sp->sub2, &cursor );
-   if( sp->sub3 ) TA_PERCENTRANK_UnpackState( sp->sub3, &cursor );
-   *src = cursor;
 }
 

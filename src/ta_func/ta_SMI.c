@@ -1813,23 +1813,185 @@ TA_LIB_API TA_RetCode TA_SMI_UpdateMany( TA_SMI_Stream *stream, const double inH
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSMI ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSMISignal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_SMI_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outSMI[i], &outSMISignal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSMI) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSMISignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSMI ? (uintptr_t)outSMI - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSMI < (size_t)nbBars * sizeof(*outSMI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSMISignal ? (uintptr_t)outSMISignal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSMISignal < (size_t)nbBars * sizeof(*outSMISignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSMI ? (uintptr_t)outSMI - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSMI < (size_t)nbBars * sizeof(*outSMI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSMISignal ? (uintptr_t)outSMISignal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSMISignal < (size_t)nbBars * sizeof(*outSMISignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outSMI ? (uintptr_t)outSMI - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outSMI < (size_t)nbBars * sizeof(*outSMI) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outSMISignal ? (uintptr_t)outSMISignal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outSMISignal < (size_t)nbBars * sizeof(*outSMISignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outSMI <= (uintptr_t)outSMISignal ? (uintptr_t)outSMISignal - (uintptr_t)outSMI < (size_t)nbBars * sizeof(*outSMI) : (uintptr_t)outSMI - (uintptr_t)outSMISignal < (size_t)nbBars * sizeof(*outSMISignal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SMI_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outSMI, outSMISignal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_SMI_UpdateManyInternal( struct TA_SMI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outSMI[], double outSMISignal[] )
 {
-   return TA_SMI_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outSMI, outSMISignal );
+   struct TA_SMI_Stream *sp = stream;
+   int i;
+   double bulk_state_betaFast;
+   double bulk_state_betaSignal;
+   double bulk_state_betaSlow;
+   double bulk_state_cur_outSMI;
+   double bulk_state_cur_outSMISignal;
+   double bulk_state_emaFastDen;
+   double bulk_state_emaFastNum;
+   double bulk_state_emaSlowDen;
+   double bulk_state_emaSlowNum;
+   double bulk_state_highest;
+   int bulk_state_highestIdx;
+   double bulk_state_kFast;
+   double bulk_state_kSignal;
+   double bulk_state_kSlow;
+   double bulk_state_lowest;
+   int bulk_state_lowestIdx;
+   double bulk_state_prevSignal;
+   int bulk_state_today;
+   int bulk_state_xMask;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outSMI = outSMI;
+   double *bulk_output_outSMISignal = outSMISignal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_betaFast = sp->betaFast;
+   bulk_state_betaSignal = sp->betaSignal;
+   bulk_state_betaSlow = sp->betaSlow;
+   bulk_state_cur_outSMI = sp->cur_outSMI;
+   bulk_state_cur_outSMISignal = sp->cur_outSMISignal;
+   bulk_state_emaFastDen = sp->emaFastDen;
+   bulk_state_emaFastNum = sp->emaFastNum;
+   bulk_state_emaSlowDen = sp->emaSlowDen;
+   bulk_state_emaSlowNum = sp->emaSlowNum;
+   bulk_state_highest = sp->highest;
+   bulk_state_highestIdx = sp->highestIdx;
+   bulk_state_kFast = sp->kFast;
+   bulk_state_kSignal = sp->kSignal;
+   bulk_state_kSlow = sp->kSlow;
+   bulk_state_lowest = sp->lowest;
+   bulk_state_lowestIdx = sp->lowestIdx;
+   bulk_state_prevSignal = sp->prevSignal;
+   bulk_state_today = sp->today;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outSMI = &bulk_output_outSMI[i];
+      double *outSMISignal = &bulk_output_outSMISignal[i];
+      double tmp;
+      double num;
+      double den;
+      double halfDen;
+      double smiValue;
+      double prevSignal;
+      prevSignal = bulk_state_prevSignal;
+      sp->x_inHigh[bulk_state_today & bulk_state_xMask] = inHigh;
+      sp->x_inLow[bulk_state_today & bulk_state_xMask] = inLow;
+      sp->x_inClose[bulk_state_today & bulk_state_xMask] = inClose;
+      /* Set the lowest low */
+      tmp = sp->x_inLow[bulk_state_today & bulk_state_xMask];
+      if( bulk_state_lowestIdx < sp->trailingIdx )
+      {
+         bulk_state_lowestIdx = sp->trailingIdx;
+         bulk_state_lowest = sp->x_inLow[bulk_state_lowestIdx & bulk_state_xMask];
+         sp->i = bulk_state_lowestIdx;
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmp = sp->x_inLow[sp->i & bulk_state_xMask];
+            if( tmp < bulk_state_lowest )
+            {
+               bulk_state_lowestIdx = sp->i;
+               bulk_state_lowest = tmp;
+            }
+         }
+      } else if( tmp <= bulk_state_lowest )
+      {
+         bulk_state_lowestIdx = bulk_state_today;
+         bulk_state_lowest = tmp;
+      }
+      /* Set the highest high */
+      tmp = sp->x_inHigh[bulk_state_today & bulk_state_xMask];
+      if( bulk_state_highestIdx < sp->trailingIdx )
+      {
+         bulk_state_highestIdx = sp->trailingIdx;
+         bulk_state_highest = sp->x_inHigh[bulk_state_highestIdx & bulk_state_xMask];
+         sp->i = bulk_state_highestIdx;
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmp = sp->x_inHigh[sp->i & bulk_state_xMask];
+            if( tmp > bulk_state_highest )
+            {
+               bulk_state_highestIdx = sp->i;
+               bulk_state_highest = tmp;
+            }
+         }
+      } else if( tmp >= bulk_state_highest )
+      {
+         bulk_state_highestIdx = bulk_state_today;
+         bulk_state_highest = tmp;
+      }
+      den = bulk_state_highest - bulk_state_lowest;
+      num = sp->x_inClose[bulk_state_today & bulk_state_xMask] - (bulk_state_highest + bulk_state_lowest) * 0.5;
+      bulk_state_emaSlowNum = fma(bulk_state_betaSlow, bulk_state_emaSlowNum, bulk_state_kSlow * num);
+      bulk_state_emaSlowDen = fma(bulk_state_betaSlow, bulk_state_emaSlowDen, bulk_state_kSlow * den);
+      bulk_state_emaFastNum = fma(bulk_state_betaFast, bulk_state_emaFastNum, bulk_state_kFast * bulk_state_emaSlowNum);
+      bulk_state_emaFastDen = fma(bulk_state_betaFast, bulk_state_emaFastDen, bulk_state_kFast * bulk_state_emaSlowDen);
+      /* A denominator of zero means every range that reached it was zero, and
+       * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+       * (#112) convention. The test is against the smallest normal double, not
+       * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+       * oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise, up to +/-200.
+       */
+      halfDen = 0.5 * bulk_state_emaFastDen;
+      if( halfDen >= 2.2250738585072014e-308 )
+      {
+         smiValue = 100.0 * bulk_state_emaFastNum / halfDen;
+      } else
+      {
+         smiValue = 0.0;
+      }
+      prevSignal = fma(bulk_state_betaSignal, prevSignal, bulk_state_kSignal * smiValue);
+      *outSMI= smiValue;
+      *outSMISignal= prevSignal;
+      sp->trailingIdx = sp->trailingIdx + 1;
+      bulk_state_today = bulk_state_today + 1;
+      bulk_state_cur_outSMI = *outSMI;
+      bulk_state_cur_outSMISignal = *outSMISignal;
+      bulk_state_prevSignal = prevSignal;
+   }
+   sp->betaFast = bulk_state_betaFast;
+   sp->betaSignal = bulk_state_betaSignal;
+   sp->betaSlow = bulk_state_betaSlow;
+   sp->cur_outSMI = bulk_state_cur_outSMI;
+   sp->cur_outSMISignal = bulk_state_cur_outSMISignal;
+   sp->emaFastDen = bulk_state_emaFastDen;
+   sp->emaFastNum = bulk_state_emaFastNum;
+   sp->emaSlowDen = bulk_state_emaSlowDen;
+   sp->emaSlowNum = bulk_state_emaSlowNum;
+   sp->highest = bulk_state_highest;
+   sp->highestIdx = bulk_state_highestIdx;
+   sp->kFast = bulk_state_kFast;
+   sp->kSignal = bulk_state_kSignal;
+   sp->kSlow = bulk_state_kSlow;
+   sp->lowest = bulk_state_lowest;
+   sp->lowestIdx = bulk_state_lowestIdx;
+   sp->prevSignal = bulk_state_prevSignal;
+   sp->today = bulk_state_today;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SMI_Value( const TA_SMI_Stream *stream, double *outSMI, double *outSMISignal )
@@ -1887,65 +2049,5 @@ TA_LIB_API TA_RetCode TA_SMI_Clone( const TA_SMI_Stream *stream, TA_SMI_Stream *
      memcpy( sp->x_inClose, stream->x_inClose, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SMI_PackState( const struct TA_SMI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inHigh )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
-      used += bytes;
-   }
-   if( sp->x_inClose )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inClose, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_SMI_UnpackState( struct TA_SMI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inHigh )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->x_inClose )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inClose, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

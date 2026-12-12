@@ -540,20 +540,84 @@ TA_LIB_API TA_RetCode TA_DPO_UpdateMany( TA_DPO_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_DPO_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_DPO_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_DPO_UpdateManyInternal( struct TA_DPO_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_DPO_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_DPO_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_periodTotal;
+   int bulk_state_ringCap_dispIdx;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringPos_dispIdx;
+   int bulk_state_ringPos_trailingIdx;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_periodTotal = sp->periodTotal;
+   bulk_state_ringCap_dispIdx = sp->ringCap_dispIdx;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringPos_dispIdx = sp->ringPos_dispIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double dispVal;
+      int ringPosL_dispIdx;
+      int ringPosL_trailingIdx;
+      int ringCapL_dispIdx;
+      int ringCapL_trailingIdx;
+      bulk_state_periodTotal += inReal;
+      tempReal = bulk_state_periodTotal;
+      bulk_state_periodTotal -= sp->ring_trailingIdx_inReal[bulk_state_ringPos_trailingIdx];
+      /* Both reads precede the store. Either cursor can EQUAL outIdx -- the
+       * displaced one whenever startIdx equals the displacement, the trailing
+       * one whenever startIdx sits at the lookback -- so a store hoisted above
+       * them would read back what it had just overwritten when the caller
+       * aliases outReal over inReal.
+       */
+      dispVal = sp->ring_dispIdx_inReal[bulk_state_ringPos_dispIdx];
+      *outReal= dispVal - tempReal / (double)sp->optInTimePeriod;
+      bulk_state_cur_outReal = *outReal;
+      ringCapL_dispIdx = bulk_state_ringCap_dispIdx;
+      ringPosL_dispIdx = bulk_state_ringPos_dispIdx;
+      sp->ring_dispIdx_inReal[ringPosL_dispIdx] = inReal;
+      ringPosL_dispIdx = ringPosL_dispIdx + 1;
+      if( ringPosL_dispIdx >= ringCapL_dispIdx )
+      {
+         ringPosL_dispIdx = 0;
+      }
+      bulk_state_ringPos_dispIdx = ringPosL_dispIdx;
+      ringCapL_trailingIdx = bulk_state_ringCap_trailingIdx;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      sp->ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->periodTotal = bulk_state_periodTotal;
+   sp->ringCap_dispIdx = bulk_state_ringCap_dispIdx;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringPos_dispIdx = bulk_state_ringPos_dispIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_DPO_Value( const TA_DPO_Stream *stream, double *outReal )
@@ -604,50 +668,5 @@ TA_LIB_API TA_RetCode TA_DPO_Clone( const TA_DPO_Stream *stream, TA_DPO_Stream *
      memcpy( sp->ring_trailingIdx_inReal, stream->ring_trailingIdx_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_DPO_PackState( const struct TA_DPO_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_dispIdx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_dispIdx > 0 ? sp->ringCap_dispIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_dispIdx_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_DPO_UnpackState( struct TA_DPO_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_dispIdx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_dispIdx > 0 ? sp->ringCap_dispIdx : 1) * sizeof(double);
-      memcpy( sp->ring_dispIdx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_trailingIdx_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

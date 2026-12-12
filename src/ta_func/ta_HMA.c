@@ -2306,20 +2306,313 @@ TA_LIB_API TA_RetCode TA_HMA_UpdateMany( TA_HMA_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_HMA_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_HMA_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_HMA_UpdateManyInternal( struct TA_HMA_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_HMA_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_HMA_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceReseedFull;
+   int bulk_state_barsSinceReseedHalf;
+   int bulk_state_barsSinceReseedSqrt;
+   double bulk_state_cur_outReal;
+   int bulk_state_dRing_Idx;
+   double bulk_state_dividerFull;
+   double bulk_state_dividerHalf;
+   double bulk_state_dividerSqrt;
+   int bulk_state_halfPeriod;
+   int bulk_state_lookbackFull;
+   int bulk_state_lookbackHalf;
+   int bulk_state_maxIdx_dRing;
+   double bulk_state_periodSubFull;
+   double bulk_state_periodSubSqrt;
+   double bulk_state_periodSumFull;
+   double bulk_state_periodSumHalf;
+   double bulk_state_periodSumSqrt;
+   int bulk_state_ringCap_trailingIdxFull;
+   int bulk_state_ringCap_trailingIdxHalf;
+   int bulk_state_ringPos_trailingIdxFull;
+   int bulk_state_ringPos_trailingIdxHalf;
+   int bulk_state_ringSize;
+   int bulk_state_sqrtPeriod;
+   double bulk_state_subHalf;
+   double bulk_state_trailingFull;
+   int bulk_state_winCap_jFull;
+   int bulk_state_winCap_jHalf;
+   int bulk_state_winPos_jFull;
+   int bulk_state_winPos_jHalf;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceReseedFull = sp->barsSinceReseedFull;
+   bulk_state_barsSinceReseedHalf = sp->barsSinceReseedHalf;
+   bulk_state_barsSinceReseedSqrt = sp->barsSinceReseedSqrt;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_dRing_Idx = sp->dRing_Idx;
+   bulk_state_dividerFull = sp->dividerFull;
+   bulk_state_dividerHalf = sp->dividerHalf;
+   bulk_state_dividerSqrt = sp->dividerSqrt;
+   bulk_state_halfPeriod = sp->halfPeriod;
+   bulk_state_lookbackFull = sp->lookbackFull;
+   bulk_state_lookbackHalf = sp->lookbackHalf;
+   bulk_state_maxIdx_dRing = sp->maxIdx_dRing;
+   bulk_state_periodSubFull = sp->periodSubFull;
+   bulk_state_periodSubSqrt = sp->periodSubSqrt;
+   bulk_state_periodSumFull = sp->periodSumFull;
+   bulk_state_periodSumHalf = sp->periodSumHalf;
+   bulk_state_periodSumSqrt = sp->periodSumSqrt;
+   bulk_state_ringCap_trailingIdxFull = sp->ringCap_trailingIdxFull;
+   bulk_state_ringCap_trailingIdxHalf = sp->ringCap_trailingIdxHalf;
+   bulk_state_ringPos_trailingIdxFull = sp->ringPos_trailingIdxFull;
+   bulk_state_ringPos_trailingIdxHalf = sp->ringPos_trailingIdxHalf;
+   bulk_state_ringSize = sp->ringSize;
+   bulk_state_sqrtPeriod = sp->sqrtPeriod;
+   bulk_state_subHalf = sp->subHalf;
+   bulk_state_trailingFull = sp->trailingFull;
+   bulk_state_winCap_jFull = sp->winCap_jFull;
+   bulk_state_winCap_jHalf = sp->winCap_jHalf;
+   bulk_state_winPos_jFull = sp->winPos_jFull;
+   bulk_state_winPos_jHalf = sp->winPos_jHalf;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      if( sp->optInTimePeriod == 1 )
+      {
+         *outReal= inReal;
+         bulk_state_cur_outReal = *outReal;
+         goto bulk_step_done;
+      }
+      if( sp->optInTimePeriod == 2 || sp->optInTimePeriod == 3 )
+      {
+         double tempReal;
+         double fullOut;
+         int jFull;
+         double tempReal2;
+         double rw;
+         int ringPosL_trailingIdxFull;
+         int ringCapL_trailingIdxFull;
+
+         sp->win_jFull_inReal[bulk_state_winPos_jFull] = inReal;
+         tempReal = inReal;
+         bulk_state_periodSubFull += tempReal;
+         bulk_state_periodSubFull -= bulk_state_trailingFull;
+         bulk_state_periodSumFull += tempReal * sp->optInTimePeriod;
+         bulk_state_barsSinceReseedFull -= 1;
+         if( bulk_state_barsSinceReseedFull <= 0 )
+         {
+            bulk_state_barsSinceReseedFull = 8 * sp->optInTimePeriod;
+            bulk_state_periodSubFull = 0.0;
+            bulk_state_periodSumFull = 0.0;
+            rw = 1.0;
+            for( jFull = bulk_state_lookbackFull; jFull >= 0; jFull -= 1 )
+            {
+               tempReal2 = sp->win_jFull_inReal[(bulk_state_winPos_jFull + bulk_state_winCap_jFull - jFull >= bulk_state_winCap_jFull) ? bulk_state_winPos_jFull + bulk_state_winCap_jFull - jFull - bulk_state_winCap_jFull : bulk_state_winPos_jFull + bulk_state_winCap_jFull - jFull];
+               bulk_state_periodSubFull += tempReal2;
+               bulk_state_periodSumFull += tempReal2 * rw;
+               rw += 1;
+            }
+         }
+         bulk_state_trailingFull = sp->ring_trailingIdxFull_inReal[bulk_state_ringPos_trailingIdxFull];
+         fullOut = bulk_state_periodSumFull / bulk_state_dividerFull;
+         bulk_state_periodSumFull -= bulk_state_periodSubFull;
+         *outReal= 2.0 * tempReal - fullOut;
+         bulk_state_cur_outReal = *outReal;
+         ringCapL_trailingIdxFull = bulk_state_ringCap_trailingIdxFull;
+         ringPosL_trailingIdxFull = bulk_state_ringPos_trailingIdxFull;
+         sp->ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
+         ringPosL_trailingIdxFull = ringPosL_trailingIdxFull + 1;
+         if( ringPosL_trailingIdxFull >= ringCapL_trailingIdxFull )
+         {
+            ringPosL_trailingIdxFull = 0;
+         }
+         bulk_state_ringPos_trailingIdxFull = ringPosL_trailingIdxFull;
+         bulk_state_winPos_jFull = bulk_state_winPos_jFull + 1;
+         if( bulk_state_winPos_jFull >= bulk_state_winCap_jFull )
+         {
+            bulk_state_winPos_jFull = 0;
+         }
+      }
+      else
+      {
+         double tempReal;
+         double fullOut;
+         double halfOut;
+         double diffReal;
+         int jFull;
+         int jHalf;
+         int q;
+         int ringWalk;
+         double tempReal2;
+         double rw;
+         int ringPosL_trailingIdxFull;
+         int ringPosL_trailingIdxHalf;
+         int ringCapL_trailingIdxFull;
+         int ringCapL_trailingIdxHalf;
+         double periodSubSqrt;
+         double periodSumSqrt;
+
+         periodSubSqrt = bulk_state_periodSubSqrt;
+         periodSumSqrt = bulk_state_periodSumSqrt;
+         sp->win_jFull_inReal[bulk_state_winPos_jFull] = inReal;
+         sp->win_jHalf_inReal[bulk_state_winPos_jHalf] = inReal;
+         tempReal = inReal;
+         tempReal2 = sp->ring_trailingIdxFull_inReal[bulk_state_ringPos_trailingIdxFull];
+         bulk_state_periodSubFull += tempReal;
+         bulk_state_periodSubFull -= tempReal2;
+         bulk_state_periodSumFull += tempReal * sp->optInTimePeriod;
+         bulk_state_barsSinceReseedFull -= 1;
+         if( TA_UNLIKELY(bulk_state_barsSinceReseedFull <= 0) )
+         {
+            bulk_state_barsSinceReseedFull = 8 * sp->optInTimePeriod;
+            bulk_state_periodSubFull = 0.0;
+            bulk_state_periodSumFull = 0.0;
+            rw = 1.0;
+            for( jFull = bulk_state_lookbackFull; jFull >= 0; jFull -= 1 )
+            {
+               tempReal2 = sp->win_jFull_inReal[(bulk_state_winPos_jFull + bulk_state_winCap_jFull - jFull >= bulk_state_winCap_jFull) ? bulk_state_winPos_jFull + bulk_state_winCap_jFull - jFull - bulk_state_winCap_jFull : bulk_state_winPos_jFull + bulk_state_winCap_jFull - jFull];
+               bulk_state_periodSubFull += tempReal2;
+               bulk_state_periodSumFull += tempReal2 * rw;
+               rw += 1;
+            }
+         }
+         fullOut = bulk_state_periodSumFull / bulk_state_dividerFull;
+         bulk_state_periodSumFull -= bulk_state_periodSubFull;
+         tempReal2 = sp->ring_trailingIdxHalf_inReal[bulk_state_ringPos_trailingIdxHalf];
+         bulk_state_subHalf += tempReal;
+         bulk_state_subHalf -= tempReal2;
+         bulk_state_periodSumHalf += tempReal * bulk_state_halfPeriod;
+         bulk_state_barsSinceReseedHalf -= 1;
+         if( TA_UNLIKELY(bulk_state_barsSinceReseedHalf <= 0) )
+         {
+            bulk_state_barsSinceReseedHalf = 8 * bulk_state_halfPeriod;
+            bulk_state_subHalf = 0.0;
+            bulk_state_periodSumHalf = 0.0;
+            rw = 1.0;
+            for( jHalf = bulk_state_lookbackHalf; jHalf >= 0; jHalf -= 1 )
+            {
+               tempReal2 = sp->win_jHalf_inReal[(bulk_state_winPos_jHalf + bulk_state_winCap_jHalf - jHalf >= bulk_state_winCap_jHalf) ? bulk_state_winPos_jHalf + bulk_state_winCap_jHalf - jHalf - bulk_state_winCap_jHalf : bulk_state_winPos_jHalf + bulk_state_winCap_jHalf - jHalf];
+               bulk_state_subHalf += tempReal2;
+               bulk_state_periodSumHalf += tempReal2 * rw;
+               rw += 1;
+            }
+         }
+         halfOut = bulk_state_periodSumHalf / bulk_state_dividerHalf;
+         bulk_state_periodSumHalf -= bulk_state_subHalf;
+         diffReal = 2.0 * halfOut - fullOut;
+         periodSubSqrt += diffReal;
+         periodSubSqrt -= sp->cb_dRing[bulk_state_dRing_Idx];
+         periodSumSqrt += diffReal * bulk_state_sqrtPeriod;
+         /* The outer WMA consumes a DERIVED series that is never
+          * materialised, so its rescan walks the de-lag ring: the slots after
+          * dRing_Idx (which holds the departing value) and diffReal are the
+          * whole window. Oldest first, weight counting up from 1 -- the
+          * priming order above.
+          */
+         bulk_state_barsSinceReseedSqrt -= 1;
+         if( TA_UNLIKELY(bulk_state_barsSinceReseedSqrt <= 0) )
+         {
+            bulk_state_barsSinceReseedSqrt = 8 * bulk_state_sqrtPeriod;
+            periodSubSqrt = 0.0;
+            periodSumSqrt = 0.0;
+            rw = 1.0;
+            ringWalk = bulk_state_dRing_Idx;
+            for( q = 1; q < bulk_state_ringSize; q += 1 )
+            {
+               ringWalk += 1;
+               if( ringWalk >= bulk_state_ringSize )
+               {
+                  ringWalk = 0;
+               }
+               tempReal2 = sp->cb_dRing[ringWalk];
+               periodSubSqrt += tempReal2;
+               periodSumSqrt += tempReal2 * rw;
+               rw += 1;
+            }
+            periodSubSqrt += diffReal;
+            periodSumSqrt += diffReal * bulk_state_sqrtPeriod;
+         }
+         sp->cb_dRing[bulk_state_dRing_Idx] = diffReal;
+         bulk_state_dRing_Idx = bulk_state_dRing_Idx + 1;
+         if( bulk_state_dRing_Idx > bulk_state_maxIdx_dRing )
+         {
+            bulk_state_dRing_Idx = 0;
+         }
+         *outReal= periodSumSqrt / bulk_state_dividerSqrt;
+         periodSumSqrt -= periodSubSqrt;
+         bulk_state_cur_outReal = *outReal;
+         ringCapL_trailingIdxFull = bulk_state_ringCap_trailingIdxFull;
+         ringPosL_trailingIdxFull = bulk_state_ringPos_trailingIdxFull;
+         sp->ring_trailingIdxFull_inReal[ringPosL_trailingIdxFull] = inReal;
+         ringPosL_trailingIdxFull = ringPosL_trailingIdxFull + 1;
+         if( ringPosL_trailingIdxFull >= ringCapL_trailingIdxFull )
+         {
+            ringPosL_trailingIdxFull = 0;
+         }
+         bulk_state_ringPos_trailingIdxFull = ringPosL_trailingIdxFull;
+         ringCapL_trailingIdxHalf = bulk_state_ringCap_trailingIdxHalf;
+         ringPosL_trailingIdxHalf = bulk_state_ringPos_trailingIdxHalf;
+         sp->ring_trailingIdxHalf_inReal[ringPosL_trailingIdxHalf] = inReal;
+         ringPosL_trailingIdxHalf = ringPosL_trailingIdxHalf + 1;
+         if( ringPosL_trailingIdxHalf >= ringCapL_trailingIdxHalf )
+         {
+            ringPosL_trailingIdxHalf = 0;
+         }
+         bulk_state_ringPos_trailingIdxHalf = ringPosL_trailingIdxHalf;
+         bulk_state_winPos_jFull = bulk_state_winPos_jFull + 1;
+         if( bulk_state_winPos_jFull >= bulk_state_winCap_jFull )
+         {
+            bulk_state_winPos_jFull = 0;
+         }
+         bulk_state_winPos_jHalf = bulk_state_winPos_jHalf + 1;
+         if( bulk_state_winPos_jHalf >= bulk_state_winCap_jHalf )
+         {
+            bulk_state_winPos_jHalf = 0;
+         }
+         bulk_state_periodSubSqrt = periodSubSqrt;
+         bulk_state_periodSumSqrt = periodSumSqrt;
+      }
+   bulk_step_done: ;
+   }
+   sp->barsSinceReseedFull = bulk_state_barsSinceReseedFull;
+   sp->barsSinceReseedHalf = bulk_state_barsSinceReseedHalf;
+   sp->barsSinceReseedSqrt = bulk_state_barsSinceReseedSqrt;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->dRing_Idx = bulk_state_dRing_Idx;
+   sp->dividerFull = bulk_state_dividerFull;
+   sp->dividerHalf = bulk_state_dividerHalf;
+   sp->dividerSqrt = bulk_state_dividerSqrt;
+   sp->halfPeriod = bulk_state_halfPeriod;
+   sp->lookbackFull = bulk_state_lookbackFull;
+   sp->lookbackHalf = bulk_state_lookbackHalf;
+   sp->maxIdx_dRing = bulk_state_maxIdx_dRing;
+   sp->periodSubFull = bulk_state_periodSubFull;
+   sp->periodSubSqrt = bulk_state_periodSubSqrt;
+   sp->periodSumFull = bulk_state_periodSumFull;
+   sp->periodSumHalf = bulk_state_periodSumHalf;
+   sp->periodSumSqrt = bulk_state_periodSumSqrt;
+   sp->ringCap_trailingIdxFull = bulk_state_ringCap_trailingIdxFull;
+   sp->ringCap_trailingIdxHalf = bulk_state_ringCap_trailingIdxHalf;
+   sp->ringPos_trailingIdxFull = bulk_state_ringPos_trailingIdxFull;
+   sp->ringPos_trailingIdxHalf = bulk_state_ringPos_trailingIdxHalf;
+   sp->ringSize = bulk_state_ringSize;
+   sp->sqrtPeriod = bulk_state_sqrtPeriod;
+   sp->subHalf = bulk_state_subHalf;
+   sp->trailingFull = bulk_state_trailingFull;
+   sp->winCap_jFull = bulk_state_winCap_jFull;
+   sp->winCap_jHalf = bulk_state_winCap_jHalf;
+   sp->winPos_jFull = bulk_state_winPos_jFull;
+   sp->winPos_jHalf = bulk_state_winPos_jHalf;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_HMA_Value( const TA_HMA_Stream *stream, double *outReal )
@@ -2388,95 +2681,5 @@ TA_LIB_API TA_RetCode TA_HMA_Clone( const TA_HMA_Stream *stream, TA_HMA_Stream *
      memcpy( sp->cb_dRing, stream->cb_dRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_HMA_PackState( const struct TA_HMA_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdxFull_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdxFull > 0 ? sp->ringCap_trailingIdxFull : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdxFull_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->win_jFull_inReal )
-   {
-      size_t count = (size_t)(sp->winCap_jFull);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_jFull_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->ring_trailingIdxHalf_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdxHalf > 0 ? sp->ringCap_trailingIdxHalf : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdxHalf_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->win_jHalf_inReal )
-   {
-      size_t count = (size_t)(sp->winCap_jHalf);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_jHalf_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->cb_dRing )
-   {
-      size_t count = (size_t)(sp->cbSize_dRing);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_dRing, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_HMA_UnpackState( struct TA_HMA_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdxFull_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdxFull > 0 ? sp->ringCap_trailingIdxFull : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdxFull_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->win_jFull_inReal )
-   {
-      size_t bytes = (size_t)(sp->winCap_jFull) * sizeof(double);
-      memcpy( sp->win_jFull_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_trailingIdxHalf_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdxHalf > 0 ? sp->ringCap_trailingIdxHalf : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdxHalf_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->win_jHalf_inReal )
-   {
-      size_t bytes = (size_t)(sp->winCap_jHalf) * sizeof(double);
-      memcpy( sp->win_jHalf_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_dRing )
-   {
-      size_t bytes = (size_t)(sp->cbSize_dRing) * sizeof(double);
-      memcpy( sp->cb_dRing, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

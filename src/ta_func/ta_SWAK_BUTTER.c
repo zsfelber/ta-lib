@@ -598,21 +598,70 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER_UpdateMany( TA_SWAK_BUTTER_Stream *stream, 
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_SWAK_BUTTER_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_SWAK_BUTTER_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_SWAK_BUTTER_UpdateManyInternal( struct TA_SWAK_BUTTER_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_SWAK_BUTTER_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_SWAK_BUTTER_Stream *sp = stream;
+   int i;
+   double bulk_state_a1;
+   double bulk_state_a2;
+   double bulk_state_c0;
+   double bulk_state_cur_outReal;
+   double bulk_state_x1;
+   double bulk_state_x2;
+   double bulk_state_y1;
+   double bulk_state_y2;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_a1 = sp->a1;
+   bulk_state_a2 = sp->a2;
+   bulk_state_c0 = sp->c0;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_x1 = sp->x1;
+   bulk_state_x2 = sp->x2;
+   bulk_state_y1 = sp->y1;
+   bulk_state_y2 = sp->y2;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double x0;
+      double y;
+      /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
+       * rate is the latency of whatever y1 crosses to become y: outermost, that
+       * is one fused step. Nested inside, it is three, and every backend's last
+       * bit moves with it.
+       */
+      x0 = inReal;
+      y = fma(bulk_state_a1, bulk_state_y1, fma(bulk_state_a2, bulk_state_y2, bulk_state_c0 * (fma(2.0, bulk_state_x1, x0) + bulk_state_x2)));
+      bulk_state_x2 = bulk_state_x1;
+      bulk_state_x1 = x0;
+      bulk_state_y2 = bulk_state_y1;
+      bulk_state_y1 = y;
+      *outReal= y;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->a1 = bulk_state_a1;
+   sp->a2 = bulk_state_a2;
+   sp->c0 = bulk_state_c0;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->x1 = bulk_state_x1;
+   sp->x2 = bulk_state_x2;
+   sp->y1 = bulk_state_y1;
+   sp->y2 = bulk_state_y2;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Value( const TA_SWAK_BUTTER_Stream *stream, double *outReal )
@@ -651,21 +700,5 @@ TA_LIB_API TA_RetCode TA_SWAK_BUTTER_Clone( const TA_SWAK_BUTTER_Stream *stream,
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_SWAK_BUTTER_PackState( const struct TA_SWAK_BUTTER_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_SWAK_BUTTER_UnpackState( struct TA_SWAK_BUTTER_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

@@ -731,22 +731,79 @@ TA_LIB_API TA_RetCode TA_CVI_UpdateMany( TA_CVI_Stream *stream, const double inH
    if( nbBars > 0 && !inHigh ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      TA_CVI_StepImpl( stream, inHigh[i], inLow[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CVI_UpdateManyInternal( stream, inHigh, inLow, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_CVI_UpdateManyInternal( struct TA_CVI_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outReal[] )
 {
-   return TA_CVI_UpdateMany( stream, inHigh, inLow, nbBars, outReal );
+   struct TA_CVI_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_emaBeta;
+   int bulk_state_emaRing_Idx;
+   int bulk_state_maxIdx_emaRing;
+   double bulk_state_optInK_1;
+   double bulk_state_prevEMA;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_emaBeta = sp->emaBeta;
+   bulk_state_emaRing_Idx = sp->emaRing_Idx;
+   bulk_state_maxIdx_emaRing = sp->maxIdx_emaRing;
+   bulk_state_optInK_1 = sp->optInK_1;
+   bulk_state_prevEMA = sp->prevEMA;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outReal = &bulk_output_outReal[i];
+      double laggedEMA;
+      double tempReal;
+      double prevEMA;
+      prevEMA = bulk_state_prevEMA;
+      tempReal = inHigh - inLow;
+      prevEMA = fma(bulk_state_emaBeta, prevEMA, bulk_state_optInK_1 * tempReal);
+      laggedEMA = sp->cb_emaRing[bulk_state_emaRing_Idx];
+      sp->cb_emaRing[bulk_state_emaRing_Idx] = prevEMA;
+      bulk_state_emaRing_Idx = bulk_state_emaRing_Idx + 1;
+      if( bulk_state_emaRing_Idx > bulk_state_maxIdx_emaRing )
+      {
+         bulk_state_emaRing_Idx = 0;
+      }
+      /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+       * rounding noise: below the smallest normal double it answers 0. A NaN
+       * still reaches the divide.
+       */
+      if( !(fabs(laggedEMA) < 2.2250738585072014e-308) )
+      {
+         *outReal= 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
+      } else
+      {
+         *outReal= 0.0;
+      }
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_prevEMA = prevEMA;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->emaBeta = bulk_state_emaBeta;
+   sp->emaRing_Idx = bulk_state_emaRing_Idx;
+   sp->maxIdx_emaRing = bulk_state_maxIdx_emaRing;
+   sp->optInK_1 = bulk_state_optInK_1;
+   sp->prevEMA = bulk_state_prevEMA;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CVI_Value( const TA_CVI_Stream *stream, double *outReal )
@@ -791,35 +848,5 @@ TA_LIB_API TA_RetCode TA_CVI_Clone( const TA_CVI_Stream *stream, TA_CVI_Stream *
      memcpy( sp->cb_emaRing, stream->cb_emaRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CVI_PackState( const struct TA_CVI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_emaRing )
-   {
-      size_t count = (size_t)(sp->cbSize_emaRing);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_emaRing, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CVI_UnpackState( struct TA_CVI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_emaRing )
-   {
-      size_t bytes = (size_t)(sp->cbSize_emaRing) * sizeof(double);
-      memcpy( sp->cb_emaRing, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

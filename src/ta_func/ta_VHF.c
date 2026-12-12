@@ -593,20 +593,90 @@ TA_LIB_API TA_RetCode TA_VHF_UpdateMany( TA_VHF_Stream *stream, const double inR
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_VHF_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_VHF_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_RetCode TA_VHF_UpdateManyInternal( struct TA_VHF_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_VHF_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_VHF_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_winCap_i;
+   int bulk_state_winPos_i;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_winCap_i = sp->winCap_i;
+   bulk_state_winPos_i = sp->winPos_i;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      int i;
+      double highest;
+      double lowest;
+      double sumChange;
+      double prev;
+      double tempReal;
+      sp->win_i_inReal[bulk_state_winPos_i] = inReal;
+      /* The two windows are NOT co-terminal: the extrema span the
+       * optInTimePeriod newest closes, while the optInTimePeriod changes reach
+       * one bar further back. That is what makes the lookback optInTimePeriod
+       * rather than optInTimePeriod-1.
+       */
+      highest = inReal;
+      lowest = highest;
+      prev = highest;
+      sumChange = 0.0;
+      for( i = sp->optInTimePeriod; i >= 0; i -= 1 )
+      {
+         tempReal = sp->win_i_inReal[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i];
+         if( i < sp->optInTimePeriod )
+         {
+            sumChange += fabs(tempReal - prev);
+            if( tempReal > highest )
+            {
+               highest = tempReal;
+            }
+            if( tempReal < lowest )
+            {
+               lowest = tempReal;
+            }
+         }
+         prev = tempReal;
+      }
+      /* A fresh sum of non-negative magnitudes is exactly zero only on an
+       * exactly flat window, which forces highest-lowest to zero too. Guard on
+       * exact zero, never an epsilon band: a band carries the quote unit and
+       * zeroes the filter for anything priced under it (issue #253).
+       */
+      if( sumChange > 0.0 )
+      {
+         *outReal= (highest - lowest) / sumChange;
+      } else
+      {
+         *outReal= 0.0;
+      }
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_winPos_i = bulk_state_winPos_i + 1;
+      if( bulk_state_winPos_i >= bulk_state_winCap_i )
+      {
+         bulk_state_winPos_i = 0;
+      }
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->winCap_i = bulk_state_winCap_i;
+   sp->winPos_i = bulk_state_winPos_i;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_VHF_Value( const TA_VHF_Stream *stream, double *outReal )
@@ -651,35 +721,5 @@ TA_LIB_API TA_RetCode TA_VHF_Clone( const TA_VHF_Stream *stream, TA_VHF_Stream *
      memcpy( sp->win_i_inReal, stream->win_i_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_VHF_PackState( const struct TA_VHF_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->win_i_inReal )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_VHF_UnpackState( struct TA_VHF_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->win_i_inReal )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

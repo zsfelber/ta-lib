@@ -1069,22 +1069,164 @@ TA_LIB_API TA_RetCode TA_CCI_UpdateMany( TA_CCI_Stream *stream, const double inH
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      TA_CCI_StepImpl( stream, inHigh[i], inLow[i], inClose[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) ) ) return TA_BAD_PARAM;
+   return TA_CCI_UpdateManyInternal( stream, inHigh, inLow, inClose, nbBars, outReal );
 }
 
 TA_RetCode TA_CCI_UpdateManyInternal( struct TA_CCI_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], int nbBars, double outReal[] )
 {
-   return TA_CCI_UpdateMany( stream, inHigh, inLow, inClose, nbBars, outReal );
+   struct TA_CCI_Stream *sp = stream;
+   int i;
+   int bulk_state_circBuffer_Idx;
+   double bulk_state_cur_outReal;
+   int bulk_state_flatRun;
+   int bulk_state_maxIdx_circBuffer;
+   double bulk_state_periodPeak;
+   double bulk_state_periodTotal;
+   double bulk_state_prevValue;
+   int bulk_state_sumDirty;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_circBuffer_Idx = sp->circBuffer_Idx;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_flatRun = sp->flatRun;
+   bulk_state_maxIdx_circBuffer = sp->maxIdx_circBuffer;
+   bulk_state_periodPeak = sp->periodPeak;
+   bulk_state_periodTotal = sp->periodTotal;
+   bulk_state_prevValue = sp->prevValue;
+   bulk_state_sumDirty = sp->sumDirty;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      int j;
+      double periodTotal;
+      periodTotal = bulk_state_periodTotal;
+      lastValue = (inHigh + inLow + inClose) / 3;
+      if( lastValue == bulk_state_prevValue )
+      {
+         if( bulk_state_flatRun < sp->optInTimePeriod )
+         {
+            bulk_state_flatRun += 1;
+         }
+      } else
+      {
+         bulk_state_flatRun = 0;
+      }
+      bulk_state_prevValue = lastValue;
+      /* A running sum carries the rounding of every bar it took and gave
+       * back, at the scale of the sum when it did. The full pass on the bar
+       * that stores into the last slot, and whenever the sum falls below 2/3
+       * of the largest it held since the last pass, keeps that rounding at the
+       * scale of the current window. An identical-price window must still
+       * average to its own value, so it takes the full pass too unless the
+       * sum took no change since its last one. Keep the peak test negated: a
+       * NaN sum must take the full pass too.
+       */
+      if( bulk_state_circBuffer_Idx != sp->optInTimePeriod - 1 && lastValue != sp->cb_circBuffer[bulk_state_circBuffer_Idx] )
+      {
+         periodTotal += lastValue - sp->cb_circBuffer[bulk_state_circBuffer_Idx];
+         bulk_state_sumDirty = 1;
+      }
+      sp->cb_circBuffer[bulk_state_circBuffer_Idx] = lastValue;
+      tempReal = fabs(periodTotal);
+      bulk_state_periodPeak = (tempReal > bulk_state_periodPeak) ? tempReal : bulk_state_periodPeak;
+      if( bulk_state_circBuffer_Idx == sp->optInTimePeriod - 1 || !(bulk_state_periodPeak <= 1.5 * tempReal) || (bulk_state_sumDirty != 0 && bulk_state_flatRun >= sp->optInTimePeriod - 1) )
+      {
+         tempReal = 0;
+         for( j = 0; j < bulk_state_circBuffer_Idx; j += 1 )
+         {
+            tempReal += sp->cb_circBuffer[j];
+         }
+         tempReal += lastValue;
+         for( j = bulk_state_circBuffer_Idx + 1; j < sp->optInTimePeriod; j += 1 )
+         {
+            tempReal += sp->cb_circBuffer[j];
+         }
+         periodTotal = tempReal;
+         bulk_state_periodPeak = fabs(tempReal);
+         bulk_state_sumDirty = 0;
+      }
+      theAverage = periodTotal / sp->optInTimePeriod;
+      /* Do the summation of the ABS(TypePrice-average)
+       * for the whole period, then its mean.
+       */
+      tempReal2 = 0;
+      for( j = 0; j < bulk_state_circBuffer_Idx; j += 1 )
+      {
+         tempReal2 += fabs(sp->cb_circBuffer[j] - theAverage);
+      }
+      tempReal2 += fabs(lastValue - theAverage);
+      for( j = bulk_state_circBuffer_Idx + 1; j < sp->optInTimePeriod; j += 1 )
+      {
+         tempReal2 += fabs(sp->cb_circBuffer[j] - theAverage);
+      }
+      tempReal2 /= sp->optInTimePeriod;
+      /* And finally, the CCI... */
+      tempReal = lastValue - theAverage;
+      /* The third test is the divisor itself, and it is not implied by the
+       * second: the deviation's band is RELATIVE and the product's underflow is
+       * ABSOLUTE, so below ~1.6e-308 the band admits a deviation whose scaled
+       * copy is exactly 0.0 (issue #395). An exact test, not a band -- the
+       * flatness question is already answered above, and this one is only
+       * asking whether the value the division uses exists.
+       *
+       * The first two tests are relative to the window's own price level (#253).
+       * They ask "is this window flat?", and flatness is a property of the
+       * prices relative to each other -- but a deviation carries the quote
+       * unit, so the fixed TA_IS_ZERO band these used to be answered "flat" for
+       * every window of an instrument quoted below it and zeroed the whole
+       * output. The band is still wide enough (~90 ulp of the average) to
+       * absorb the sub-epsilon residue an identical-price window leaves in the
+       * average, which is what it was widened for in the first place (#7).
+       */
+      tempReal3 = fabs(theAverage);
+      if( !TA_IS_ZERO_SCALED(tempReal, tempReal3) && !TA_IS_ZERO_SCALED(tempReal2, tempReal3) && 0.015 * tempReal2 != 0.0 )
+      {
+         *outReal= tempReal / (0.015 * tempReal2);
+      } else
+      {
+         *outReal= 0.0;
+      }
+      /* Move forward the circular buffer indexes. */
+      bulk_state_circBuffer_Idx = bulk_state_circBuffer_Idx + 1;
+      if( bulk_state_circBuffer_Idx > bulk_state_maxIdx_circBuffer )
+      {
+         bulk_state_circBuffer_Idx = 0;
+      }
+      bulk_state_cur_outReal = *outReal;
+      bulk_state_periodTotal = periodTotal;
+   }
+   sp->circBuffer_Idx = bulk_state_circBuffer_Idx;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->flatRun = bulk_state_flatRun;
+   sp->maxIdx_circBuffer = bulk_state_maxIdx_circBuffer;
+   sp->periodPeak = bulk_state_periodPeak;
+   sp->periodTotal = bulk_state_periodTotal;
+   sp->prevValue = bulk_state_prevValue;
+   sp->sumDirty = bulk_state_sumDirty;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_CCI_Value( const TA_CCI_Stream *stream, double *outReal )
@@ -1129,35 +1271,5 @@ TA_LIB_API TA_RetCode TA_CCI_Clone( const TA_CCI_Stream *stream, TA_CCI_Stream *
      memcpy( sp->cb_circBuffer, stream->cb_circBuffer, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_CCI_PackState( const struct TA_CCI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->cb_circBuffer )
-   {
-      size_t count = (size_t)(sp->cbSize_circBuffer);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_circBuffer, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_CCI_UnpackState( struct TA_CCI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->cb_circBuffer )
-   {
-      size_t bytes = (size_t)(sp->cbSize_circBuffer) * sizeof(double);
-      memcpy( sp->cb_circBuffer, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

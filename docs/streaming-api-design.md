@@ -24,12 +24,10 @@ https://ta-lib.org/spec/errors/; the gates are `src/tools/ta_regtest/CLAUDE.md`.
 3. **`update_many(handle, bars[], outputs[])`** — process consecutive bars in
    one API call, writing each output into caller-owned arrays. All input arrays
    must have equal lengths and each output array must be at least that long.
-   The method applies the same transition as `update` in order. If a bar is
-   rejected, earlier bars in the chunk stay committed; `OutRange` identifies
-   how far the handle advanced. The C implementation can batch independent
-   composed substreams using temporary storage and a packed state checkpoint;
-   overlapping input/output buffers or an unsuccessful speculative batch use
-   the ordered per-bar path instead.
+   The method applies the same transition as `update` in order. In C, input
+   and output arrays must not overlap, and outputs must not overlap each other.
+   If the call fails, close the handle and reopen it: its state and outputs
+   cannot be relied on. Other backends retain their per-bar failure semantics.
 4. **`peek(handle, bar) → value`** — a provisional bar, evaluated without
    committing. Call it as often as the forming bar is revised.
 5. **`close(handle)`** — explicit in C, nothing in the managed backends.

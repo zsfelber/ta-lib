@@ -1060,24 +1060,141 @@ TA_LIB_API TA_RetCode TA_KVO_UpdateMany( TA_KVO_Stream *stream, const double inH
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outKVO ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outKVOSignal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_KVO_StepImpl( stream, inHigh[i], inLow[i], inClose[i], inVolume[i], &outKVO[i], &outKVOSignal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outKVO) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outKVOSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outKVO ? (uintptr_t)outKVO - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outKVO < (size_t)nbBars * sizeof(*outKVO) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outKVOSignal ? (uintptr_t)outKVOSignal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outKVOSignal < (size_t)nbBars * sizeof(*outKVOSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outKVO ? (uintptr_t)outKVO - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outKVO < (size_t)nbBars * sizeof(*outKVO) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outKVOSignal ? (uintptr_t)outKVOSignal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outKVOSignal < (size_t)nbBars * sizeof(*outKVOSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outKVO ? (uintptr_t)outKVO - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outKVO < (size_t)nbBars * sizeof(*outKVO) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outKVOSignal ? (uintptr_t)outKVOSignal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outKVOSignal < (size_t)nbBars * sizeof(*outKVOSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outKVO ? (uintptr_t)outKVO - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outKVO < (size_t)nbBars * sizeof(*outKVO) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outKVOSignal ? (uintptr_t)outKVOSignal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outKVOSignal < (size_t)nbBars * sizeof(*outKVOSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outKVO <= (uintptr_t)outKVOSignal ? (uintptr_t)outKVOSignal - (uintptr_t)outKVO < (size_t)nbBars * sizeof(*outKVO) : (uintptr_t)outKVO - (uintptr_t)outKVOSignal < (size_t)nbBars * sizeof(*outKVOSignal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) && TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_KVO_UpdateManyInternal( stream, inHigh, inLow, inClose, inVolume, nbBars, outKVO, outKVOSignal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_KVO_UpdateManyInternal( struct TA_KVO_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outKVO[], double outKVOSignal[] )
 {
-   return TA_KVO_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outKVO, outKVOSignal );
+   struct TA_KVO_Stream *sp = stream;
+   int i;
+   double bulk_state_betaFast;
+   double bulk_state_betaSignal;
+   double bulk_state_betaSlow;
+   double bulk_state_cm;
+   double bulk_state_cur_outKVO;
+   double bulk_state_cur_outKVOSignal;
+   double bulk_state_emaFast;
+   double bulk_state_emaSlow;
+   double bulk_state_kFast;
+   double bulk_state_kSignal;
+   double bulk_state_kSlow;
+   double bulk_state_prevDm;
+   double bulk_state_prevHlc;
+   double bulk_state_prevTrend;
+   double bulk_state_signalValue;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outKVO = outKVO;
+   double *bulk_output_outKVOSignal = outKVOSignal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_betaFast = sp->betaFast;
+   bulk_state_betaSignal = sp->betaSignal;
+   bulk_state_betaSlow = sp->betaSlow;
+   bulk_state_cm = sp->cm;
+   bulk_state_cur_outKVO = sp->cur_outKVO;
+   bulk_state_cur_outKVOSignal = sp->cur_outKVOSignal;
+   bulk_state_emaFast = sp->emaFast;
+   bulk_state_emaSlow = sp->emaSlow;
+   bulk_state_kFast = sp->kFast;
+   bulk_state_kSignal = sp->kSignal;
+   bulk_state_kSlow = sp->kSlow;
+   bulk_state_prevDm = sp->prevDm;
+   bulk_state_prevHlc = sp->prevHlc;
+   bulk_state_prevTrend = sp->prevTrend;
+   bulk_state_signalValue = sp->signalValue;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double inVolume = bulk_input_inVolume[i];
+      double *outKVO = &bulk_output_outKVO[i];
+      double *outKVOSignal = &bulk_output_outKVOSignal[i];
+      double hlc;
+      double dmToday;
+      double vf;
+      double trend;
+      double kvoValue;
+      double signalValue;
+      signalValue = bulk_state_signalValue;
+      hlc = inHigh + inLow + inClose;
+      dmToday = inHigh - inLow;
+      if( hlc > bulk_state_prevHlc )
+      {
+         trend = 1.0;
+      } else if( hlc < bulk_state_prevHlc )
+      {
+         trend = -1.0;
+      } else
+      {
+         trend = bulk_state_prevTrend;
+      }
+      if( trend != bulk_state_prevTrend )
+      {
+         bulk_state_cm = bulk_state_prevDm + dmToday;
+      } else
+      {
+         bulk_state_cm = bulk_state_cm + dmToday;
+      }
+      if( bulk_state_cm == 0.0 )
+      {
+         vf = 0.0;
+      } else
+      {
+         vf = inVolume * fabs(2.0 * (dmToday / bulk_state_cm) - 1.0) * 100.0 * trend;
+      }
+      bulk_state_emaFast = fma(bulk_state_betaFast, bulk_state_emaFast, bulk_state_kFast * vf);
+      bulk_state_emaSlow = fma(bulk_state_betaSlow, bulk_state_emaSlow, bulk_state_kSlow * vf);
+      kvoValue = bulk_state_emaFast - bulk_state_emaSlow;
+      signalValue = fma(bulk_state_betaSignal, signalValue, bulk_state_kSignal * kvoValue);
+      *outKVO= kvoValue;
+      *outKVOSignal= signalValue;
+      bulk_state_prevHlc = hlc;
+      bulk_state_prevDm = dmToday;
+      bulk_state_prevTrend = trend;
+      bulk_state_cur_outKVO = *outKVO;
+      bulk_state_cur_outKVOSignal = *outKVOSignal;
+      bulk_state_signalValue = signalValue;
+   }
+   sp->betaFast = bulk_state_betaFast;
+   sp->betaSignal = bulk_state_betaSignal;
+   sp->betaSlow = bulk_state_betaSlow;
+   sp->cm = bulk_state_cm;
+   sp->cur_outKVO = bulk_state_cur_outKVO;
+   sp->cur_outKVOSignal = bulk_state_cur_outKVOSignal;
+   sp->emaFast = bulk_state_emaFast;
+   sp->emaSlow = bulk_state_emaSlow;
+   sp->kFast = bulk_state_kFast;
+   sp->kSignal = bulk_state_kSignal;
+   sp->kSlow = bulk_state_kSlow;
+   sp->prevDm = bulk_state_prevDm;
+   sp->prevHlc = bulk_state_prevHlc;
+   sp->prevTrend = bulk_state_prevTrend;
+   sp->signalValue = bulk_state_signalValue;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_KVO_Value( const TA_KVO_Stream *stream, double *outKVO, double *outKVOSignal )
@@ -1117,21 +1234,5 @@ TA_LIB_API TA_RetCode TA_KVO_Clone( const TA_KVO_Stream *stream, TA_KVO_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_KVO_PackState( const struct TA_KVO_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_KVO_UnpackState( struct TA_KVO_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

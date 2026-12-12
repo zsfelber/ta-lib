@@ -730,24 +730,83 @@ TA_LIB_API TA_RetCode TA_ADOSC_UpdateMany( TA_ADOSC_Stream *stream, const double
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_ADOSC_StepImpl( stream, inHigh[i], inLow[i], inClose[i], inVolume[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) && TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ADOSC_UpdateManyInternal( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_ADOSC_UpdateManyInternal( struct TA_ADOSC_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] )
 {
-   return TA_ADOSC_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
+   struct TA_ADOSC_Stream *sp = stream;
+   int i;
+   double bulk_state_ad;
+   double bulk_state_cur_outReal;
+   double bulk_state_fastEMA;
+   double bulk_state_fastk;
+   double bulk_state_one_minus_fastk;
+   double bulk_state_one_minus_slowk;
+   double bulk_state_slowEMA;
+   double bulk_state_slowk;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_ad = sp->ad;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_fastEMA = sp->fastEMA;
+   bulk_state_fastk = sp->fastk;
+   bulk_state_one_minus_fastk = sp->one_minus_fastk;
+   bulk_state_one_minus_slowk = sp->one_minus_slowk;
+   bulk_state_slowEMA = sp->slowEMA;
+   bulk_state_slowk = sp->slowk;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double inVolume = bulk_input_inVolume[i];
+      double *outReal = &bulk_output_outReal[i];
+      double high;
+      double low;
+      double close;
+      double tmp;
+      high = inHigh;
+      low = inLow;
+      tmp = high - low;
+      close = inClose;
+      if( tmp > 0.0 )
+      {
+         bulk_state_ad += (close - low - (high - close)) / tmp * (double)inVolume;
+      }
+      bulk_state_fastEMA = fma(bulk_state_one_minus_fastk, bulk_state_fastEMA, bulk_state_fastk * bulk_state_ad);
+      bulk_state_slowEMA = fma(bulk_state_one_minus_slowk, bulk_state_slowEMA, bulk_state_slowk * bulk_state_ad);
+      *outReal= bulk_state_fastEMA - bulk_state_slowEMA;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->ad = bulk_state_ad;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->fastEMA = bulk_state_fastEMA;
+   sp->fastk = bulk_state_fastk;
+   sp->one_minus_fastk = bulk_state_one_minus_fastk;
+   sp->one_minus_slowk = bulk_state_one_minus_slowk;
+   sp->slowEMA = bulk_state_slowEMA;
+   sp->slowk = bulk_state_slowk;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ADOSC_Value( const TA_ADOSC_Stream *stream, double *outReal )
@@ -786,21 +845,5 @@ TA_LIB_API TA_RetCode TA_ADOSC_Clone( const TA_ADOSC_Stream *stream, TA_ADOSC_St
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ADOSC_PackState( const struct TA_ADOSC_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_ADOSC_UnpackState( struct TA_ADOSC_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

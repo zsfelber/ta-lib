@@ -782,22 +782,69 @@ TA_LIB_API TA_RetCode TA_EFI_UpdateMany( TA_EFI_Stream *stream, const double inC
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_EFI_StepImpl( stream, inClose[i], inVolume[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inClose[i] ) && TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_EFI_UpdateManyInternal( stream, inClose, inVolume, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_EFI_UpdateManyInternal( struct TA_EFI_Stream *stream, const double inClose[], const double inVolume[], int nbBars, double outReal[] )
 {
-   return TA_EFI_UpdateMany( stream, inClose, inVolume, nbBars, outReal );
+   struct TA_EFI_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_emaBeta;
+   double bulk_state_optInK_1;
+   double bulk_state_prevClose;
+   double bulk_state_prevMA;
+   const double *bulk_input_inClose = inClose;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_emaBeta = sp->emaBeta;
+   bulk_state_optInK_1 = sp->optInK_1;
+   bulk_state_prevClose = sp->prevClose;
+   bulk_state_prevMA = sp->prevMA;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inClose = bulk_input_inClose[i];
+      double inVolume = bulk_input_inVolume[i];
+      double *outReal = &bulk_output_outReal[i];
+      if( sp->optInTimePeriod == 1 )
+      {
+         double force;
+
+         force = (inClose - bulk_state_prevClose) * inVolume;
+         bulk_state_prevClose = inClose;
+         *outReal= force;
+         bulk_state_cur_outReal = *outReal;
+      }
+      else
+      {
+         double force;
+
+         force = (inClose - bulk_state_prevClose) * inVolume;
+         bulk_state_prevClose = inClose;
+         bulk_state_prevMA = fma(bulk_state_emaBeta, bulk_state_prevMA, bulk_state_optInK_1 * force);
+         *outReal= bulk_state_prevMA;
+         bulk_state_cur_outReal = *outReal;
+      }
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->emaBeta = bulk_state_emaBeta;
+   sp->optInK_1 = bulk_state_optInK_1;
+   sp->prevClose = bulk_state_prevClose;
+   sp->prevMA = bulk_state_prevMA;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_EFI_Value( const TA_EFI_Stream *stream, double *outReal )
@@ -836,21 +883,5 @@ TA_LIB_API TA_RetCode TA_EFI_Clone( const TA_EFI_Stream *stream, TA_EFI_Stream *
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_EFI_PackState( const struct TA_EFI_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_EFI_UnpackState( struct TA_EFI_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

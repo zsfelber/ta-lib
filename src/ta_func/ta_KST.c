@@ -1797,21 +1797,244 @@ TA_LIB_API TA_RetCode TA_KST_UpdateMany( TA_KST_Stream *stream, const double inR
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outKST ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outKSTSignal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_KST_StepImpl( stream, inReal[i], &outKST[i], &outKSTSignal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outKST) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outKSTSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outKST ? (uintptr_t)outKST - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outKST < (size_t)nbBars * sizeof(*outKST) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outKSTSignal ? (uintptr_t)outKSTSignal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outKSTSignal < (size_t)nbBars * sizeof(*outKSTSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outKST <= (uintptr_t)outKSTSignal ? (uintptr_t)outKSTSignal - (uintptr_t)outKST < (size_t)nbBars * sizeof(*outKST) : (uintptr_t)outKST - (uintptr_t)outKSTSignal < (size_t)nbBars * sizeof(*outKSTSignal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_KST_UpdateManyInternal( stream, inReal, nbBars, outKST, outKSTSignal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_KST_UpdateManyInternal( struct TA_KST_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] )
 {
-   return TA_KST_UpdateMany( stream, inReal, nbBars, outKST, outKSTSignal );
+   struct TA_KST_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outKST;
+   double bulk_state_cur_outKSTSignal;
+   int bulk_state_maxIdx_ring1;
+   int bulk_state_maxIdx_ring2;
+   int bulk_state_maxIdx_ring3;
+   int bulk_state_maxIdx_ring4;
+   int bulk_state_maxIdx_sigRing;
+   int bulk_state_ring1_Idx;
+   int bulk_state_ring2_Idx;
+   int bulk_state_ring3_Idx;
+   int bulk_state_ring4_Idx;
+   int bulk_state_ringCap_den1;
+   int bulk_state_ringCap_den2;
+   int bulk_state_ringCap_den3;
+   int bulk_state_ringCap_den4;
+   int bulk_state_ringPos_den1;
+   int bulk_state_ringPos_den2;
+   int bulk_state_ringPos_den3;
+   int bulk_state_ringPos_den4;
+   int bulk_state_sigRing_Idx;
+   double bulk_state_sigTotal;
+   double bulk_state_total1;
+   double bulk_state_total2;
+   double bulk_state_total3;
+   double bulk_state_total4;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outKST = outKST;
+   double *bulk_output_outKSTSignal = outKSTSignal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outKST = sp->cur_outKST;
+   bulk_state_cur_outKSTSignal = sp->cur_outKSTSignal;
+   bulk_state_maxIdx_ring1 = sp->maxIdx_ring1;
+   bulk_state_maxIdx_ring2 = sp->maxIdx_ring2;
+   bulk_state_maxIdx_ring3 = sp->maxIdx_ring3;
+   bulk_state_maxIdx_ring4 = sp->maxIdx_ring4;
+   bulk_state_maxIdx_sigRing = sp->maxIdx_sigRing;
+   bulk_state_ring1_Idx = sp->ring1_Idx;
+   bulk_state_ring2_Idx = sp->ring2_Idx;
+   bulk_state_ring3_Idx = sp->ring3_Idx;
+   bulk_state_ring4_Idx = sp->ring4_Idx;
+   bulk_state_ringCap_den1 = sp->ringCap_den1;
+   bulk_state_ringCap_den2 = sp->ringCap_den2;
+   bulk_state_ringCap_den3 = sp->ringCap_den3;
+   bulk_state_ringCap_den4 = sp->ringCap_den4;
+   bulk_state_ringPos_den1 = sp->ringPos_den1;
+   bulk_state_ringPos_den2 = sp->ringPos_den2;
+   bulk_state_ringPos_den3 = sp->ringPos_den3;
+   bulk_state_ringPos_den4 = sp->ringPos_den4;
+   bulk_state_sigRing_Idx = sp->sigRing_Idx;
+   bulk_state_sigTotal = sp->sigTotal;
+   bulk_state_total1 = sp->total1;
+   bulk_state_total2 = sp->total2;
+   bulk_state_total3 = sp->total3;
+   bulk_state_total4 = sp->total4;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outKST = &bulk_output_outKST[i];
+      double *outKSTSignal = &bulk_output_outKSTSignal[i];
+      double prior;
+      double roc;
+      double kst;
+      double sig;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
+      int ringPosL_den1;
+      int ringPosL_den2;
+      int ringPosL_den3;
+      int ringPosL_den4;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double sigTotal;
+      total1 = bulk_state_total1;
+      total2 = bulk_state_total2;
+      total3 = bulk_state_total3;
+      total4 = bulk_state_total4;
+      sigTotal = bulk_state_sigTotal;
+      if( bulk_state_ringCap_den1 == 0 )
+      {
+         sp->ring_den1_inReal[0] = inReal;
+      }
+      if( bulk_state_ringCap_den2 == 0 )
+      {
+         sp->ring_den2_inReal[0] = inReal;
+      }
+      if( bulk_state_ringCap_den3 == 0 )
+      {
+         sp->ring_den3_inReal[0] = inReal;
+      }
+      if( bulk_state_ringCap_den4 == 0 )
+      {
+         sp->ring_den4_inReal[0] = inReal;
+      }
+      prior = sp->ring_den1_inReal[bulk_state_ringPos_den1];
+      roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
+      total1 += roc;
+      rcma1 = total1 / (double)sp->optInSMA1Period;
+      sp->cb_ring1[bulk_state_ring1_Idx] = roc;
+      bulk_state_ring1_Idx = bulk_state_ring1_Idx + 1;
+      if( bulk_state_ring1_Idx > bulk_state_maxIdx_ring1 )
+      {
+         bulk_state_ring1_Idx = 0;
+      }
+      total1 -= sp->cb_ring1[bulk_state_ring1_Idx];
+      prior = sp->ring_den2_inReal[bulk_state_ringPos_den2];
+      roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
+      total2 += roc;
+      rcma2 = total2 / (double)sp->optInSMA2Period;
+      sp->cb_ring2[bulk_state_ring2_Idx] = roc;
+      bulk_state_ring2_Idx = bulk_state_ring2_Idx + 1;
+      if( bulk_state_ring2_Idx > bulk_state_maxIdx_ring2 )
+      {
+         bulk_state_ring2_Idx = 0;
+      }
+      total2 -= sp->cb_ring2[bulk_state_ring2_Idx];
+      prior = sp->ring_den3_inReal[bulk_state_ringPos_den3];
+      roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
+      total3 += roc;
+      rcma3 = total3 / (double)sp->optInSMA3Period;
+      sp->cb_ring3[bulk_state_ring3_Idx] = roc;
+      bulk_state_ring3_Idx = bulk_state_ring3_Idx + 1;
+      if( bulk_state_ring3_Idx > bulk_state_maxIdx_ring3 )
+      {
+         bulk_state_ring3_Idx = 0;
+      }
+      total3 -= sp->cb_ring3[bulk_state_ring3_Idx];
+      prior = sp->ring_den4_inReal[bulk_state_ringPos_den4];
+      roc = (prior != 0.0) ? (inReal / prior - 1.0) * 100.0 : 0.0;
+      total4 += roc;
+      rcma4 = total4 / (double)sp->optInSMA4Period;
+      sp->cb_ring4[bulk_state_ring4_Idx] = roc;
+      bulk_state_ring4_Idx = bulk_state_ring4_Idx + 1;
+      if( bulk_state_ring4_Idx > bulk_state_maxIdx_ring4 )
+      {
+         bulk_state_ring4_Idx = 0;
+      }
+      total4 -= sp->cb_ring4[bulk_state_ring4_Idx];
+      kst = fma(4.0, rcma4, fma(3.0, rcma3, fma(2.0, rcma2, rcma1)));
+      sigTotal += kst;
+      sig = sigTotal / (double)sp->optInSignalPeriod;
+      sp->cb_sigRing[bulk_state_sigRing_Idx] = kst;
+      bulk_state_sigRing_Idx = bulk_state_sigRing_Idx + 1;
+      if( bulk_state_sigRing_Idx > bulk_state_maxIdx_sigRing )
+      {
+         bulk_state_sigRing_Idx = 0;
+      }
+      sigTotal -= sp->cb_sigRing[bulk_state_sigRing_Idx];
+      *outKST= kst;
+      *outKSTSignal= sig;
+      bulk_state_cur_outKST = *outKST;
+      bulk_state_cur_outKSTSignal = *outKSTSignal;
+      ringPosL_den1 = bulk_state_ringPos_den1;
+      sp->ring_den1_inReal[ringPosL_den1] = inReal;
+      ringPosL_den1 = ringPosL_den1 + 1;
+      if( ringPosL_den1 >= bulk_state_ringCap_den1 )
+      {
+         ringPosL_den1 = 0;
+      }
+      bulk_state_ringPos_den1 = ringPosL_den1;
+      ringPosL_den2 = bulk_state_ringPos_den2;
+      sp->ring_den2_inReal[ringPosL_den2] = inReal;
+      ringPosL_den2 = ringPosL_den2 + 1;
+      if( ringPosL_den2 >= bulk_state_ringCap_den2 )
+      {
+         ringPosL_den2 = 0;
+      }
+      bulk_state_ringPos_den2 = ringPosL_den2;
+      ringPosL_den3 = bulk_state_ringPos_den3;
+      sp->ring_den3_inReal[ringPosL_den3] = inReal;
+      ringPosL_den3 = ringPosL_den3 + 1;
+      if( ringPosL_den3 >= bulk_state_ringCap_den3 )
+      {
+         ringPosL_den3 = 0;
+      }
+      bulk_state_ringPos_den3 = ringPosL_den3;
+      ringPosL_den4 = bulk_state_ringPos_den4;
+      sp->ring_den4_inReal[ringPosL_den4] = inReal;
+      ringPosL_den4 = ringPosL_den4 + 1;
+      if( ringPosL_den4 >= bulk_state_ringCap_den4 )
+      {
+         ringPosL_den4 = 0;
+      }
+      bulk_state_ringPos_den4 = ringPosL_den4;
+      bulk_state_total1 = total1;
+      bulk_state_total2 = total2;
+      bulk_state_total3 = total3;
+      bulk_state_total4 = total4;
+      bulk_state_sigTotal = sigTotal;
+   }
+   sp->cur_outKST = bulk_state_cur_outKST;
+   sp->cur_outKSTSignal = bulk_state_cur_outKSTSignal;
+   sp->maxIdx_ring1 = bulk_state_maxIdx_ring1;
+   sp->maxIdx_ring2 = bulk_state_maxIdx_ring2;
+   sp->maxIdx_ring3 = bulk_state_maxIdx_ring3;
+   sp->maxIdx_ring4 = bulk_state_maxIdx_ring4;
+   sp->maxIdx_sigRing = bulk_state_maxIdx_sigRing;
+   sp->ring1_Idx = bulk_state_ring1_Idx;
+   sp->ring2_Idx = bulk_state_ring2_Idx;
+   sp->ring3_Idx = bulk_state_ring3_Idx;
+   sp->ring4_Idx = bulk_state_ring4_Idx;
+   sp->ringCap_den1 = bulk_state_ringCap_den1;
+   sp->ringCap_den2 = bulk_state_ringCap_den2;
+   sp->ringCap_den3 = bulk_state_ringCap_den3;
+   sp->ringCap_den4 = bulk_state_ringCap_den4;
+   sp->ringPos_den1 = bulk_state_ringPos_den1;
+   sp->ringPos_den2 = bulk_state_ringPos_den2;
+   sp->ringPos_den3 = bulk_state_ringPos_den3;
+   sp->ringPos_den4 = bulk_state_ringPos_den4;
+   sp->sigRing_Idx = bulk_state_sigRing_Idx;
+   sp->sigTotal = bulk_state_sigTotal;
+   sp->total1 = bulk_state_total1;
+   sp->total2 = bulk_state_total2;
+   sp->total3 = bulk_state_total3;
+   sp->total4 = bulk_state_total4;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_KST_Value( const TA_KST_Stream *stream, double *outKST, double *outKSTSignal )
@@ -1905,155 +2128,5 @@ TA_LIB_API TA_RetCode TA_KST_Clone( const TA_KST_Stream *stream, TA_KST_Stream *
      memcpy( sp->cb_sigRing, stream->cb_sigRing, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_KST_PackState( const struct TA_KST_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_den1_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_den1 > 0 ? sp->ringCap_den1 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_den1_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->ring_den2_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_den2 > 0 ? sp->ringCap_den2 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_den2_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->ring_den3_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_den3 > 0 ? sp->ringCap_den3 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_den3_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->ring_den4_inReal )
-   {
-      size_t count = (size_t)(sp->ringCap_den4 > 0 ? sp->ringCap_den4 : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_den4_inReal, bytes );
-      used += bytes;
-   }
-   if( sp->cb_ring1 )
-   {
-      size_t count = (size_t)(sp->cbSize_ring1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_ring1, bytes );
-      used += bytes;
-   }
-   if( sp->cb_ring2 )
-   {
-      size_t count = (size_t)(sp->cbSize_ring2);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_ring2, bytes );
-      used += bytes;
-   }
-   if( sp->cb_ring3 )
-   {
-      size_t count = (size_t)(sp->cbSize_ring3);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_ring3, bytes );
-      used += bytes;
-   }
-   if( sp->cb_ring4 )
-   {
-      size_t count = (size_t)(sp->cbSize_ring4);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_ring4, bytes );
-      used += bytes;
-   }
-   if( sp->cb_sigRing )
-   {
-      size_t count = (size_t)(sp->cbSize_sigRing);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->cb_sigRing, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_KST_UnpackState( struct TA_KST_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_den1_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_den1 > 0 ? sp->ringCap_den1 : 1) * sizeof(double);
-      memcpy( sp->ring_den1_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_den2_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_den2 > 0 ? sp->ringCap_den2 : 1) * sizeof(double);
-      memcpy( sp->ring_den2_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_den3_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_den3 > 0 ? sp->ringCap_den3 : 1) * sizeof(double);
-      memcpy( sp->ring_den3_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->ring_den4_inReal )
-   {
-      size_t bytes = (size_t)(sp->ringCap_den4 > 0 ? sp->ringCap_den4 : 1) * sizeof(double);
-      memcpy( sp->ring_den4_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_ring1 )
-   {
-      size_t bytes = (size_t)(sp->cbSize_ring1) * sizeof(double);
-      memcpy( sp->cb_ring1, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_ring2 )
-   {
-      size_t bytes = (size_t)(sp->cbSize_ring2) * sizeof(double);
-      memcpy( sp->cb_ring2, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_ring3 )
-   {
-      size_t bytes = (size_t)(sp->cbSize_ring3) * sizeof(double);
-      memcpy( sp->cb_ring3, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_ring4 )
-   {
-      size_t bytes = (size_t)(sp->cbSize_ring4) * sizeof(double);
-      memcpy( sp->cb_ring4, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->cb_sigRing )
-   {
-      size_t bytes = (size_t)(sp->cbSize_sigRing) * sizeof(double);
-      memcpy( sp->cb_sigRing, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

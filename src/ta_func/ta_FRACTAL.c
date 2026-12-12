@@ -707,21 +707,113 @@ TA_LIB_API TA_RetCode TA_FRACTAL_UpdateMany( TA_FRACTAL_Stream *stream, const do
    if( nbBars > 0 && !inLow ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSwingHigh ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSwingLow ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      TA_FRACTAL_StepImpl( stream, inHigh[i], inLow[i], &outSwingHigh[i], &outSwingLow[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSwingHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSwingLow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSwingHigh ? (uintptr_t)outSwingHigh - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSwingHigh < (size_t)nbBars * sizeof(*outSwingHigh) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSwingLow ? (uintptr_t)outSwingLow - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSwingLow < (size_t)nbBars * sizeof(*outSwingLow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSwingHigh ? (uintptr_t)outSwingHigh - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSwingHigh < (size_t)nbBars * sizeof(*outSwingHigh) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSwingLow ? (uintptr_t)outSwingLow - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSwingLow < (size_t)nbBars * sizeof(*outSwingLow) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outSwingHigh <= (uintptr_t)outSwingLow ? (uintptr_t)outSwingLow - (uintptr_t)outSwingHigh < (size_t)nbBars * sizeof(*outSwingHigh) : (uintptr_t)outSwingHigh - (uintptr_t)outSwingLow < (size_t)nbBars * sizeof(*outSwingLow) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_FRACTAL_UpdateManyInternal( stream, inHigh, inLow, nbBars, outSwingHigh, outSwingLow );
 }
 
 TA_RetCode TA_FRACTAL_UpdateManyInternal( struct TA_FRACTAL_Stream *stream, const double inHigh[], const double inLow[], int nbBars, int outSwingHigh[], int outSwingLow[] )
 {
-   return TA_FRACTAL_UpdateMany( stream, inHigh, inLow, nbBars, outSwingHigh, outSwingLow );
+   struct TA_FRACTAL_Stream *sp = stream;
+   int i;
+   int bulk_state_cur_outSwingHigh;
+   int bulk_state_cur_outSwingLow;
+   int bulk_state_winCap_i;
+   int bulk_state_winPos_i;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   int *bulk_output_outSwingHigh = outSwingHigh;
+   int *bulk_output_outSwingLow = outSwingLow;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outSwingHigh = sp->cur_outSwingHigh;
+   bulk_state_cur_outSwingLow = sp->cur_outSwingLow;
+   bulk_state_winCap_i = sp->winCap_i;
+   bulk_state_winPos_i = sp->winPos_i;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      int *outSwingHigh = &bulk_output_outSwingHigh[i];
+      int *outSwingLow = &bulk_output_outSwingLow[i];
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
+      sp->win_i_inHigh[bulk_state_winPos_i] = inHigh;
+      sp->win_i_inLow[bulk_state_winPos_i] = inLow;
+      pivotHigh = 0.0;
+      pivotLow = 0.0;
+      otherHigh = 0.0;
+      otherLow = 0.0;
+      for( i = sp->optInLeftBars + sp->optInRightBars; i >= 0; i -= 1 )
+      {
+         tempHigh = sp->win_i_inHigh[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i];
+         tempLow = sp->win_i_inLow[(bulk_state_winPos_i + bulk_state_winCap_i - i >= bulk_state_winCap_i) ? bulk_state_winPos_i + bulk_state_winCap_i - i - bulk_state_winCap_i : bulk_state_winPos_i + bulk_state_winCap_i - i];
+         if( i == sp->optInRightBars )
+         {
+            pivotHigh = tempHigh;
+            pivotLow = tempLow;
+         } else if( i == sp->optInLeftBars + sp->optInRightBars )
+         {
+            /* optInLeftBars is at least 1, so the oldest bar of the window is
+             * never the pivot and always seeds the rest-of-window extrema.
+             */
+            otherHigh = tempHigh;
+            otherLow = tempLow;
+         } else
+         {
+            if( tempHigh > otherHigh )
+            {
+               otherHigh = tempHigh;
+            }
+            if( tempLow < otherLow )
+            {
+               otherLow = tempLow;
+            }
+         }
+      }
+      if( pivotHigh > otherHigh )
+      {
+         *outSwingHigh= 100;
+      } else
+      {
+         *outSwingHigh= 0;
+      }
+      if( pivotLow < otherLow )
+      {
+         *outSwingLow= 100;
+      } else
+      {
+         *outSwingLow= 0;
+      }
+      bulk_state_cur_outSwingHigh = *outSwingHigh;
+      bulk_state_cur_outSwingLow = *outSwingLow;
+      bulk_state_winPos_i = bulk_state_winPos_i + 1;
+      if( bulk_state_winPos_i >= bulk_state_winCap_i )
+      {
+         bulk_state_winPos_i = 0;
+      }
+   }
+   sp->cur_outSwingHigh = bulk_state_cur_outSwingHigh;
+   sp->cur_outSwingLow = bulk_state_cur_outSwingLow;
+   sp->winCap_i = bulk_state_winCap_i;
+   sp->winPos_i = bulk_state_winPos_i;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_FRACTAL_Value( const TA_FRACTAL_Stream *stream, int *outSwingHigh, int *outSwingLow )
@@ -773,50 +865,5 @@ TA_LIB_API TA_RetCode TA_FRACTAL_Clone( const TA_FRACTAL_Stream *stream, TA_FRAC
      memcpy( sp->win_i_inLow, stream->win_i_inLow, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_FRACTAL_PackState( const struct TA_FRACTAL_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->win_i_inHigh )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->win_i_inLow )
-   {
-      size_t count = (size_t)(sp->winCap_i);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->win_i_inLow, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_FRACTAL_UnpackState( struct TA_FRACTAL_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->win_i_inHigh )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->win_i_inLow )
-   {
-      size_t bytes = (size_t)(sp->winCap_i) * sizeof(double);
-      memcpy( sp->win_i_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

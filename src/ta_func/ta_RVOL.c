@@ -554,20 +554,81 @@ TA_LIB_API TA_RetCode TA_RVOL_UpdateMany( TA_RVOL_Stream *stream, const double i
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_RVOL_StepImpl( stream, inVolume[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_RVOL_UpdateManyInternal( stream, inVolume, nbBars, outReal );
 }
 
 TA_RetCode TA_RVOL_UpdateManyInternal( struct TA_RVOL_Stream *stream, const double inVolume[], int nbBars, double outReal[] )
 {
-   return TA_RVOL_UpdateMany( stream, inVolume, nbBars, outReal );
+   struct TA_RVOL_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   int bulk_state_nullRun;
+   double bulk_state_periodTotal;
+   int bulk_state_ringCap_trailingIdx;
+   int bulk_state_ringPos_trailingIdx;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_nullRun = sp->nullRun;
+   bulk_state_periodTotal = sp->periodTotal;
+   bulk_state_ringCap_trailingIdx = sp->ringCap_trailingIdx;
+   bulk_state_ringPos_trailingIdx = sp->ringPos_trailingIdx;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inVolume = bulk_input_inVolume[i];
+      double *outReal = &bulk_output_outReal[i];
+      double baseline;
+      double todayVolume;
+      double trailingVolume;
+      int liveIn;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
+      /* Drop the trailing bar BEFORE adding today's. Up to the first dead
+       * window, that order makes each baseline bit-identical to the moving
+       * average of the same period at the previous bar; the reverse order
+       * differs only in the last ulp, so no tolerance can tell the two apart.
+       */
+      baseline = bulk_state_periodTotal / (double)sp->optInTimePeriod;
+      trailingVolume = (double)sp->ring_trailingIdx_inVolume[bulk_state_ringPos_trailingIdx];
+      todayVolume = (double)inVolume;
+      /* After both reads (input and output may be one buffer) and before the
+       * total moves, or the divide keeps the old total live across the reset.
+       */
+      *outReal= todayVolume / baseline;
+      bulk_state_periodTotal -= trailingVolume;
+      bulk_state_periodTotal += todayVolume;
+      liveIn = (fabs(todayVolume) <= 0.0) ? 0 : 1;
+      bulk_state_nullRun = (bulk_state_nullRun + 1) & (liveIn - 1);
+      if( TA_UNLIKELY(bulk_state_nullRun >= sp->optInTimePeriod) )
+      {
+         bulk_state_periodTotal = 0.0;
+      }
+      bulk_state_cur_outReal = *outReal;
+      ringCapL_trailingIdx = bulk_state_ringCap_trailingIdx;
+      ringPosL_trailingIdx = bulk_state_ringPos_trailingIdx;
+      sp->ring_trailingIdx_inVolume[ringPosL_trailingIdx] = inVolume;
+      ringPosL_trailingIdx = ringPosL_trailingIdx + 1;
+      if( ringPosL_trailingIdx >= ringCapL_trailingIdx )
+      {
+         ringPosL_trailingIdx = 0;
+      }
+      bulk_state_ringPos_trailingIdx = ringPosL_trailingIdx;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->nullRun = bulk_state_nullRun;
+   sp->periodTotal = bulk_state_periodTotal;
+   sp->ringCap_trailingIdx = bulk_state_ringCap_trailingIdx;
+   sp->ringPos_trailingIdx = bulk_state_ringPos_trailingIdx;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_RVOL_Value( const TA_RVOL_Stream *stream, double *outReal )
@@ -612,35 +673,5 @@ TA_LIB_API TA_RetCode TA_RVOL_Clone( const TA_RVOL_Stream *stream, TA_RVOL_Strea
      memcpy( sp->ring_trailingIdx_inVolume, stream->ring_trailingIdx_inVolume, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_RVOL_PackState( const struct TA_RVOL_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->ring_trailingIdx_inVolume )
-   {
-      size_t count = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->ring_trailingIdx_inVolume, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_RVOL_UnpackState( struct TA_RVOL_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->ring_trailingIdx_inVolume )
-   {
-      size_t bytes = (size_t)(sp->ringCap_trailingIdx > 0 ? sp->ringCap_trailingIdx : 1) * sizeof(double);
-      memcpy( sp->ring_trailingIdx_inVolume, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

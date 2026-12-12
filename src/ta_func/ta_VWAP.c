@@ -740,23 +740,145 @@ TA_LIB_API TA_RetCode TA_VWAP_UpdateMany( TA_VWAP_Stream *stream, const double i
    if( nbBars > 0 && !inClose ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inVolume ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inClose[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inVolume[i] ) ) return TA_BAD_PARAM;
-      TA_VWAP_StepImpl( stream, inHigh[i], inLow[i], inClose[i], inVolume[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inClose) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inVolume) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inClose <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inClose < (size_t)nbBars * sizeof(*inClose) : (uintptr_t)inClose - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inVolume <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inVolume < (size_t)nbBars * sizeof(*inVolume) : (uintptr_t)inVolume - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) && TA_IS_FINITE( inClose[i] ) && TA_IS_FINITE( inVolume[i] ) ) ) return TA_BAD_PARAM;
+   return TA_VWAP_UpdateManyInternal( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
 }
 
 TA_RetCode TA_VWAP_UpdateManyInternal( struct TA_VWAP_Stream *stream, const double inHigh[], const double inLow[], const double inClose[], const double inVolume[], int nbBars, double outReal[] )
 {
-   return TA_VWAP_UpdateMany( stream, inHigh, inLow, inClose, inVolume, nbBars, outReal );
+   struct TA_VWAP_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outReal;
+   double bulk_state_sumPV;
+   double bulk_state_sumV;
+   double bulk_state_vwap;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   const double *bulk_input_inClose = inClose;
+   const double *bulk_input_inVolume = inVolume;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_sumPV = sp->sumPV;
+   bulk_state_sumV = sp->sumV;
+   bulk_state_vwap = sp->vwap;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double inClose = bulk_input_inClose[i];
+      double inVolume = bulk_input_inVolume[i];
+      double *outReal = &bulk_output_outReal[i];
+      double typPrice;
+      double volume;
+      double tempReal;
+      /* The typical price is written exactly as in ta_TYPPRICE.c so that the
+       * two agree bit for bit and this stays a true composite of it.
+       */
+      typPrice = (inHigh + inLow + inClose) / 3.0;
+      volume = inVolume;
+      /* A bar is weighted only if both of its terms are real numbers. That is
+       * the whole condition: a NaN or an infinity in the price or the volume
+       * is the only way a bar cannot be weighted, and every other bar --
+       * including one that traded nothing -- is weighted normally.
+       *
+       * The test gates BOTH adds. Letting the volume in without its matching
+       * price term would leave a weight in the divisor that nothing paid for,
+       * biasing every later value: a NaN close with a good volume would drag
+       * the next value 25% low.
+       *
+       * Skipping the bar is what makes this recoverable. These are CUMULATIVE
+       * sums with no trailing term to subtract anything back out, so a single
+       * non-finite bar allowed in would leave both sums non-finite for the
+       * REST of the call -- the line would repeat one stale value on every
+       * later bar however clean it was, silently, and looking like a plausible
+       * price the whole way. Skipping keeps the state usable, so the average
+       * resumes on the very next bar that can be weighted.
+       *
+       * Testing the two INPUTS, not the product and not the candidate sums, is
+       * a measured choice:
+       *
+       *   - The candidate sums would have to be committed conditionally, which
+       *     puts four cmovs in the loop-carried dependency chain and costs
+       *     +60% on this loop. Both forms below leave the adds unconditional
+       *     inside a predicted branch and measure free.
+       *   - The product alone would also detect every unusable bar, one test
+       *     instead of two, and measures the same. But it would additionally
+       *     drop a WELL-FORMED bar whose price and volume are both finite and
+       *     whose product merely overflows -- silently, and taking that bar's
+       *     volume out of the divisor with it. Testing the inputs leaves that
+       *     case exactly as it was before this guard existed: the overflow
+       *     reaches the sum and the call reports Inf, which is the documented
+       *     `double` overflow class rather than an indicator defect, and is
+       *     louder than a freeze.
+       *
+       * So this changes behaviour for one thing only: a bar whose price or
+       * volume is not a finite number. On finite data the test is always true
+       * and no value the function has ever produced moves. Only the batch path
+       * needs it -- the streaming Update/Peek entry points reject a non-finite
+       * bar with TA_BAD_PARAM before it reaches any accumulator.
+       */
+      /* The product is kept in its own statement so no compiler may contract it
+       * into an FMA. Contracting here would make the C output disagree with the
+       * Rust, Java and C# backends under the cross-language bitwise gate. Same
+       * reason as in ta_codegen/input/vwma/vwma.c.
+       *
+       * Computed before the guard rather than inside it, and unconditionally,
+       * so it stays a per-bar temporary. Assigned only on the taken arm it
+       * would instead be live across bars, and the streaming tier would carry
+       * it as a fourth state field in every handle -- 8 bytes to hold a value
+       * no later bar reads. The multiply on a skipped bar is discarded.
+       */
+      tempReal = typPrice * volume;
+      if( TA_IS_FINITE(typPrice) && TA_IS_FINITE(volume) )
+      {
+         bulk_state_sumPV += tempReal;
+         bulk_state_sumV += volume;
+      }
+      /* Bars that traded nothing carry no weight, so a zero-volume bar in
+       * the middle of a series leaves both sums untouched and repeats the
+       * previous value on its own -- no arm needed for that. A bar skipped
+       * by the guard above repeats it for the same reason.
+       *
+       * The arm below is for the one case the ratio cannot express: a
+       * leading run of bars before any volume has traded, where there are
+       * no weights at all and the weighted mean is undefined. The last
+       * value computed is carried forward instead, which is 0.0 until the
+       * first bar with volume. Volume is non-negative, so once the divisor
+       * leaves zero it never returns and this arm cannot fire again.
+       *
+       * A successful call therefore never emits NaN or Inf (issue #112),
+       * which is the divergence from pandas-ta-classic and from
+       * trading-signals: the first emits NaN there, the second no bar at
+       * all. Testing sumV rather than the bar's own volume also keeps a
+       * negative divisor -- which no non-negative volume series can
+       * produce -- out of a price-scale output, as ta_CMF.c does.
+       */
+      if( bulk_state_sumV > 0.0 )
+      {
+         bulk_state_vwap = bulk_state_sumPV / bulk_state_sumV;
+      }
+      *outReal= bulk_state_vwap;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->sumPV = bulk_state_sumPV;
+   sp->sumV = bulk_state_sumV;
+   sp->vwap = bulk_state_vwap;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_VWAP_Value( const TA_VWAP_Stream *stream, double *outReal )
@@ -795,21 +917,5 @@ TA_LIB_API TA_RetCode TA_VWAP_Clone( const TA_VWAP_Stream *stream, TA_VWAP_Strea
    *sp = *stream;
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_VWAP_PackState( const struct TA_VWAP_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   (void)bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   return used;
-}
-
-void TA_VWAP_UnpackState( struct TA_VWAP_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   *src = cursor;
 }
 

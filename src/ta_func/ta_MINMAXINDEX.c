@@ -723,20 +723,110 @@ TA_LIB_API TA_RetCode TA_MINMAXINDEX_UpdateMany( TA_MINMAXINDEX_Stream *stream, 
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMinIdx ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMaxIdx ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_MINMAXINDEX_StepImpl( stream, inReal[i], &outMinIdx[i], &outMaxIdx[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMinIdx) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMaxIdx) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outMinIdx ? (uintptr_t)outMinIdx - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outMinIdx < (size_t)nbBars * sizeof(*outMinIdx) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outMaxIdx ? (uintptr_t)outMaxIdx - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outMaxIdx < (size_t)nbBars * sizeof(*outMaxIdx) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMinIdx <= (uintptr_t)outMaxIdx ? (uintptr_t)outMaxIdx - (uintptr_t)outMinIdx < (size_t)nbBars * sizeof(*outMinIdx) : (uintptr_t)outMinIdx - (uintptr_t)outMaxIdx < (size_t)nbBars * sizeof(*outMaxIdx) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MINMAXINDEX_UpdateManyInternal( stream, inReal, nbBars, outMinIdx, outMaxIdx );
 }
 
 TA_RetCode TA_MINMAXINDEX_UpdateManyInternal( struct TA_MINMAXINDEX_Stream *stream, const double inReal[], int nbBars, int outMinIdx[], int outMaxIdx[] )
 {
-   return TA_MINMAXINDEX_UpdateMany( stream, inReal, nbBars, outMinIdx, outMaxIdx );
+   struct TA_MINMAXINDEX_Stream *sp = stream;
+   int i;
+   int bulk_state_cur_outMaxIdx;
+   int bulk_state_cur_outMinIdx;
+   double bulk_state_highest;
+   int bulk_state_highestIdx;
+   double bulk_state_lowest;
+   int bulk_state_lowestIdx;
+   int bulk_state_today;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   int *bulk_output_outMinIdx = outMinIdx;
+   int *bulk_output_outMaxIdx = outMaxIdx;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outMaxIdx = sp->cur_outMaxIdx;
+   bulk_state_cur_outMinIdx = sp->cur_outMinIdx;
+   bulk_state_highest = sp->highest;
+   bulk_state_highestIdx = sp->highestIdx;
+   bulk_state_lowest = sp->lowest;
+   bulk_state_lowestIdx = sp->lowestIdx;
+   bulk_state_today = sp->today;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      int *outMinIdx = &bulk_output_outMinIdx[i];
+      int *outMaxIdx = &bulk_output_outMaxIdx[i];
+      double tmpHigh;
+      double tmpLow;
+      sp->x_inReal[bulk_state_today & bulk_state_xMask] = inReal;
+      tmpHigh = sp->x_inReal[bulk_state_today & bulk_state_xMask];
+      tmpLow = tmpHigh;
+      if( bulk_state_highestIdx < sp->trailingIdx )
+      {
+         bulk_state_highestIdx = sp->trailingIdx;
+         bulk_state_highest = sp->x_inReal[bulk_state_highestIdx & bulk_state_xMask];
+         sp->i = bulk_state_highestIdx;
+         TA_UNROLL(4)
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmpHigh = sp->x_inReal[sp->i & bulk_state_xMask];
+            if( tmpHigh >= bulk_state_highest )
+            {
+               bulk_state_highestIdx = sp->i;
+               bulk_state_highest = tmpHigh;
+            }
+         }
+      } else if( tmpHigh >= bulk_state_highest )
+      {
+         bulk_state_highestIdx = bulk_state_today;
+         bulk_state_highest = tmpHigh;
+      }
+      if( bulk_state_lowestIdx < sp->trailingIdx )
+      {
+         bulk_state_lowestIdx = sp->trailingIdx;
+         bulk_state_lowest = sp->x_inReal[bulk_state_lowestIdx & bulk_state_xMask];
+         sp->i = bulk_state_lowestIdx;
+         TA_UNROLL(4)
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmpLow = sp->x_inReal[sp->i & bulk_state_xMask];
+            if( tmpLow <= bulk_state_lowest )
+            {
+               bulk_state_lowestIdx = sp->i;
+               bulk_state_lowest = tmpLow;
+            }
+         }
+      } else if( tmpLow <= bulk_state_lowest )
+      {
+         bulk_state_lowestIdx = bulk_state_today;
+         bulk_state_lowest = tmpLow;
+      }
+      *outMaxIdx= bulk_state_highestIdx;
+      *outMinIdx= bulk_state_lowestIdx;
+      sp->trailingIdx += 1;
+      bulk_state_today += 1;
+      bulk_state_cur_outMinIdx = *outMinIdx;
+      bulk_state_cur_outMaxIdx = *outMaxIdx;
+   }
+   sp->cur_outMaxIdx = bulk_state_cur_outMaxIdx;
+   sp->cur_outMinIdx = bulk_state_cur_outMinIdx;
+   sp->highest = bulk_state_highest;
+   sp->highestIdx = bulk_state_highestIdx;
+   sp->lowest = bulk_state_lowest;
+   sp->lowestIdx = bulk_state_lowestIdx;
+   sp->today = bulk_state_today;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MINMAXINDEX_Value( const TA_MINMAXINDEX_Stream *stream, int *outMinIdx, int *outMaxIdx )
@@ -782,35 +872,5 @@ TA_LIB_API TA_RetCode TA_MINMAXINDEX_Clone( const TA_MINMAXINDEX_Stream *stream,
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MINMAXINDEX_PackState( const struct TA_MINMAXINDEX_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_MINMAXINDEX_UnpackState( struct TA_MINMAXINDEX_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

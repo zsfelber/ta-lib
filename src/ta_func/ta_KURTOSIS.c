@@ -1138,21 +1138,198 @@ TA_LIB_API TA_RetCode TA_KURTOSIS_UpdateMany( TA_KURTOSIS_Stream *stream, const 
    if( nbBars < 0 ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      TA_KURTOSIS_StepImpl( stream, inReal[i], &outReal[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_KURTOSIS_UpdateManyInternal( stream, inReal, nbBars, outReal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_KURTOSIS_UpdateManyInternal( struct TA_KURTOSIS_Stream *stream, const double inReal[], int nbBars, double outReal[] )
 {
-   return TA_KURTOSIS_UpdateMany( stream, inReal, nbBars, outReal );
+   struct TA_KURTOSIS_Stream *sp = stream;
+   int i;
+   int bulk_state_barsSinceReseed;
+   double bulk_state_coefA;
+   double bulk_state_coefB;
+   double bulk_state_cur_outReal;
+   double bulk_state_dPeriod;
+   int bulk_state_i;
+   double bulk_state_invPeriod;
+   int bulk_state_nbInitialElementNeeded;
+   double bulk_state_peak2;
+   double bulk_state_peak4;
+   int bulk_state_reseedPeriod;
+   double bulk_state_shift;
+   double bulk_state_total1;
+   double bulk_state_total2;
+   double bulk_state_total3;
+   double bulk_state_total4;
+   int bulk_state_xMask;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outReal = outReal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_barsSinceReseed = sp->barsSinceReseed;
+   bulk_state_coefA = sp->coefA;
+   bulk_state_coefB = sp->coefB;
+   bulk_state_cur_outReal = sp->cur_outReal;
+   bulk_state_dPeriod = sp->dPeriod;
+   bulk_state_i = sp->i;
+   bulk_state_invPeriod = sp->invPeriod;
+   bulk_state_nbInitialElementNeeded = sp->nbInitialElementNeeded;
+   bulk_state_peak2 = sp->peak2;
+   bulk_state_peak4 = sp->peak4;
+   bulk_state_reseedPeriod = sp->reseedPeriod;
+   bulk_state_shift = sp->shift;
+   bulk_state_total1 = sp->total1;
+   bulk_state_total2 = sp->total2;
+   bulk_state_total3 = sp->total3;
+   bulk_state_total4 = sp->total4;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outReal = &bulk_output_outReal[i];
+      double tempReal;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment4;
+      double sampleVar;
+      double varSquared;
+      double kurt;
+      int windowStart;
+      sp->x_inReal[bulk_state_i & bulk_state_xMask] = inReal;
+      dev = sp->x_inReal[bulk_state_i & bulk_state_xMask] - bulk_state_shift;
+      dev2 = dev * dev;
+      bulk_state_total1 += dev;
+      bulk_state_total2 += dev2;
+      bulk_state_total3 += dev2 * dev;
+      bulk_state_total4 += dev2 * dev2;
+      if( bulk_state_total2 > bulk_state_peak2 )
+      {
+         bulk_state_peak2 = bulk_state_total2;
+      }
+      if( bulk_state_total4 > bulk_state_peak4 )
+      {
+         bulk_state_peak4 = bulk_state_total4;
+      }
+      residue = bulk_state_total1 * bulk_state_invPeriod;
+      residueSq = residue * residue;
+      moment2 = bulk_state_total2 - bulk_state_dPeriod * residueSq;
+      moment4 = fma(6.0 * residueSq, bulk_state_total2, bulk_state_total4 - 4.0 * residue * bulk_state_total3) - 3.0 * bulk_state_dPeriod * residueSq * residueSq;
+      /* Rebuild once either central moment falls below 1% of the largest
+       * shifted sum of its power held since the last rebuild. That catches a
+       * shift several sigma stale, where the expansion above cancels as
+       * (u/sigma)^4, and a series decaying back onto the shift or an outlier
+       * leaving the window, which leave current sums made mostly of rounding
+       * that scales with the peaks.
+       */
+      bulk_state_barsSinceReseed -= 1;
+      if( moment2 < 0.01 * bulk_state_peak2 || moment4 < 0.01 * bulk_state_peak4 || bulk_state_barsSinceReseed <= 0 )
+      {
+         bulk_state_barsSinceReseed = bulk_state_reseedPeriod;
+         windowStart = bulk_state_i - bulk_state_nbInitialElementNeeded;
+         tempReal = 0.0;
+         for( sp->j = windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+         {
+            tempReal += sp->x_inReal[sp->j & bulk_state_xMask];
+         }
+         bulk_state_shift = tempReal * bulk_state_invPeriod;
+         bulk_state_total1 = 0.0;
+         bulk_state_total2 = 0.0;
+         bulk_state_total3 = 0.0;
+         bulk_state_total4 = 0.0;
+         for( sp->j = windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+         {
+            dev = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+            dev2 = dev * dev;
+            bulk_state_total1 += dev;
+            bulk_state_total2 += dev2;
+            bulk_state_total3 += dev2 * dev;
+            bulk_state_total4 += dev2 * dev2;
+         }
+         residue = bulk_state_total1 * bulk_state_invPeriod;
+         residueSq = residue * residue;
+         moment2 = bulk_state_total2 - bulk_state_dPeriod * residueSq;
+         moment4 = fma(6.0 * residueSq, bulk_state_total2, bulk_state_total4 - 4.0 * residue * bulk_state_total3) - 3.0 * bulk_state_dPeriod * residueSq * residueSq;
+         /* The left-to-right sum misses the mean by many ulps at a long
+          * period, and a window whose spread is under that miss would fire a
+          * trigger again on every bar. The residue just measured is the
+          * miss: adding it back lands within about an ulp of the mean, where
+          * a flat window's deviations are exactly 0.
+          */
+         if( moment2 < 0.01 * bulk_state_total2 || moment4 < 0.01 * bulk_state_total4 )
+         {
+            bulk_state_shift += residue;
+            bulk_state_total1 = 0.0;
+            bulk_state_total2 = 0.0;
+            bulk_state_total3 = 0.0;
+            bulk_state_total4 = 0.0;
+            for( sp->j = windowStart; sp->j <= bulk_state_i; sp->j += 1 )
+            {
+               dev = sp->x_inReal[sp->j & bulk_state_xMask] - bulk_state_shift;
+               dev2 = dev * dev;
+               bulk_state_total1 += dev;
+               bulk_state_total2 += dev2;
+               bulk_state_total3 += dev2 * dev;
+               bulk_state_total4 += dev2 * dev2;
+            }
+            residue = bulk_state_total1 * bulk_state_invPeriod;
+            residueSq = residue * residue;
+            moment2 = bulk_state_total2 - bulk_state_dPeriod * residueSq;
+            moment4 = fma(6.0 * residueSq, bulk_state_total2, bulk_state_total4 - 4.0 * residue * bulk_state_total3) - 3.0 * bulk_state_dPeriod * residueSq * residueSq;
+         }
+         bulk_state_peak2 = bulk_state_total2;
+         bulk_state_peak4 = bulk_state_total4;
+      }
+      /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
+       * A flat window reaches here with every deviation exactly 0, so this is
+       * 0/0 and IEEE answers NaN without a branch. A guard with an absolute
+       * epsilon would be a cliff at a price level, not a noise floor (#243).
+       */
+      sampleVar = moment2 / (bulk_state_dPeriod - 1.0);
+      varSquared = sampleVar * sampleVar;
+      kurt = bulk_state_coefA * (moment4 / varSquared) - bulk_state_coefB;
+      /* inReal and outReal may be the same buffer: read the trailing value
+       * before the output write.
+       */
+      dev = sp->x_inReal[sp->trailingIdx & bulk_state_xMask] - bulk_state_shift;
+      dev2 = dev * dev;
+      bulk_state_total1 -= dev;
+      bulk_state_total2 -= dev2;
+      bulk_state_total3 -= dev2 * dev;
+      bulk_state_total4 -= dev2 * dev2;
+      sp->trailingIdx += 1;
+      *outReal= kurt;
+      bulk_state_i += 1;
+      bulk_state_cur_outReal = *outReal;
+   }
+   sp->barsSinceReseed = bulk_state_barsSinceReseed;
+   sp->coefA = bulk_state_coefA;
+   sp->coefB = bulk_state_coefB;
+   sp->cur_outReal = bulk_state_cur_outReal;
+   sp->dPeriod = bulk_state_dPeriod;
+   sp->i = bulk_state_i;
+   sp->invPeriod = bulk_state_invPeriod;
+   sp->nbInitialElementNeeded = bulk_state_nbInitialElementNeeded;
+   sp->peak2 = bulk_state_peak2;
+   sp->peak4 = bulk_state_peak4;
+   sp->reseedPeriod = bulk_state_reseedPeriod;
+   sp->shift = bulk_state_shift;
+   sp->total1 = bulk_state_total1;
+   sp->total2 = bulk_state_total2;
+   sp->total3 = bulk_state_total3;
+   sp->total4 = bulk_state_total4;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_KURTOSIS_Value( const TA_KURTOSIS_Stream *stream, double *outReal )
@@ -1197,35 +1374,5 @@ TA_LIB_API TA_RetCode TA_KURTOSIS_Clone( const TA_KURTOSIS_Stream *stream, TA_KU
      memcpy( sp->x_inReal, stream->x_inReal, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_KURTOSIS_PackState( const struct TA_KURTOSIS_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inReal )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inReal, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_KURTOSIS_UnpackState( struct TA_KURTOSIS_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inReal )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inReal, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

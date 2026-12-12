@@ -1085,7 +1085,6 @@ TA_LIB_API TA_RetCode TA_MAVP_Close( TA_MAVP_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_MAVP_UpdateMany( TA_MAVP_Stream *stream, const double inReal[], const double inPeriods[], int nbBars, double outReal[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -1093,17 +1092,51 @@ TA_LIB_API TA_RetCode TA_MAVP_UpdateMany( TA_MAVP_Stream *stream, const double i
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !inPeriods ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outReal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      retCode = TA_MAVP_Update( stream, inReal[i], inPeriods[i], &outReal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inPeriods) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inPeriods <= (uintptr_t)outReal ? (uintptr_t)outReal - (uintptr_t)inPeriods < (size_t)nbBars * sizeof(*inPeriods) : (uintptr_t)inPeriods - (uintptr_t)outReal < (size_t)nbBars * sizeof(*outReal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) && TA_IS_FINITE( inPeriods[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MAVP_UpdateManyInternal( stream, inReal, inPeriods, nbBars, outReal );
 }
 
 TA_RetCode TA_MAVP_UpdateManyInternal( struct TA_MAVP_Stream *stream, const double inReal[], const double inPeriods[], int nbBars, double outReal[] )
 {
-   return TA_MAVP_UpdateMany( stream, inReal, inPeriods, nbBars, outReal );
+   int i, k, cp, tapePos, tapeBase;
+   double cpReal;
+   TA_RetCode retCode;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( !stream->bank )
+   {
+      for( i = 0; i < nbBars; i++ )
+      {
+         retCode = TA_MAVP_UpdateWindow( stream, inReal[i], inPeriods[i], &outReal[i] );
+         if( retCode != TA_SUCCESS ) return retCode;
+      }
+      return TA_SUCCESS;
+   }
+   tapePos = stream->tapePos;
+   for( i = 0; i < nbBars; i++ )
+   {
+      tapePos = (tapePos + 1) & stream->tapeMask;
+      stream->tape[tapePos] = inReal[i];
+      tapeBase = tapePos + stream->tapeMask + 1;
+      for( k = 0; k < stream->nBank; k++ )
+         TA_MA_StepTape( stream->bank[k], stream->tape, tapeBase, stream->tapeMask, inReal[i], &stream->scratch[k] );
+      cpReal = inPeriods[i];
+      if( !(cpReal >= stream->optInMinPeriod) ) cp = stream->optInMinPeriod;
+      else if( cpReal > stream->optInMaxPeriod ) cp = stream->optInMaxPeriod;
+      else cp = (int)cpReal;
+      outReal[i] = stream->scratch[cp - stream->optInMinPeriod];
+   }
+   stream->tapePos = tapePos;
+   stream->cur_outReal = outReal[nbBars - 1];
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MAVP_Value( const TA_MAVP_Stream *stream, double *outReal )
@@ -1166,16 +1199,5 @@ TA_LIB_API TA_RetCode TA_MAVP_Clone( const TA_MAVP_Stream *stream, TA_MAVP_Strea
      memcpy( sp->tape, stream->tape, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MAVP_PackState( const struct TA_MAVP_Stream *sp, unsigned char *dst )
-{
-   (void)sp; (void)dst;
-   return (size_t)-1;
-}
-
-void TA_MAVP_UnpackState( struct TA_MAVP_Stream *sp, const unsigned char **src )
-{
-   (void)sp; (void)src;
 }
 

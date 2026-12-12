@@ -292,13 +292,9 @@ pub fn generate_c_stream_private_header(funcs: &[FuncDef]) -> String {
     }
     s.push('\n');
 
-    s.push_str("/* Bulk updates on a parent-owned speculative stream. */\n");
+    s.push_str("/* Bulk updates on a parent-validated stream. */\n");
     for func in funcs.iter().filter(|f| f.streaming) {
         s.push_str(&crate::backends::c_stream::update_many_internal_signature(func));
-        s.push_str(";\n");
-        s.push_str(&crate::backends::c_stream::pack_state_signature(func));
-        s.push_str(";\n");
-        s.push_str(&crate::backends::c_stream::unpack_state_signature(func));
         s.push_str(";\n");
     }
     s.push('\n');

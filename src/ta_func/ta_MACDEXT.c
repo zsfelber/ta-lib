@@ -999,7 +999,6 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Close( TA_MACDEXT_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -1008,24 +1007,80 @@ TA_LIB_API TA_RetCode TA_MACDEXT_UpdateMany( TA_MACDEXT_Stream *stream, const do
    if( nbBars > 0 && !outMACD ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMACDSignal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outMACDHist ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_MACDEXT_StepImpl( stream, inReal[i], &outMACD[i], &outMACDSignal[i], &outMACDHist[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outMACD = outMACD[i];
-      stream->cur_outMACDSignal = outMACDSignal[i];
-      stream->cur_outMACDHist = outMACDHist[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMACD) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMACDSignal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outMACDHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outMACD ? (uintptr_t)outMACD - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outMACD < (size_t)nbBars * sizeof(*outMACD) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outMACDSignal ? (uintptr_t)outMACDSignal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outMACDSignal < (size_t)nbBars * sizeof(*outMACDSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outMACDHist ? (uintptr_t)outMACDHist - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outMACDHist < (size_t)nbBars * sizeof(*outMACDHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMACD <= (uintptr_t)outMACDSignal ? (uintptr_t)outMACDSignal - (uintptr_t)outMACD < (size_t)nbBars * sizeof(*outMACD) : (uintptr_t)outMACD - (uintptr_t)outMACDSignal < (size_t)nbBars * sizeof(*outMACDSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMACD <= (uintptr_t)outMACDHist ? (uintptr_t)outMACDHist - (uintptr_t)outMACD < (size_t)nbBars * sizeof(*outMACD) : (uintptr_t)outMACD - (uintptr_t)outMACDHist < (size_t)nbBars * sizeof(*outMACDHist) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outMACDSignal <= (uintptr_t)outMACDHist ? (uintptr_t)outMACDHist - (uintptr_t)outMACDSignal < (size_t)nbBars * sizeof(*outMACDSignal) : (uintptr_t)outMACDSignal - (uintptr_t)outMACDHist < (size_t)nbBars * sizeof(*outMACDHist) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_MACDEXT_UpdateManyInternal( stream, inReal, nbBars, outMACD, outMACDSignal, outMACDHist );
 }
 
 TA_RetCode TA_MACDEXT_UpdateManyInternal( struct TA_MACDEXT_Stream *stream, const double inReal[], int nbBars, double outMACD[], double outMACDSignal[], double outMACDHist[] )
 {
-   return TA_MACDEXT_UpdateMany( stream, inReal, nbBars, outMACD, outMACDSignal, outMACDHist );
+   struct TA_MACDEXT_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outMACD;
+   double bulk_state_cur_outMACDHist;
+   double bulk_state_cur_outMACDSignal;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outMACD = outMACD;
+   double *bulk_output_outMACDSignal = outMACDSignal;
+   double *bulk_output_outMACDHist = outMACDHist;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outMACD = sp->cur_outMACD;
+   bulk_state_cur_outMACDHist = sp->cur_outMACDHist;
+   bulk_state_cur_outMACDSignal = sp->cur_outMACDSignal;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outMACD = &bulk_output_outMACD[i];
+      double *outMACDSignal = &bulk_output_outMACDSignal[i];
+      double *outMACDHist = &bulk_output_outMACDHist[i];
+      double cur_slowMABuffer = 0.0;
+      double cur_fastMABuffer = 0.0;
+      double cur_outMACDSignal = 0.0;
+      double cur_outMACDHist = 0.0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub0, inReal, &cur_slowMABuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub1, inReal, &cur_fastMABuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_fastMABuffer = cur_fastMABuffer - cur_slowMABuffer;
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub2, cur_fastMABuffer, &cur_outMACDSignal );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_outMACDHist = cur_fastMABuffer - cur_outMACDSignal;
+      *outMACD = cur_fastMABuffer;
+      *outMACDSignal = cur_outMACDSignal;
+      *outMACDHist = cur_outMACDHist;
+      bulk_state_cur_outMACD = *outMACD;
+      bulk_state_cur_outMACDSignal = *outMACDSignal;
+      bulk_state_cur_outMACDHist = *outMACDHist;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outMACD = bulk_state_cur_outMACD;
+   sp->cur_outMACDHist = bulk_state_cur_outMACDHist;
+   sp->cur_outMACDSignal = bulk_state_cur_outMACDSignal;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_MACDEXT_Value( const TA_MACDEXT_Stream *stream, double *outMACD, double *outMACDSignal, double *outMACDHist )
@@ -1078,41 +1133,5 @@ TA_LIB_API TA_RetCode TA_MACDEXT_Clone( const TA_MACDEXT_Stream *stream, TA_MACD
      if( subRc != TA_SUCCESS ) { TA_MACDEXT_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_MACDEXT_PackState( const struct TA_MACDEXT_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_MA_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_MA_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub2 )
-   {
-      bytes = TA_MA_PackState( sp->sub2, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_MACDEXT_UnpackState( struct TA_MACDEXT_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_MA_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_MA_UnpackState( sp->sub1, &cursor );
-   if( sp->sub2 ) TA_MA_UnpackState( sp->sub2, &cursor );
-   *src = cursor;
 }
 

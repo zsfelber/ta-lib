@@ -803,21 +803,134 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_UpdateMany( TA_DONCHIAN_Stream *stream, const 
    if( nbBars > 0 && !outRealUpperBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealMiddleBand ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outRealLowerBand ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      TA_DONCHIAN_StepImpl( stream, inHigh[i], inLow[i], &outRealUpperBand[i], &outRealMiddleBand[i], &outRealLowerBand[i] );
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealUpperBand ? (uintptr_t)outRealUpperBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealUpperBand <= (uintptr_t)outRealMiddleBand ? (uintptr_t)outRealMiddleBand - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) : (uintptr_t)outRealUpperBand - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealUpperBand <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)outRealUpperBand < (size_t)nbBars * sizeof(*outRealUpperBand) : (uintptr_t)outRealUpperBand - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outRealMiddleBand <= (uintptr_t)outRealLowerBand ? (uintptr_t)outRealLowerBand - (uintptr_t)outRealMiddleBand < (size_t)nbBars * sizeof(*outRealMiddleBand) : (uintptr_t)outRealMiddleBand - (uintptr_t)outRealLowerBand < (size_t)nbBars * sizeof(*outRealLowerBand) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_DONCHIAN_UpdateManyInternal( stream, inHigh, inLow, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
 }
 
 TA_RetCode TA_DONCHIAN_UpdateManyInternal( struct TA_DONCHIAN_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
 {
-   return TA_DONCHIAN_UpdateMany( stream, inHigh, inLow, nbBars, outRealUpperBand, outRealMiddleBand, outRealLowerBand );
+   struct TA_DONCHIAN_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outRealLowerBand;
+   double bulk_state_cur_outRealMiddleBand;
+   double bulk_state_cur_outRealUpperBand;
+   double bulk_state_highest;
+   int bulk_state_highestIdx;
+   double bulk_state_lowest;
+   int bulk_state_lowestIdx;
+   int bulk_state_today;
+   int bulk_state_xMask;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outRealUpperBand = outRealUpperBand;
+   double *bulk_output_outRealMiddleBand = outRealMiddleBand;
+   double *bulk_output_outRealLowerBand = outRealLowerBand;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outRealLowerBand = sp->cur_outRealLowerBand;
+   bulk_state_cur_outRealMiddleBand = sp->cur_outRealMiddleBand;
+   bulk_state_cur_outRealUpperBand = sp->cur_outRealUpperBand;
+   bulk_state_highest = sp->highest;
+   bulk_state_highestIdx = sp->highestIdx;
+   bulk_state_lowest = sp->lowest;
+   bulk_state_lowestIdx = sp->lowestIdx;
+   bulk_state_today = sp->today;
+   bulk_state_xMask = sp->xMask;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outRealUpperBand = &bulk_output_outRealUpperBand[i];
+      double *outRealMiddleBand = &bulk_output_outRealMiddleBand[i];
+      double *outRealLowerBand = &bulk_output_outRealLowerBand[i];
+      double tmpLow;
+      double tmpHigh;
+      double lowest;
+      double highest;
+      lowest = bulk_state_lowest;
+      highest = bulk_state_highest;
+      sp->x_inHigh[bulk_state_today & bulk_state_xMask] = inHigh;
+      sp->x_inLow[bulk_state_today & bulk_state_xMask] = inLow;
+      tmpHigh = sp->x_inHigh[bulk_state_today & bulk_state_xMask];
+      tmpLow = sp->x_inLow[bulk_state_today & bulk_state_xMask];
+      if( bulk_state_highestIdx < sp->trailingIdx )
+      {
+         bulk_state_highestIdx = sp->trailingIdx;
+         highest = sp->x_inHigh[bulk_state_highestIdx & bulk_state_xMask];
+         sp->i = bulk_state_highestIdx;
+         TA_UNROLL(4)
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmpHigh = sp->x_inHigh[sp->i & bulk_state_xMask];
+            if( tmpHigh > highest )
+            {
+               bulk_state_highestIdx = sp->i;
+               highest = tmpHigh;
+            }
+         }
+      } else if( tmpHigh >= highest )
+      {
+         bulk_state_highestIdx = bulk_state_today;
+         highest = tmpHigh;
+      }
+      if( bulk_state_lowestIdx < sp->trailingIdx )
+      {
+         bulk_state_lowestIdx = sp->trailingIdx;
+         lowest = sp->x_inLow[bulk_state_lowestIdx & bulk_state_xMask];
+         sp->i = bulk_state_lowestIdx;
+         TA_UNROLL(4)
+         while( ++sp->i <= bulk_state_today )
+         {
+            tmpLow = sp->x_inLow[sp->i & bulk_state_xMask];
+            if( tmpLow < lowest )
+            {
+               bulk_state_lowestIdx = sp->i;
+               lowest = tmpLow;
+            }
+         }
+      } else if( tmpLow <= lowest )
+      {
+         bulk_state_lowestIdx = bulk_state_today;
+         lowest = tmpLow;
+      }
+      *outRealUpperBand= highest;
+      *outRealLowerBand= lowest;
+      *outRealMiddleBand= (highest + lowest) / 2.0;
+      sp->trailingIdx += 1;
+      bulk_state_today += 1;
+      bulk_state_cur_outRealUpperBand = *outRealUpperBand;
+      bulk_state_cur_outRealMiddleBand = *outRealMiddleBand;
+      bulk_state_cur_outRealLowerBand = *outRealLowerBand;
+      bulk_state_lowest = lowest;
+      bulk_state_highest = highest;
+   }
+   sp->cur_outRealLowerBand = bulk_state_cur_outRealLowerBand;
+   sp->cur_outRealMiddleBand = bulk_state_cur_outRealMiddleBand;
+   sp->cur_outRealUpperBand = bulk_state_cur_outRealUpperBand;
+   sp->highest = bulk_state_highest;
+   sp->highestIdx = bulk_state_highestIdx;
+   sp->lowest = bulk_state_lowest;
+   sp->lowestIdx = bulk_state_lowestIdx;
+   sp->today = bulk_state_today;
+   sp->xMask = bulk_state_xMask;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_DONCHIAN_Value( const TA_DONCHIAN_Stream *stream, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand )
@@ -870,50 +983,5 @@ TA_LIB_API TA_RetCode TA_DONCHIAN_Clone( const TA_DONCHIAN_Stream *stream, TA_DO
      memcpy( sp->x_inLow, stream->x_inLow, sizeof(double) * copyN ); }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_DONCHIAN_PackState( const struct TA_DONCHIAN_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->x_inHigh )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inHigh, bytes );
-      used += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t count = (size_t)(sp->xPhys);
-      if( count > (size_t)-1 / sizeof(double) ) return (size_t)-1;
-      bytes = count * sizeof(double);
-      if( used > (size_t)-1 - bytes ) return (size_t)-1;
-      if( dst ) memcpy( dst + used, sp->x_inLow, bytes );
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_DONCHIAN_UnpackState( struct TA_DONCHIAN_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->x_inHigh )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inHigh, cursor, bytes );
-      cursor += bytes;
-   }
-   if( sp->x_inLow )
-   {
-      size_t bytes = (size_t)(sp->xPhys) * sizeof(double);
-      memcpy( sp->x_inLow, cursor, bytes );
-      cursor += bytes;
-   }
-   *src = cursor;
 }
 

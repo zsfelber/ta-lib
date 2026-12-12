@@ -850,7 +850,6 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_Close( TA_ICHIMOKU_Stream *stream )
 
 TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -861,26 +860,104 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_UpdateMany( TA_ICHIMOKU_Stream *stream, const 
    if( nbBars > 0 && !outKijunSen ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSenkouSpanA ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outSenkouSpanB ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inHigh[i] ) ) return TA_BAD_PARAM;
-      if( !TA_IS_FINITE( inLow[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_ICHIMOKU_StepImpl( stream, inHigh[i], inLow[i], &outTenkanSen[i], &outKijunSen[i], &outSenkouSpanA[i], &outSenkouSpanB[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outTenkanSen = outTenkanSen[i];
-      stream->cur_outKijunSen = outKijunSen[i];
-      stream->cur_outSenkouSpanA = outSenkouSpanA[i];
-      stream->cur_outSenkouSpanB = outSenkouSpanB[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inHigh) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inLow) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outTenkanSen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outKijunSen) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSenkouSpanA) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outSenkouSpanB) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outTenkanSen ? (uintptr_t)outTenkanSen - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outTenkanSen < (size_t)nbBars * sizeof(*outTenkanSen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outKijunSen ? (uintptr_t)outKijunSen - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outKijunSen < (size_t)nbBars * sizeof(*outKijunSen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSenkouSpanA ? (uintptr_t)outSenkouSpanA - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSenkouSpanA < (size_t)nbBars * sizeof(*outSenkouSpanA) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inHigh <= (uintptr_t)outSenkouSpanB ? (uintptr_t)outSenkouSpanB - (uintptr_t)inHigh < (size_t)nbBars * sizeof(*inHigh) : (uintptr_t)inHigh - (uintptr_t)outSenkouSpanB < (size_t)nbBars * sizeof(*outSenkouSpanB) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outTenkanSen ? (uintptr_t)outTenkanSen - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outTenkanSen < (size_t)nbBars * sizeof(*outTenkanSen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outKijunSen ? (uintptr_t)outKijunSen - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outKijunSen < (size_t)nbBars * sizeof(*outKijunSen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSenkouSpanA ? (uintptr_t)outSenkouSpanA - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSenkouSpanA < (size_t)nbBars * sizeof(*outSenkouSpanA) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inLow <= (uintptr_t)outSenkouSpanB ? (uintptr_t)outSenkouSpanB - (uintptr_t)inLow < (size_t)nbBars * sizeof(*inLow) : (uintptr_t)inLow - (uintptr_t)outSenkouSpanB < (size_t)nbBars * sizeof(*outSenkouSpanB) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outTenkanSen <= (uintptr_t)outKijunSen ? (uintptr_t)outKijunSen - (uintptr_t)outTenkanSen < (size_t)nbBars * sizeof(*outTenkanSen) : (uintptr_t)outTenkanSen - (uintptr_t)outKijunSen < (size_t)nbBars * sizeof(*outKijunSen) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outTenkanSen <= (uintptr_t)outSenkouSpanA ? (uintptr_t)outSenkouSpanA - (uintptr_t)outTenkanSen < (size_t)nbBars * sizeof(*outTenkanSen) : (uintptr_t)outTenkanSen - (uintptr_t)outSenkouSpanA < (size_t)nbBars * sizeof(*outSenkouSpanA) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outTenkanSen <= (uintptr_t)outSenkouSpanB ? (uintptr_t)outSenkouSpanB - (uintptr_t)outTenkanSen < (size_t)nbBars * sizeof(*outTenkanSen) : (uintptr_t)outTenkanSen - (uintptr_t)outSenkouSpanB < (size_t)nbBars * sizeof(*outSenkouSpanB) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outKijunSen <= (uintptr_t)outSenkouSpanA ? (uintptr_t)outSenkouSpanA - (uintptr_t)outKijunSen < (size_t)nbBars * sizeof(*outKijunSen) : (uintptr_t)outKijunSen - (uintptr_t)outSenkouSpanA < (size_t)nbBars * sizeof(*outSenkouSpanA) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outKijunSen <= (uintptr_t)outSenkouSpanB ? (uintptr_t)outSenkouSpanB - (uintptr_t)outKijunSen < (size_t)nbBars * sizeof(*outKijunSen) : (uintptr_t)outKijunSen - (uintptr_t)outSenkouSpanB < (size_t)nbBars * sizeof(*outSenkouSpanB) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outSenkouSpanA <= (uintptr_t)outSenkouSpanB ? (uintptr_t)outSenkouSpanB - (uintptr_t)outSenkouSpanA < (size_t)nbBars * sizeof(*outSenkouSpanA) : (uintptr_t)outSenkouSpanA - (uintptr_t)outSenkouSpanB < (size_t)nbBars * sizeof(*outSenkouSpanB) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inHigh[i] ) && TA_IS_FINITE( inLow[i] ) ) ) return TA_BAD_PARAM;
+   return TA_ICHIMOKU_UpdateManyInternal( stream, inHigh, inLow, nbBars, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB );
 }
 
 TA_RetCode TA_ICHIMOKU_UpdateManyInternal( struct TA_ICHIMOKU_Stream *stream, const double inHigh[], const double inLow[], int nbBars, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[] )
 {
-   return TA_ICHIMOKU_UpdateMany( stream, inHigh, inLow, nbBars, outTenkanSen, outKijunSen, outSenkouSpanA, outSenkouSpanB );
+   struct TA_ICHIMOKU_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outKijunSen;
+   double bulk_state_cur_outSenkouSpanA;
+   double bulk_state_cur_outSenkouSpanB;
+   double bulk_state_cur_outTenkanSen;
+   const double *bulk_input_inHigh = inHigh;
+   const double *bulk_input_inLow = inLow;
+   double *bulk_output_outTenkanSen = outTenkanSen;
+   double *bulk_output_outKijunSen = outKijunSen;
+   double *bulk_output_outSenkouSpanA = outSenkouSpanA;
+   double *bulk_output_outSenkouSpanB = outSenkouSpanB;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outKijunSen = sp->cur_outKijunSen;
+   bulk_state_cur_outSenkouSpanA = sp->cur_outSenkouSpanA;
+   bulk_state_cur_outSenkouSpanB = sp->cur_outSenkouSpanB;
+   bulk_state_cur_outTenkanSen = sp->cur_outTenkanSen;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inHigh = bulk_input_inHigh[i];
+      double inLow = bulk_input_inLow[i];
+      double *outTenkanSen = &bulk_output_outTenkanSen[i];
+      double *outKijunSen = &bulk_output_outKijunSen[i];
+      double *outSenkouSpanA = &bulk_output_outSenkouSpanA[i];
+      double *outSenkouSpanB = &bulk_output_outSenkouSpanB[i];
+      double cur_tempT = 0.0;
+      double cur_tempK = 0.0;
+      double cur_outSenkouSpanB = 0.0;
+      double cur_outSenkouSpanA = 0.0;
+      double cur_outTenkanSen = 0.0;
+      double cur_outKijunSen = 0.0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub0, inHigh, inLow, &cur_tempT );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub1, inHigh, inLow, &cur_tempK );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MIDPRICE_Update( sp->sub2, inHigh, inLow, &cur_outSenkouSpanB );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MEDPRICE_Update( sp->sub3, cur_tempT, cur_tempK, &cur_outSenkouSpanA );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_outTenkanSen = cur_tempT;
+      cur_outKijunSen = cur_tempK;
+      *outTenkanSen = cur_outTenkanSen;
+      *outKijunSen = cur_outKijunSen;
+      *outSenkouSpanA = cur_outSenkouSpanA;
+      *outSenkouSpanB = cur_outSenkouSpanB;
+      bulk_state_cur_outTenkanSen = *outTenkanSen;
+      bulk_state_cur_outKijunSen = *outKijunSen;
+      bulk_state_cur_outSenkouSpanA = *outSenkouSpanA;
+      bulk_state_cur_outSenkouSpanB = *outSenkouSpanB;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outKijunSen = bulk_state_cur_outKijunSen;
+   sp->cur_outSenkouSpanA = bulk_state_cur_outSenkouSpanA;
+   sp->cur_outSenkouSpanB = bulk_state_cur_outSenkouSpanB;
+   sp->cur_outTenkanSen = bulk_state_cur_outTenkanSen;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_ICHIMOKU_Value( const TA_ICHIMOKU_Stream *stream, double *outTenkanSen, double *outKijunSen, double *outSenkouSpanA, double *outSenkouSpanB )
@@ -938,48 +1015,5 @@ TA_LIB_API TA_RetCode TA_ICHIMOKU_Clone( const TA_ICHIMOKU_Stream *stream, TA_IC
      if( subRc != TA_SUCCESS ) { TA_ICHIMOKU_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_ICHIMOKU_PackState( const struct TA_ICHIMOKU_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_MIDPRICE_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_MIDPRICE_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub2 )
-   {
-      bytes = TA_MIDPRICE_PackState( sp->sub2, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub3 )
-   {
-      bytes = TA_MEDPRICE_PackState( sp->sub3, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_ICHIMOKU_UnpackState( struct TA_ICHIMOKU_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_MIDPRICE_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_MIDPRICE_UnpackState( sp->sub1, &cursor );
-   if( sp->sub2 ) TA_MIDPRICE_UnpackState( sp->sub2, &cursor );
-   if( sp->sub3 ) TA_MEDPRICE_UnpackState( sp->sub3, &cursor );
-   *src = cursor;
 }
 

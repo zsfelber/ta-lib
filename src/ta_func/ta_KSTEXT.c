@@ -1435,7 +1435,6 @@ TA_LIB_API TA_RetCode TA_KSTEXT_Close( TA_KSTEXT_Stream *stream )
 TA_FMA_MULTIVERSION
 TA_LIB_API TA_RetCode TA_KSTEXT_UpdateMany( TA_KSTEXT_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] )
 {
-   TA_RetCode retCode;
    int i;
 
    if( !stream ) return TA_BAD_PARAM;
@@ -1443,24 +1442,95 @@ TA_LIB_API TA_RetCode TA_KSTEXT_UpdateMany( TA_KSTEXT_Stream *stream, const doub
    if( nbBars > 0 && !inReal ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outKST ) return TA_BAD_PARAM;
    if( nbBars > 0 && !outKSTSignal ) return TA_BAD_PARAM;
-   for( i = 0; i < nbBars; i++ )
-   {
-      if( stream->outRangeBegIdx + stream->outRangeCount > TA_INDEX_MAX )
-         return TA_OUT_OF_RANGE_END_INDEX;
-      if( !TA_IS_FINITE( inReal[i] ) ) return TA_BAD_PARAM;
-      retCode = TA_KSTEXT_StepImpl( stream, inReal[i], &outKST[i], &outKSTSignal[i] );
-      if( retCode != TA_SUCCESS ) return retCode;
-      stream->cur_outKST = outKST[i];
-      stream->cur_outKSTSignal = outKSTSignal[i];
-      stream->outRangeCount++;
-   }
-   return TA_SUCCESS;
+   if( nbBars == 0 ) return TA_SUCCESS;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*inReal) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outKST) ) return TA_BAD_PARAM;
+   if( (size_t)nbBars > (size_t)-1 / sizeof(*outKSTSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outKST ? (uintptr_t)outKST - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outKST < (size_t)nbBars * sizeof(*outKST) ) return TA_BAD_PARAM;
+   if( (uintptr_t)inReal <= (uintptr_t)outKSTSignal ? (uintptr_t)outKSTSignal - (uintptr_t)inReal < (size_t)nbBars * sizeof(*inReal) : (uintptr_t)inReal - (uintptr_t)outKSTSignal < (size_t)nbBars * sizeof(*outKSTSignal) ) return TA_BAD_PARAM;
+   if( (uintptr_t)outKST <= (uintptr_t)outKSTSignal ? (uintptr_t)outKSTSignal - (uintptr_t)outKST < (size_t)nbBars * sizeof(*outKST) : (uintptr_t)outKST - (uintptr_t)outKSTSignal < (size_t)nbBars * sizeof(*outKSTSignal) ) return TA_BAD_PARAM;
+   for( i = 0; i < nbBars; i++ ) if( !( TA_IS_FINITE( inReal[i] ) ) ) return TA_BAD_PARAM;
+   return TA_KSTEXT_UpdateManyInternal( stream, inReal, nbBars, outKST, outKSTSignal );
 }
 
 TA_FMA_MULTIVERSION
 TA_RetCode TA_KSTEXT_UpdateManyInternal( struct TA_KSTEXT_Stream *stream, const double inReal[], int nbBars, double outKST[], double outKSTSignal[] )
 {
-   return TA_KSTEXT_UpdateMany( stream, inReal, nbBars, outKST, outKSTSignal );
+   struct TA_KSTEXT_Stream *sp = stream;
+   int i;
+   double bulk_state_cur_outKST;
+   double bulk_state_cur_outKSTSignal;
+   const double *bulk_input_inReal = inReal;
+   double *bulk_output_outKST = outKST;
+   double *bulk_output_outKSTSignal = outKSTSignal;
+   if( nbBars <= 0 ) return nbBars == 0 ? TA_SUCCESS : TA_BAD_PARAM;
+   if( nbBars > TA_INDEX_MAX - (stream->outRangeBegIdx + stream->outRangeCount) + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
+   bulk_state_cur_outKST = sp->cur_outKST;
+   bulk_state_cur_outKSTSignal = sp->cur_outKSTSignal;
+   for( i = 0; i < nbBars; i++ )
+   {
+      double inReal = bulk_input_inReal[i];
+      double *outKST = &bulk_output_outKST[i];
+      double *outKSTSignal = &bulk_output_outKSTSignal[i];
+      double cur_kstBuffer = 0.0;
+      double cur_tempBuffer = 0.0;
+      double cur_outKSTSignal = 0.0;
+
+      /* Pipeline the new bar through the sub-streams (batch tail order). */
+      {
+         TA_RetCode subRc = TA_ROC_Update( sp->sub0, inReal, &cur_kstBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub1, cur_kstBuffer, &cur_kstBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_ROC_Update( sp->sub2, inReal, &cur_tempBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub3, cur_tempBuffer, &cur_tempBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_kstBuffer = fma(2.0, cur_tempBuffer, cur_kstBuffer);
+      {
+         TA_RetCode subRc = TA_ROC_Update( sp->sub4, inReal, &cur_tempBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub5, cur_tempBuffer, &cur_tempBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_kstBuffer = fma(3.0, cur_tempBuffer, cur_kstBuffer);
+      {
+         TA_RetCode subRc = TA_ROC_Update( sp->sub6, inReal, &cur_tempBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub7, cur_tempBuffer, &cur_tempBuffer );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      /* Combine map (batch tail, per bar). */
+      cur_kstBuffer = fma(4.0, cur_tempBuffer, cur_kstBuffer);
+      {
+         TA_RetCode subRc = TA_MA_Update( sp->sub8, cur_kstBuffer, &cur_outKSTSignal );
+         if( subRc != TA_SUCCESS ) return subRc;
+      }
+      *outKST = cur_kstBuffer;
+      *outKSTSignal = cur_outKSTSignal;
+      bulk_state_cur_outKST = *outKST;
+      bulk_state_cur_outKSTSignal = *outKSTSignal;
+      goto bulk_step_done;
+   bulk_step_done: ;
+   }
+   sp->cur_outKST = bulk_state_cur_outKST;
+   sp->cur_outKSTSignal = bulk_state_cur_outKSTSignal;
+   stream->outRangeCount += nbBars;
+   return TA_SUCCESS;
 }
 
 TA_LIB_API TA_RetCode TA_KSTEXT_Value( const TA_KSTEXT_Stream *stream, double *outKST, double *outKSTSignal )
@@ -1536,83 +1606,5 @@ TA_LIB_API TA_RetCode TA_KSTEXT_Clone( const TA_KSTEXT_Stream *stream, TA_KSTEXT
      if( subRc != TA_SUCCESS ) { TA_KSTEXT_Close( sp ); return subRc; } }
    *clone = sp;
    return TA_SUCCESS;
-}
-
-size_t TA_KSTEXT_PackState( const struct TA_KSTEXT_Stream *sp, unsigned char *dst )
-{
-   size_t used = sizeof(*sp), bytes;
-   if( dst ) memcpy( dst, sp, sizeof(*sp) );
-   if( sp->sub0 )
-   {
-      bytes = TA_ROC_PackState( sp->sub0, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub1 )
-   {
-      bytes = TA_MA_PackState( sp->sub1, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub2 )
-   {
-      bytes = TA_ROC_PackState( sp->sub2, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub3 )
-   {
-      bytes = TA_MA_PackState( sp->sub3, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub4 )
-   {
-      bytes = TA_ROC_PackState( sp->sub4, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub5 )
-   {
-      bytes = TA_MA_PackState( sp->sub5, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub6 )
-   {
-      bytes = TA_ROC_PackState( sp->sub6, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub7 )
-   {
-      bytes = TA_MA_PackState( sp->sub7, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   if( sp->sub8 )
-   {
-      bytes = TA_MA_PackState( sp->sub8, dst ? dst + used : NULL );
-      if( bytes == (size_t)-1 || used > (size_t)-1 - bytes ) return (size_t)-1;
-      used += bytes;
-   }
-   return used;
-}
-
-void TA_KSTEXT_UnpackState( struct TA_KSTEXT_Stream *sp, const unsigned char **src )
-{
-   const unsigned char *cursor = *src;
-   memcpy( sp, cursor, sizeof(*sp) );
-   cursor += sizeof(*sp);
-   if( sp->sub0 ) TA_ROC_UnpackState( sp->sub0, &cursor );
-   if( sp->sub1 ) TA_MA_UnpackState( sp->sub1, &cursor );
-   if( sp->sub2 ) TA_ROC_UnpackState( sp->sub2, &cursor );
-   if( sp->sub3 ) TA_MA_UnpackState( sp->sub3, &cursor );
-   if( sp->sub4 ) TA_ROC_UnpackState( sp->sub4, &cursor );
-   if( sp->sub5 ) TA_MA_UnpackState( sp->sub5, &cursor );
-   if( sp->sub6 ) TA_ROC_UnpackState( sp->sub6, &cursor );
-   if( sp->sub7 ) TA_MA_UnpackState( sp->sub7, &cursor );
-   if( sp->sub8 ) TA_MA_UnpackState( sp->sub8, &cursor );
-   *src = cursor;
 }
 
