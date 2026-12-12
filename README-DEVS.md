@@ -72,7 +72,11 @@ The direct API parity test checks every indicator's standard batch function
 against `TA_CallFunc`, full `OpenAndFill`, and minimal-prefix `OpenAndFill`
 followed by direct per-bar `Update` calls:
 ```
+cd /home/zsfelber/dev/ta-lib/bin
 ./ta_regtest --function=DIRECT
+or
+cmake --build /home/zsfelber/dev/ta-lib/build/Imported_Kit-Release --target ta_regtest
+/home/zsfelber/dev/ta-lib/build/Imported_Kit-Release/bin/ta_regtest --function=DIRECT
 ```
 
 For a same-build speed comparison of direct batch, abstract batch, full
